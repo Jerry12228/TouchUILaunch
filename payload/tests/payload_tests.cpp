@@ -1,6 +1,7 @@
 #include "payload_entry.hpp"
 #include "nte_launch.hpp"
 #include "ef_launch.hpp"
+#include "ak_launch.hpp"
 #include "game.hpp"
 #include <iostream>
 
@@ -9,9 +10,10 @@ unsigned checks{};
 void check(bool value,const char* message){++checks;if(!value)throw std::runtime_error(message);}
 void child(std::wstring_view mode) {
     const auto pid=GetCurrentProcessId();
-    const bool zzz=mode==L"zzz"||mode==L"mixed"||mode==L"partial"||mode==L"efmixed";
-    const bool nte=mode==L"nte"||mode==L"mixed";
-    const bool ef=mode==L"ef"||mode==L"efmixed"||mode==L"efpartial";
+    const bool zzz=mode==L"zzz"||mode==L"mixed"||mode==L"partial"||mode==L"efmixed"||mode==L"akzzz";
+    const bool nte=mode==L"nte"||mode==L"mixed"||mode==L"aknte";
+    const bool ef=mode==L"ef"||mode==L"efmixed"||mode==L"efpartial"||mode==L"akef";
+    const bool ak=mode.starts_with(L"ak");
     Handle logging(zzz?CreateEventW(nullptr,TRUE,FALSE,log_event_name(pid).c_str()):nullptr);
     Handle ready(nte?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Ready").c_str()):nullptr);
     Handle failed(nte||mode==L"partial"?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Failed").c_str()):nullptr);
@@ -19,11 +21,22 @@ void child(std::wstring_view mode) {
     Handle ef_logging(ef?touchui::ef::create_event(pid,L"Log"):nullptr);
     Handle ef_ready(ef&&mode!=L"efpartial"?touchui::ef::create_event(pid,L"Ready"):nullptr);
     Handle ef_failed(ef?touchui::ef::create_event(pid,L"Failed"):nullptr);
+    Handle ak_logging(ak?touchui::ak::create_event(pid,L"Log"):nullptr);
+    Handle ak_ready(ak&&mode!=L"akpartial"?touchui::ak::create_event(pid,L"Ready"):nullptr);
+    Handle ak_failed(ak?touchui::ak::create_event(pid,L"Failed"):nullptr);
     check((!zzz||logging.value)&&(!nte||ready.value)&&boot_failed.value,"create owned activation events");
     const auto dll=std::filesystem::path(module_path()).parent_path()/touchui::payload::filename;
     check(LoadLibraryW(dll.c_str())!=nullptr,"load unified production DLL in owned fixture");
     // The production DLL and its globals remain loaded until this child exits.
-    if(mode==L"zzz") {
+    if(ak) {
+        check(ak_failed.value&&WaitForSingleObject(ak_failed,5000)==WAIT_OBJECT_0,"AK wrong process/conflict/partial activation fails");
+        Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
+        check(!started.value,"AK activation never accidentally starts ZZZ");
+        check(WaitForSingleObject(boot_failed,0)==(mode==L"ak"?WAIT_TIMEOUT:WAIT_OBJECT_0),"only exclusive complete AK activation reaches its worker");
+        if(ak_ready.value)check(WaitForSingleObject(ak_ready,0)==WAIT_TIMEOUT,"wrong AK process never reports input ready");
+        if(ef_ready.value)check(WaitForSingleObject(ef_ready,0)==WAIT_TIMEOUT,"AK/EF conflict never starts EF");
+        if(ready.value)check(WaitForSingleObject(ready,0)==WAIT_TIMEOUT,"AK/NTE conflict never starts NTE");
+    } else if(mode==L"zzz") {
         Handle started;
         const auto deadline=GetTickCount64()+5000;
         while(!started.value&&GetTickCount64()<deadline) {
@@ -64,7 +77,14 @@ void run() {
     check(select(false,false,false,false,false,true,true)==Kind::Inactive,"EF missing logging object rejected");
     check(select(false,false,false,false,true,false,true)==Kind::Inactive,"EF missing ready object rejected");
     check(select(false,false,false,false,true,true,false)==Kind::Inactive,"EF missing failure object rejected");
-    for(const auto mode:{L"zzz",L"nte",L"mixed",L"partial",L"ef",L"efmixed",L"efpartial"}) {
+    for(unsigned mask=1;mask<8;++mask) {
+        const bool log=(mask&1)!=0,ready=(mask&2)!=0,failed=(mask&4)!=0;
+        check(select(false,false,false,false,false,false,false,log,ready,failed)==(mask==7?Kind::AK:Kind::Inactive),"AK requires all three coordination objects");
+        check(select(true,false,false,false,false,false,false,log,ready,failed)==Kind::Inactive,"every AK/ZZZ conflict rejected");
+        check(select(false,true,true,true,false,false,false,log,ready,failed)==Kind::Inactive,"every AK/NTE conflict rejected");
+        check(select(false,false,false,false,true,true,true,log,ready,failed)==Kind::Inactive,"every AK/EF conflict rejected");
+    }
+    for(const auto mode:{L"zzz",L"nte",L"mixed",L"partial",L"ef",L"efmixed",L"efpartial",L"ak",L"akzzz",L"aknte",L"akef",L"akpartial"}) {
         game::Child process;process.start(module_path(),false,L"--child "+std::wstring(mode));
         check(WaitForSingleObject(process.info.hProcess,15000)==WAIT_OBJECT_0,"owned dispatch fixture finishes");
         DWORD code{};check(GetExitCodeProcess(process.info.hProcess,&code)&&code==0,"unified DLL dispatch fixture passes");

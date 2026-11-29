@@ -51,7 +51,7 @@ def main():
         assert b'--nte-official' in result.stdout
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
-        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF'))
+        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout'):
             assert removed not in result.stdout
@@ -74,6 +74,9 @@ def main():
                     ['--EF'], ['--EF', '--EF'], ['--EF', '--ZZZ'], ['--EF', '--NTE'],
                     ['--EF', '--GI'], ['--EF', '--SR'], ['--EF', '--WW'],
                     ['--EF', '--probe'], ['--EF', '--probe-auto'],
+                    ['--AK'], ['--AK', '--AK'], ['--AK', '--ZZZ'], ['--AK', '--EF'],
+                    ['--AK', '--GI'], ['--AK', '--SR'], ['--AK', '--WW'], ['--AK', '--NTE'],
+                    ['--AK', '--probe'], ['--AK', '--probe-auto'],
                     ['--ef-launcher'], ['--EF', '--ef-launcher'],
                     ['--ZZZ', '--game', 'a', '--game', 'b']):
         run(options, 2)
@@ -89,7 +92,7 @@ def main():
     # Values of --extra are never reinterpreted as launcher options.
     run(['--ZZZ', '--extra', '--log', '--probe', '--game', missing_game], 2)
     for selection, name in (('--GI', 'YuanShen.exe'), ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe')):
+                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe')):
         missing = str(launcher.parent / 'missing-cli-fixture' / name)
         run([selection, '--game', missing, '--log'], 2, logged=True)
         result = run([selection, '--game', missing, '--extra', '-screen-width 1920', '--log'], 2, logged=True)
@@ -102,7 +105,7 @@ def main():
     with fixture_directory(launcher.parent) as fixture:
         for selection, name in (('--GI', 'YuanShen.exe'), ('--GI', 'GenshinImpact.exe'),
                                 ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe')):
+                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe')):
             exe = fixture / name
             shutil.copyfile(child_fixture, exe)
             for probe in ('--probe', '--probe-auto'):

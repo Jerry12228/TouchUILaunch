@@ -5,7 +5,7 @@ license. See licenses/hde64/LICENSE.txt in a packaged distribution.
 
 MinHook
 
-The NTE paths and Endfield input/UI-pointer guards use MinHook v1.3.4, copyright (C) 2009-2017
+The NTE paths, Endfield input/UI-pointer guards and Arknights UI/touch hooks use MinHook v1.3.4, copyright (C) 2009-2017
 Tsuda Kageyu, under its upstream BSD license, including its HDE64 decoder.
 Source: https://github.com/TsudaKageyu/minhook/tree/v1.3.4
 See licenses/minhook/LICENSE.txt in a packaged distribution. Vendored files

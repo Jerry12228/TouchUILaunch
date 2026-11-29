@@ -10,6 +10,7 @@
 #include "nte_launcher.hpp"
 #include "ef_launch.hpp"
 #include "ef_parent.hpp"
+#include "ak_launch.hpp"
 #include "launcher_log.hpp"
 #include "load_library_diagnostic.hpp"
 #include <tlhelp32.h>
@@ -82,11 +83,12 @@ void inject(const game::Child& child,game::Kind kind,const fs::path& payload) {
 }
 void usage() {
     std::cout<<"TouchUILaunch (Windows x64, experimental)\n"
-        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF  Required: choose exactly one game\n"
-        "  --game <exe>                          Required for GI/SR/WW/NTE/EF; optional for ZZZ\n"
+        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF | --AK  Choose exactly one game\n"
+        "  --game <exe>                          Required for GI/SR/WW/NTE/EF/AK; optional for ZZZ\n"
         "  --extra <arguments>                   Append one raw argument string to the selected game\n"
         "  --WW                                  Launch with -CloudGame -CloudGamePlatform=Android\n"
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
+        "  --AK                                  Arknights: mobile UI and Windows multitouch input\n"
         "  --ef-launcher <Games.exe>              EF: installed GRYPHLINK launcher (otherwise auto-detect)\n"
         "  --NTE                                 NTE: independent SDK login host and touch UI by default\n"
         "  --nte-official                        NTE: use the official launcher relay instead\n"
@@ -95,7 +97,7 @@ void usage() {
         "  --nte-region <CN|Global>               NTE independent login region (otherwise auto-detect)\n"
         "  --ZZZ --probe [--game <exe>]           Verify files only; never launch/inject\n"
         "  --probe-auto                          Compatibility alias for --probe (ZZZ)\n"
-        "  --log                                 Console + launcher file logs; ZZZ/NTE/EF DLL log\n"
+        "  --log                                 Console + launcher file logs; ZZZ/NTE/EF/AK DLL log\n"
         "  --help                                Show this help\n"
         "Game commands request Windows administrator approval automatically when needed.\n"
         "WW starts with cloud UI arguments after elevation, without injection.\n"
@@ -165,7 +167,7 @@ int wmain(int argc,wchar_t** argv) {
             if(!fs::is_regular_file(payload))throw std::runtime_error("Payload DLL missing");
             if(log_enabled)std::wcout<<L"Payload: "<<payload<<L"\nProbe passed. No game process was launched or modified.\n";return 0;
         }
-        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
+        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
         if(*selected==game::Kind::NTE&&nte_use_official) {
@@ -222,12 +224,25 @@ int wmain(int argc,wchar_t** argv) {
             if(log_enabled)std::wcout<<L"EF official parent: "<<ef_launcher<<L"\n";
             ef_parent=std::make_unique<touchui::ef::OfficialParent>(ef_launcher);
         }
-        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF,arguments,nullptr,ef_parent?ef_parent->process():nullptr);
+        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF||*selected==game::Kind::AK,arguments,nullptr,ef_parent?ef_parent->process():nullptr);
         const DWORD pid=child.info.dwProcessId;
         if(log_enabled)std::cout<<"Started game, PID "<<pid<<"\n";
         if(*selected==game::Kind::WW) {
             child.release();
             diagnostics.stage("WW: game launched with Android cloud UI arguments");
+            return 0;
+        }
+        if(*selected==game::Kind::AK) {
+            Handle ak_logging(touchui::ak::create_event(pid,L"Log",log_enabled));
+            Handle ak_ready(touchui::ak::create_event(pid,L"Ready"));
+            Handle ak_failed(touchui::ak::create_event(pid,L"Failed"));
+            diagnostics.stage("AK: preload touch payload before game main thread");
+            const auto loaded=touchui::loader::load_direct(child.info.hProcess,payload);
+            if(log_enabled)std::cout<<"AK payload mapped at "<<touchui::loader::hex(loaded.module.base)<<std::endl;
+            child.resume();diagnostics.stage("AK: verify mobile UI mode and touch bridge");
+            touchui::ak::wait_ready(child.info.hProcess,ak_ready,ak_failed);
+            child.release();
+            if(log_enabled)std::cout<<"Arknights mobile UI predicate and Windows multitouch bridge verified.\n";
             return 0;
         }
         if(*selected==game::Kind::EF) {

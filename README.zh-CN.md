@@ -12,6 +12,7 @@
 - 鸣潮
 - 异环
 - 明日方舟：终末地
+- 明日方舟 PC（实验性功能，请从当前源码构建）
 
 ## 用法
 
@@ -38,6 +39,7 @@
 - 鸣潮：`--WW`
 - 异环：`--NTE`
 - 明日方舟：终末地：`--EF`
+- 明日方舟：`--AK`
 
 2. **游戏路径（必要）：**
 使用`--game`指定游戏可执行文件路径，例如：
@@ -76,6 +78,7 @@
 .\TouchUILaunch.exe --ZZZ --game "path_to_root\ZenlessZoneZero.exe"
 .\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
 .\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
+.\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe" --extra '-screen-width 1920 -screen-height 1080'
@@ -87,6 +90,16 @@
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
 5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定
+
+### 明日方舟 PC
+
+使用当前源码构建，并通过 `--AK --game <Arknights.exe>` 启动。游戏运行期间无需打开 IDA。
+添加 `--log` 后，载荷日志写入启动器旁的 `logs/ak-<PID>.log`。
+明日方舟 PC **37.7.41** 的移动 UI 和触摸输入已于 **2026-11-29** 经用户确认实机测试通过；
+运行日志也确认了移动模式 Ready 和触点消息送达。具体设备、串流客户端及逐项手势覆盖未记录，
+详见[实机验收范围](docs/AK_INTERNALS.md#live-acceptance--2026-11-29)。
+如果客户端提示关闭分析工具，请保存并退出相关工具后重试。本项目不包含禁用该检测的功能。
+实现及验证范围见 [AK 开发说明](docs/AK_INTERNALS.md)。
 
 ### 终末地启动与验证状态
 
@@ -134,7 +147,7 @@
 ```
 
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
-绝区零、异环和终末地均使用 `TouchUILaunch.dll`；异环直接登录仍需单独的 `nte-login-host/` 目录。
+绝区零、异环、终末地和明日方舟均使用 `TouchUILaunch.dll`；异环直接登录仍需单独的 `nte-login-host/` 目录。
 更新现有分发目录时，安装步骤会移除旧的 `TouchUILaunch.NTE.dll`。
 如需异环直接登录，请构建并验证可选的独立宿主：
 
@@ -156,7 +169,7 @@
 
 保留的旧 GI 代码与当前 SR UI 特征及执行逻辑移植自 [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker)，遵循其 [MIT 许可证](third_party/gi_sr/LICENSE.txt)。
 
-异环与终末地的原生钩子使用 [MinHook](third_party/minhook/LICENSE.txt)。
+异环、终末地与明日方舟的原生钩子使用 [MinHook](third_party/minhook/LICENSE.txt)。
 独立登录宿主改编自 MIT 许可的 [Hi3Helper.Plugin.NTE](third_party/nte_login_host/LICENSE)，
 固定来源及修改说明见 [ADAPTATIONS.md](third_party/nte_login_host/ADAPTATIONS.md)。
 终末地的研究参考及致谢见[第三方声明](docs/THIRD-PARTY-NOTICES.txt)与

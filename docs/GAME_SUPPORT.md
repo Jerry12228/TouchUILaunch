@@ -15,6 +15,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--WW` | `Client-Win64-Shipping.exe` | Required | Normal startup with Android cloud UI arguments |
 | `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host; early shared DLL load, UE mobile predicates and Touch navigation requests |
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
+| `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate and Windows multitouch bridge |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
 rejected. The file must exist and its filename must match the selected family.
@@ -43,12 +44,12 @@ commands and distribution instructions.
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
 | `--ef-launcher <Games.exe>` | EF only: select the installed signed GRYPHLINK launcher; otherwise detect under ProgramFiles |
-| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF payload log |
+| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK payload log |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
 | `--help`, `-h` | Print usage without requiring a game or elevation |
 
-Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF is rejected. Unknown or
+Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK is rejected. Unknown or
 incomplete options fail. `--extra` consumes exactly one following launcher
 argument without parsing its contents; quote that value when it contains spaces.
 It is accepted by the read-only ZZZ probe but is not used because no game is
@@ -255,6 +256,18 @@ and Sunshine confirmed combat/map/settings click and slider improvements.
 The first swipe after opening the phone still fails, and settings-list dragging
 still scrolls too far. See [known touch limitations](NTE_INTERNALS.md#known-touch-limitations)
 for the exact acceptance scope; these defects remain in 0.3.1.
+
+## Arknights UI and input
+
+Arknights uses `--AK --game <Arknights.exe>` and requires the adjacent shared
+payload. Its newly created process receives the DLL while suspended. The payload
+resolves `Torappu.DeviceInfoUtil.IsPCMode` and the Unity input contracts on the
+attached window thread, verifies the mobile predicate, and then signals Ready.
+This confirms hook installation and input ABI; visual UI/gameplay acceptance is
+separate. The user confirmed live testing passed for PC 37.7.41 on 2026-11-29;
+the successful log also records Ready and touch delivery. See
+[AK internals](AK_INTERNALS.md) for the preserved non-UI calls, touch source
+policy, the recorded acceptance scope, and device-specific retest cases.
 
 ## Adding or changing game support
 

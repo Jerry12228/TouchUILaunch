@@ -21,6 +21,7 @@ INCLUDE_ROOTS = (
     NATIVE_ROOT / 'games' / 'ww' / 'include',
     NATIVE_ROOT / 'games' / 'nte' / 'include',
     NATIVE_ROOT / 'games' / 'ef' / 'include',
+    NATIVE_ROOT / 'games' / 'ak' / 'include',
     ZZZ_ROOT / 'include',
 )
 

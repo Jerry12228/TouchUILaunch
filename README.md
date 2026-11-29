@@ -12,6 +12,7 @@ This project enables touch UI support for several PC games.
 - Wuthering Waves
 - Neverness to Everness (NTE)
 - Arknights: Endfield
+- Arknights (PC, experimental; build from the current source)
 
 ## Usage
 
@@ -39,6 +40,7 @@ The parameters are divided into four categories: **game selection, game path, ga
    - Wuthering Waves: `--WW`
    - Neverness to Everness: `--NTE`
    - Arknights: Endfield: `--EF`
+   - Arknights: `--AK`
 
 2. **Game path (required):**
 
@@ -79,6 +81,7 @@ Examples:
 .\TouchUILaunch.exe --ZZZ --game "path_to_root\ZenlessZoneZero.exe"
 .\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
 .\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
+.\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe" --extra '-screen-width 1920 -screen-height 1080'
@@ -91,6 +94,17 @@ Examples:
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
 5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`.
+
+### Arknights PC
+
+Build the current source and use `--AK --game <Arknights.exe>`. IDA is not
+required while playing. With `--log`, payload diagnostics are written to
+`logs/ak-<PID>.log` beside the launcher. Arknights PC **37.7.41** mobile UI and
+touch input passed user-reported live testing on **2026-11-29**. Runtime logs
+also confirm mobile-mode readiness and touch delivery. Device, streaming client,
+and individual gesture coverage were not recorded; see the [acceptance scope](docs/AK_INTERNALS.md#live-acceptance--2026-11-29).
+If the client asks you to close analysis tools, save and exit them before
+retrying. This project does not disable that detection. See [AK internals](docs/AK_INTERNALS.md).
 
 ### Endfield setup and current status
 
@@ -141,7 +155,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE and Endfield use `TouchUILaunch.dll`; NTE direct login still needs the
+ZZZ, NTE, Endfield and Arknights use `TouchUILaunch.dll`; NTE direct login still needs the
 separate `nte-login-host/` directory. The installer removes the obsolete
 `TouchUILaunch.NTE.dll` when updating an existing package.
 For NTE direct login, build and verify the optional self-contained host:
@@ -164,7 +178,7 @@ The bundled HDE64 decoder retains its upstream [license and copyright notice](th
 
 The retained legacy GI and current SR UI signatures and execution logic are adapted from [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker) under its [MIT License](third_party/gi_sr/LICENSE.txt).
 
-The NTE and Endfield native hooks use [MinHook](third_party/minhook/LICENSE.txt).
+The NTE, Endfield and Arknights native hooks use [MinHook](third_party/minhook/LICENSE.txt).
 The independent NTE login host is adapted from MIT-licensed
 [Hi3Helper.Plugin.NTE](third_party/nte_login_host/LICENSE); its pinned source
 and adaptations are documented in [ADAPTATIONS.md](third_party/nte_login_host/ADAPTATIONS.md).
