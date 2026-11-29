@@ -12,7 +12,7 @@
 - 鸣潮
 - 异环
 - 明日方舟：终末地
-- 明日方舟 PC（实验性功能，请从当前源码构建）
+- 明日方舟
 
 ## 用法
 
@@ -91,34 +91,6 @@
 4. 异环官方方式不能与 `--nte-region` 同时使用。
 5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定
 
-### 明日方舟 PC
-
-使用当前源码构建，并通过 `--AK --game <Arknights.exe>` 启动。游戏运行期间无需打开 IDA。
-添加 `--log` 后，载荷日志写入启动器旁的 `logs/ak-<PID>.log`。
-明日方舟 PC **37.7.41** 的移动 UI 和触摸输入已于 **2026-11-29** 经用户确认实机测试通过；
-运行日志也确认了移动模式 Ready 和触点消息送达。具体设备、串流客户端及逐项手势覆盖未记录，
-详见[实机验收范围](docs/AK_INTERNALS.md#live-acceptance--2026-11-29)。
-如果客户端提示关闭分析工具，请保存并退出相关工具后重试。本项目不包含禁用该检测的功能。
-实现及验证范围见 [AK 开发说明](docs/AK_INTERNALS.md)。
-
-### 终末地启动与验证状态
-
-1. 默认在 `%ProgramFiles%\GRYPHLINK` 下查找已安装的 `Games.exe`，优先选择有效的最新
-   数字版本目录。安装在其他位置时，指定实际路径：
-
-   ```powershell
-   .\TouchUILaunch.exe --EF --game 'C:\Games\Endfield\Endfield.exe' --ef-launcher 'D:\Apps\GRYPHLINK\1.6.0\Games.exe' --log
-   ```
-
-   两处示例路径均需替换。指定文件必须是受信任且签名有效的 x64 GRYPHLINK `Games.exe`。
-   TouchUILaunch 会自行创建官方父进程，无须再手动点击官方启动器中的“开始游戏”。
-2. 出现 `Endfield touch UI state confirmed` 后，**保持 TouchUILaunch 运行直到游戏退出**。
-   初始化最多等待 GameAssembly 120 秒，再等待 UI 状态 120 秒。确认成功后启动器继续
-   运行属于正常行为。
-
-曾反馈菜单／剧情点击偶发仅显示悬浮样式。本版加入针对该现象的独立 UI 指针策略，
-改善效果仍待实机复测，详见[终末地验证](docs/EF_INTERNALS.md#manual-retest)。
-
 ### 异环已知问题
 
 - 每次打开手机／ESC 菜单后，第一次触摸滑动仍会失败；松开手指再滑动可翻页，关闭重开后会再次出现。
@@ -147,10 +119,9 @@
 ```
 
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
-绝区零、异环、终末地和明日方舟均使用 `TouchUILaunch.dll`；异环直接登录仍需单独的 `nte-login-host/` 目录。
-更新现有分发目录时，安装步骤会移除旧的 `TouchUILaunch.NTE.dll`。
-如需异环直接登录，请构建并验证可选的独立宿主：
+绝区零、异环、终末地和明日方舟均使用 `TouchUILaunch.dll`；
 
+异环直接登录需单独的 `nte-login-host/` 目录，使用以下命令构建。
 ```powershell
 .\scripts\full.ps1 -NteLoginHost
 ```
@@ -159,18 +130,17 @@
 分发时请保留完整 `dist/nte-login-host/` 目录和随包许可证。
 详见 [开发说明](docs/DEVELOPMENT.md#optional-nte-login-host)。
 
+## 致谢
+
+- [HDE64](https://github.com/TsudaKageyu/minhook/tree/8af6b4acae5a9388fd742b56fa79ece89d96f823/src/hde)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/8af6b4acae5a9388fd742b56fa79ece89d96f823/LICENSE.txt)）：用于 x64 指令解码、特征定位与指令分析。
+- [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker)（[MIT](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker/blob/main/LICENSE)）：用于旧版原神相关代码及当前星穹铁道 UI 特征与执行逻辑的移植。
+- [MinHook](https://github.com/TsudaKageyu/minhook)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)）：用于异环、终末地与明日方舟的原生函数钩子。
+- [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE)（[MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)）：用于改编异环独立登录宿主及其区域 SDK 登录流程。
+- [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield)（[AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)）：参考其终末地移动 UI 切换、官方启动器父进程方案及 UI 指针处理的研究。
+- [endfield-touch-patch](https://github.com/orangetooth/endfield-touch-patch)（[MIT](https://github.com/orangetooth/endfield-touch-patch/blob/55a4553a126da4efc29623d03f47e881e4f1fd0e/LICENSE)）：参考其终末地触摸与鼠标共用 UI 指针状态所导致问题的分析及修复思路。
+
 ## 协议
 
-**如果相关公司希望移除本仓库，请提交issue或联系我。**
+**如各公司希望移除本仓库，请提交issue或通过其他方式联系我。**
 
 本项目采用 GNU 通用公共许可证第 3 版（仅限该版本，`GPL-3.0-only`）。完整条款见 [LICENSE](LICENSE)。
-
-内置的 HDE64 解码器保留其上游[许可证和版权声明](third_party/hde64/LICENSE.txt)。
-
-保留的旧 GI 代码与当前 SR UI 特征及执行逻辑移植自 [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker)，遵循其 [MIT 许可证](third_party/gi_sr/LICENSE.txt)。
-
-异环、终末地与明日方舟的原生钩子使用 [MinHook](third_party/minhook/LICENSE.txt)。
-独立登录宿主改编自 MIT 许可的 [Hi3Helper.Plugin.NTE](third_party/nte_login_host/LICENSE)，
-固定来源及修改说明见 [ADAPTATIONS.md](third_party/nte_login_host/ADAPTATIONS.md)。
-终末地的研究参考及致谢见[第三方声明](docs/THIRD-PARTY-NOTICES.txt)与
-[终末地实现文档](docs/EF_INTERNALS.md#reference-and-sample-evidence)。

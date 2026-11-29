@@ -12,7 +12,7 @@ This project enables touch UI support for several PC games.
 - Wuthering Waves
 - Neverness to Everness (NTE)
 - Arknights: Endfield
-- Arknights (PC, experimental; build from the current source)
+- Arknights
 
 ## Usage
 
@@ -95,39 +95,6 @@ Examples:
 4. Official NTE mode cannot be combined with `--nte-region`.
 5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`.
 
-### Arknights PC
-
-Build the current source and use `--AK --game <Arknights.exe>`. IDA is not
-required while playing. With `--log`, payload diagnostics are written to
-`logs/ak-<PID>.log` beside the launcher. Arknights PC **37.7.41** mobile UI and
-touch input passed user-reported live testing on **2026-11-29**. Runtime logs
-also confirm mobile-mode readiness and touch delivery. Device, streaming client,
-and individual gesture coverage were not recorded; see the [acceptance scope](docs/AK_INTERNALS.md#live-acceptance--2026-11-29).
-If the client asks you to close analysis tools, save and exit them before
-retrying. This project does not disable that detection. See [AK internals](docs/AK_INTERNALS.md).
-
-### Endfield setup and current status
-
-1. The installed GRYPHLINK `Games.exe` is detected under
-   `%ProgramFiles%\GRYPHLINK`, preferring the newest valid numeric version.
-   For another installation location, supply its actual path:
-
-   ```powershell
-   .\TouchUILaunch.exe --EF --game 'C:\Games\Endfield\Endfield.exe' --ef-launcher 'D:\Apps\GRYPHLINK\1.6.0\Games.exe' --log
-   ```
-
-   Replace both example paths. The selected launcher must be a trusted, signed
-   x64 GRYPHLINK `Games.exe`. TouchUILaunch creates its own official parent;
-   no manual click on the official launcher's Play button is required.
-2. Wait for `Endfield touch UI state confirmed`, then **keep TouchUILaunch
-   running until the game exits**. Initialization can wait up to 120 seconds
-   for GameAssembly and a further 120 seconds for UI state. The continuing
-   launcher process after confirmation is expected.
-
-Menu/story taps were reported to intermittently show only hover feedback. This
-release includes an independent UI pointer policy targeting that symptom;
-real-game improvement still needs retesting. See [EF validation](docs/EF_INTERNALS.md#manual-retest).
-
 ### NTE known issues
 
 - The first touch swipe each time the phone/ESC menu opens still fails. Release and swipe again to page; closing and reopening the menu resets the issue.
@@ -155,11 +122,10 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield and Arknights use `TouchUILaunch.dll`; NTE direct login still needs the
-separate `nte-login-host/` directory. The installer removes the obsolete
-`TouchUILaunch.NTE.dll` when updating an existing package.
-For NTE direct login, build and verify the optional self-contained host:
+ZZZ, NTE, Endfield and Arknights use `TouchUILaunch.dll`.
 
+NTE direct login also requires the separate `nte-login-host/` directory.
+Build it with:
 ```powershell
 .\scripts\full.ps1 -NteLoginHost
 ```
@@ -168,20 +134,20 @@ This additionally requires the .NET 10 SDK and restores pinned Avalonia packages
 Keep `dist/nte-login-host/` and the packaged license notices when distributing.
 See [development instructions](docs/DEVELOPMENT.md#optional-nte-login-host).
 
+## Acknowledgments
+
+- [HDE64](https://github.com/TsudaKageyu/minhook/tree/8af6b4acae5a9388fd742b56fa79ece89d96f823/src/hde) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/8af6b4acae5a9388fd742b56fa79ece89d96f823/LICENSE.txt)): x64 instruction decoding, pattern search, and instruction analysis.
+- [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker) ([MIT](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker/blob/main/LICENSE)): legacy Genshin Impact code and the current Honkai: Star Rail UI signatures and execution logic.
+- [MinHook](https://github.com/TsudaKageyu/minhook) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)): native function hooks for NTE, Endfield, and Arknights.
+- [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE) ([MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)): adapted independent NTE login host and regional SDK login flow.
+- [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield) ([AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)): reference for Endfield mobile UI switching, official-launcher parent process design, and UI pointer handling.
+- [endfield-touch-patch](https://github.com/orangetooth/endfield-touch-patch) ([MIT](https://github.com/orangetooth/endfield-touch-patch/blob/55a4553a126da4efc29623d03f47e881e4f1fd0e/LICENSE)): reference and repair approach for issues caused by shared Endfield touch and mouse UI pointer state.
+
 ## License
 
 **If the relevant company wants to remove this Repo, please submit the issue or contact me.**
 
 This project is licensed under GNU General Public License version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE) for the complete terms.
-
-The bundled HDE64 decoder retains its upstream [license and copyright notice](third_party/hde64/LICENSE.txt).
-
-The retained legacy GI and current SR UI signatures and execution logic are adapted from [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker) under its [MIT License](third_party/gi_sr/LICENSE.txt).
-
-The NTE, Endfield and Arknights native hooks use [MinHook](third_party/minhook/LICENSE.txt).
-The independent NTE login host is adapted from MIT-licensed
-[Hi3Helper.Plugin.NTE](third_party/nte_login_host/LICENSE); its pinned source
-and adaptations are documented in [ADAPTATIONS.md](third_party/nte_login_host/ADAPTATIONS.md).
 Endfield research references and credits are recorded in
 [third-party notices](docs/THIRD-PARTY-NOTICES.txt) and
 [EF internals](docs/EF_INTERNALS.md#reference-and-sample-evidence).
