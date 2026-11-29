@@ -93,7 +93,7 @@ Examples:
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
-5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits. The menu/story tap correction still needs live retesting; see [Endfield acceptance](docs/EF_INTERNALS.md#verification).
+5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits. The intermittent menu/story tap issue is resolved, as confirmed by the user on 2026-11-29; see [Endfield acceptance](docs/EF_INTERNALS.md#live-acceptance--2026-11-29).
 6. Arknights uses `--AK`, separately from Endfield's `--EF`. The user confirmed touch UI/input testing passed in a PC 37.7.41 development session. Multitouch requires native Windows touch delivery from the screen or streaming client; see [Arknights acceptance](docs/AK_INTERNALS.md#live-acceptance--2026-11-29) for device and per-gesture coverage limits.
 
 ### NTE known issues

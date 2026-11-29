@@ -1,5 +1,8 @@
 # TouchUILaunch 0.5.0
 
+> **后续验收更新（2026-11-29）：终末地菜单／剧情偶发点击问题已解决，用户已确认。**
+> 此为发布后的验收状态更新，已发布附件和构建时的验证记录保持原样。
+
 本版新增《明日方舟》PC 客户端触控 UI 与 Windows 多指输入支持。
 《明日方舟》使用 `--AK`，《明日方舟：终末地》继续使用 `--EF`，两者独立选择。
 
@@ -51,10 +54,9 @@
   日志确认移动模式 Ready 和 Windows 触摸消息送达；设备、串流模式及逐项手势结果
   未记录，不能据此保证其他版本、所有设备或每种多指手势均已验收。最终发布包未
   另行启动真实游戏，详细证据见 [AK 实现文档](https://github.com/Jerry12228/TouchUILaunch/blob/0.5.0/docs/AK_INTERNALS.md#live-acceptance--2026-11-29)。
-- **终末地菜单／剧情点击仍待复测**：此前用户确认触控 UI、移动、视角与主控队员
-  切换正常，但反馈部分菜单和剧情点击偶发仅显示悬浮反馈。独立 UI 指针策略已有
-  回归夹具，实机改善尚未验收；实体／串流触摸、多指、键鼠混用及广泛场景仍待
-  单独验收。本版未将其标记为已修复。
+- **终末地菜单／剧情偶发点击已解决（2026-11-29 用户确认）**：此前仅显示悬浮
+  反馈的偶发点击问题现已标记为解决。实体／串流触摸、多指、键鼠混用及广泛
+  场景的逐项覆盖仍保留原有验收范围。
 - **异环保留两项问题**：国服 Moonlight + Sunshine 原生触摸下，每次打开手机／ESC
   菜单后的首次滑动仍失败，松开再滑可翻页；设置列表按住拖动时滚动距离仍过大。
   实体触摸屏与国际服串流触摸未单独验收。
@@ -93,8 +95,10 @@ game session was started for the final packages.
 
 Endfield still requires the installed, signed GRYPHLINK launcher, optionally
 selected with `--ef-launcher <Games.exe>`. **Keep TouchUILaunch running until
-Endfield exits.** Its intermittent menu/story tap improvement still needs live
-retesting. Existing NTE CN Moonlight/Sunshine issues remain: the first phone/ESC
+Endfield exits.** Its intermittent menu/story tap issue is **resolved per user
+confirmation on 2026-11-29**. This is a post-release acceptance update; published
+assets and build-time verification records are unchanged. Existing NTE CN
+Moonlight/Sunshine issues remain: the first phone/ESC
 swipe needs release/retry, and settings dragging scrolls too far.
 
 Choose Standard for AK, Endfield, other games or official-launcher NTE; choose

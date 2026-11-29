@@ -1,5 +1,8 @@
 # TouchUILaunch 0.4.0
 
+> **后续验收更新（2026-11-29）：终末地菜单／剧情偶发点击问题已解决，用户已确认。**
+> 此为发布后的验收状态更新，已发布附件和构建时的验证记录保持原样。
+
 本版新增《明日方舟：终末地》原生触控 UI 支持，使用游戏已有的触摸输入后端。
 
 ## 主要变化
@@ -55,9 +58,9 @@
 
 ## 已知问题与验收范围
 
-- **终末地菜单／剧情点击仍待复测**：开发阶段用户已确认触控 UI、移动、视角与
-  主控队员切换正常，同时反馈部分菜单、剧情分支和推进对话偶发点击无效，显示
-  鼠标悬浮样式。新指针策略已加入回归夹具，但不能据此宣称实机问题已修复。
+- **终末地菜单／剧情偶发点击已解决（2026-11-29 用户确认）**：此前部分菜单、
+  剧情分支和推进对话偶发仅显示悬浮反馈的问题现已标记为解决。触控 UI、移动、
+  视角与主控队员切换此前也已由用户确认正常。
 - 终末地实体／串流触摸、多指、键鼠混用、广泛菜单与场景切换未单独验收。
   最终发布包未另行启动真实游戏；上述基础操作反馈来自此前的启动／UI 开发构建。
 - 异环延续已有两项问题：国服 Moonlight + Sunshine 原生触摸下，每次打开手机／ESC
@@ -91,9 +94,10 @@ the official launcher is required. Native Windows/game touch delivery is used;
 mouse input is not converted to fingers. Both editions support Endfield without
 the NTE login host. Corrections run by default; `--log` only adds diagnostics.
 
-An independent mouse/finger UI pointer policy targets intermittent menu/story
-taps that only produce hover feedback. **Its real-game improvement still needs
-retesting.** Earlier developer-session feedback confirmed UI, movement, camera
+An independent mouse/finger UI pointer policy addresses intermittent menu/story
+taps that only produced hover feedback. **Resolved per user confirmation on
+2026-11-29.** This is a post-release acceptance update; published assets and
+build-time verification records are unchanged. Earlier feedback confirmed UI, movement, camera
 and controlled-member switching. Physical/streamed touch, multitouch, mixed
 input and broad scene/menu coverage were not separately accepted. No new live
 game session was started for the final release packages.

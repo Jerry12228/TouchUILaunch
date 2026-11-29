@@ -155,8 +155,8 @@ Only a real WW session establishes whether a specific build honors the flags.
 
 ## EF touch UI selection
 
-User setup: [English](../README.md#endfield-setup-and-current-status) /
-[简体中文](../README.zh-CN.md#终末地启动与验证状态). Both package editions use the
+User setup: [English](../README.md#notes) /
+[简体中文](../README.zh-CN.md#注意). Both package editions use the
 shared EXE/DLL; no NTE login host is required. The installed official launcher
 must already exist; TouchUILaunch does not install/update the game.
 
@@ -175,7 +175,8 @@ as a GRYPHLINK product; existing launchers are not attached to or terminated.
 
 Native touch uses independent UI pointer records, without mouse emulation.
 Basic UI/movement/camera/team switching is user-accepted. The pointer policy
-targets intermittent menu/story clicks and still needs real-game retesting.
+addresses the intermittent menu/story tap issue, which the user confirmed
+resolved on 2026-11-29; see [live acceptance](EF_INTERNALS.md#live-acceptance--2026-11-29).
 Touch input must reach the native backend; EF does not use the ZZZ conversion
 bridge. The pointer capability can degrade independently while layout still
 reaches Ready. There is no public per-feature switch, attach or reload command.

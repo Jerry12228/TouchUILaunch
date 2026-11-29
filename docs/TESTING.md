@@ -341,8 +341,9 @@ acceptance. A prepared package can be checked with `./scripts/test.ps1`;
 use `./scripts/full.ps1` when rebuilding is required.
 
 For visible UI/input testing, follow [EF manual retest](EF_INTERNALS.md#manual-retest).
-That chapter records the 2026-11-28 results and which build still needs menu/story
-acceptance. Layout Ready and pointer-policy ready/application are separate
+That chapter records the 2026-11-28 automated results and the
+[2026-11-29 user-confirmed resolution](EF_INTERNALS.md#live-acceptance--2026-11-29)
+of the intermittent menu/story tap issue. Layout Ready and pointer-policy ready/application are separate
 markers; report each, along with actual observed behavior.
 
 ### Contact-state checks

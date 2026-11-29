@@ -106,8 +106,8 @@ controller to retain the owned official parent until game exit; keep it running.
 
 ## EF startup and intermittent UI clicks
 
-Start with the [Endfield setup](../README.md#endfield-setup-and-current-status)
-or [中文启动说明](../README.zh-CN.md#终末地启动与验证状态). Verify `--help` includes
+Start with the [Endfield setup](../README.md#notes)
+or [中文启动说明](../README.zh-CN.md#注意). Verify `--help` includes
 `--EF` and `--ef-launcher`, and keep the EXE/DLL from the same build together.
 An older release may not include the current startup or pointer handling.
 
@@ -121,7 +121,7 @@ An older release may not include the current startup or pointer handling.
 | Wait for metadata or DeviceInfo provider/notification | Startup is pending. Inspect the EF payload's elapsed time and real input/provider/notification values. Required contract/export failures are explicit; do not assume a fixed-address mismatch or claim Ready from a loaded DLL. |
 | Layout Ready but no pointer application report | Layout and pointer handling have separate evidence. Check `independent mouse/touch policy ready` and any unavailable/failure message. An already-independent instance or the eight-report limit can also explain no new application report. |
 | Pointer routing unavailable or field readback failed | Layout can still work. The pointer capability remains unavailable/pass-through for that session; retain the exact error and restart normally with a compatible build for a new attempt. No runtime retry toggle exists. |
-| Menu/story taps show only hover feedback | The independent pointer policy targets this reported symptom, but real-game improvement remains unverified. Follow the [manual retest cases](EF_INTERNALS.md#manual-retest), recording screen/control, mouse/touch sequence, attempts/failures and logs. |
+| Menu/story taps show only hover feedback | **Resolved per user confirmation on 2026-11-29**; see [live acceptance](EF_INTERNALS.md#live-acceptance--2026-11-29). If it recurs, follow the [regression cases](EF_INTERNALS.md#manual-retest), recording screen/control, mouse/touch sequence, attempts/failures and logs. |
 | Controller stays open after `Endfield touch UI state confirmed` | Expected: it retains the official parent until game exit. Do not close it as a way to finish initialization. Its eventual `0` exit does not report the game's exit code. |
 
 In the historical late-load diagnostic, `phase=0` with loader thread status

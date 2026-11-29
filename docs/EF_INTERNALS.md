@@ -5,8 +5,11 @@ UI pointer routing for native touch. It uses the existing Windows/Unity touch
 backend. Mouse conversion, platform/cloud overrides and keyboard binding
 changes are not part of this implementation.
 
-For installation and commands, see the [English](../README.md#endfield-setup-and-current-status)
-or [Chinese](../README.zh-CN.md#终末地启动与验证状态) user guide. This chapter owns the
+The intermittent menu/story tap issue is **resolved (user-confirmed on
+2026-11-29)**. See [live acceptance](#live-acceptance--2026-11-29).
+
+For installation and commands, see the [English](../README.md#notes)
+or [Chinese](../README.zh-CN.md#注意) user guide. This chapter owns the
 runtime contract, evidence and [manual retest cases](#manual-retest).
 
 ## Capabilities and source map
@@ -147,7 +150,8 @@ launcher's exit status. Restart after such a failure.
 The user reported intermittent menus and story choices/advance clicks showing
 only mouse hover feedback, while movement, camera and team switching worked.
 This is consistent with the reference's pointer-state reuse problem, but the
-exact failure has not been reproducibly traced in this session.
+exact failure was not reproducibly traced during the original investigation.
+The user subsequently marked the reported issue resolved on 2026-11-29.
 
 [ef_pointer.hpp](../games/ef/include/ef_pointer.hpp) resolves
 `Unity.InputSystem[.dll] / UnityEngine.InputSystem.UI.InputSystemUIInputModule`,
@@ -253,7 +257,8 @@ MinHook callbacks, checks policy timing before the original route, exact
 argument/return forwarding, multiple UI instances, bounded reports,
 unattached-thread behavior, failed field readback, restart and hook conflicts.
 A small pointer-record model checks release/second-finger preservation; it
-does not reproduce Unity or prove the intermittent real-game bug is fixed.
+does not reproduce Unity. The later user-confirmed resolution is recorded
+separately from these fixture results under [live acceptance](#live-acceptance--2026-11-29).
 
 Recorded verification on 2026-11-28 for the implementation committed as
 `7d6290c`:
@@ -270,8 +275,9 @@ Recorded verification on 2026-11-28 for the implementation committed as
 | EF 1.5 sample | Read-only export/metadata analysis, separate from live acceptance |
 
 These are results of the implementation run, not a claim that subsequent
-documentation edits reran runtime checks. Menu/story improvement still needs
-real-game retesting of the pointer-policy DLL.
+documentation edits reran runtime checks. Menu/story acceptance was pending
+at that point; the user marked the issue resolved on 2026-11-29, as recorded
+under [live acceptance](#live-acceptance--2026-11-29).
 
 ## Diagnostics and manual acceptance
 
@@ -297,7 +303,7 @@ client displayed its "start through official launcher" dialog and the device
 provider remained pending. The verified parent startup path reached Ready
 and the user then reported the startup/layout results below.
 
-User acceptance for that startup/layout build:
+Historical user acceptance for the 2026-11-28 startup/layout build:
 
 | Behavior | Evidence |
 | --- | --- |
@@ -306,6 +312,23 @@ User acceptance for that startup/layout build:
 | Menu controls, story choices and dialogue advance | Intermittently ineffective, with mouse-hover feedback; no stable reproduction |
 | New independent pointer policy | Built/tested as a candidate fix; real-game retest pending |
 
+## Live acceptance — 2026-11-29
+
+The user confirmed that the reported intermittent menu/story click problem
+should be marked **resolved**. This covers the previously reported missed menu
+control taps, story choices and dialogue advance that only produced mouse
+hover feedback. The independent UI pointer policy is included in the
+implementation; this update records the user's resolution confirmation.
+
+| Behavior | Current status |
+| --- | --- |
+| Touch UI, movement, camera and controlled-member switching | User confirmed working on 2026-11-28 |
+| Intermittent menu/story taps with hover-only feedback | **Resolved — user confirmation on 2026-11-29** |
+
+The exact retest build, input device and individual test sequence were not
+specified in this update. No additional automated or agent-run game tests were
+performed to record this status change.
+
 The device/streaming client was not specified, so this is not a separate
 physical-touch or streamed-multitouch certification. A newly built DLL is used
 at the next normal launch. Scene transitions, broad menu/story coverage and
@@ -313,6 +336,9 @@ keyboard mixing still require acceptance. The reference records keyboard
 binding limitations in Touch mode; this implementation does not change them.
 
 ## Manual retest
+
+Use these cases for regression checks and investigation if the resolved issue
+recurs.
 
 After a normal game exit, use the EXE/DLL pair from the build under test and
 launch with `--log`. Record their SHA-256 values, the game build, Windows
