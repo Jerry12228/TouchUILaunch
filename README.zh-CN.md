@@ -20,7 +20,7 @@
 
    | 发布包 | 压缩包文件名 | 内容与适用场景 |
    | --- | --- | --- |
-   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
+   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地、明日方舟，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
    | **异环独立登录包（NTE Login）** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | 包含标准包的全部内容，另附完整的 `nte-login-host/` 目录、运行时／依赖及其许可证。适合希望不启动官方启动器进程，直接登录国服／国际服异环的用户；也支持标准包的全部使用场景。 |
 
    **如何选择：**希望使用异环默认的独立登录方式，选择**异环独立登录包**；只玩其他游戏，或愿意通过异环官方启动器启动，选择**标准包**。标准包启动异环时必须选择官方中转方式（携带 `--nte-official`，或指定 `--nte-launcher` 路径），缺少登录宿主不会自动切换启动方式。两个包都需要已安装的游戏；异环独立登录仍会使用游戏安装目录内的 SDK 和配置文件。
@@ -89,7 +89,8 @@
 2. 日志位于启动器目录中的 `logs/`。异环携带 `--log` 时还会记录有数量与时长上限的输入诊断，供触控／拖动问题排查。
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
-5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定
+5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定。请保持 TouchUILaunch 运行至游戏退出。菜单／剧情点击问题仍待实机复测，见[终末地验收范围](docs/EF_INTERNALS.md#verification)。
+6. 明日方舟使用 `--AK`，与终末地的 `--EF` 分开；已在 PC 37.7.41 开发会话中由用户确认触控 UI／输入测试通过。多指输入需要触摸屏或串流客户端向 Windows 传递原生触摸，设备与逐项手势验收范围见[明日方舟实现文档](docs/AK_INTERNALS.md#live-acceptance--2026-11-29)。
 
 ### 异环已知问题
 
