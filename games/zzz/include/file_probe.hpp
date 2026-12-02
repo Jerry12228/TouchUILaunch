@@ -70,7 +70,7 @@ inline void print_json(std::ostream& out,const Probe& probe) {
             if(!first_site)out<<",";first_site=false;
             out<<"\n      {\"compare\": \"0x"<<std::hex<<site.compare<<"\", \"patch\": \"0x"<<site.patch
                <<"\", \"word\": \"0x"<<site.word<<"\", \"edit\": \""
-               <<(site.edit==button_layout::Edit::comparison?"comparison":"equal_branch")<<"\"}"<<std::dec;
+               <<button_layout::edit_name(site.edit)<<"\"}"<<std::dec;
         }
         out<<"\n    ]";
     }

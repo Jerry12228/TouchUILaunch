@@ -108,7 +108,71 @@ template<class Memory=ButtonLayoutMemory> class BasicButtonLayoutPatch {
         const bool complete=finish(index);
         return changed && complete;
     }
+    static bool valid_native(const discovery::button_layout::Plan& plan) {
+        using namespace discovery::button_layout;
+        if(plan.sites.size()<2 || plan.sites.size()>4 || plan.evidence.empty() || plan.evidence.size()>16 ||
+            !plan.device_slot || plan.device_slot%8 || plan.device_getter || plan.device_cache || plan.device_ready ||
+            plan.sites[0].gate==plan.sites[1].gate)return false;
+        const auto bytes=[&](uintptr_t at,size_t length)->std::span<const uint8_t> {
+            for(const auto& evidence:plan.evidence)if(at>=evidence.rva && at-evidence.rva<=evidence.bytes.size() &&
+                length<=evidence.bytes.size()-(at-evidence.rva))
+                return std::span<const uint8_t>(evidence.bytes).subspan(at-evidence.rva,length);
+            return {};
+        };
+        const auto target=[](uintptr_t at,size_t length,std::span<const uint8_t> instruction) {
+            int32_t delta{};std::memcpy(&delta,instruction.data()+length-4,4);
+            return int64_t(at)+int64_t(length)+delta;
+        };
+        std::set<uintptr_t> words,joined;
+        for(size_t index=0;index<plan.sites.size();++index) {
+            const auto& site=plan.sites[index];
+            if(!site.gate || !site.apply || !site.mobile || !site.layout || !site.native_call ||
+                site.gate>=site.mobile || site.gate>=site.native_call || site.gate>=site.patch ||
+                site.mobile-site.gate>1024 || site.native_call-site.gate>1024 || site.patch-site.gate>1024 ||
+                !words.insert(site.word).second)return false;
+            const auto word=bytes(site.word,8),compare=bytes(site.compare,3),mobile=bytes(site.mobile,8),native=bytes(site.native_call,13);
+            uint64_t expected{};if(word.size()!=8)return false;std::memcpy(&expected,word.data(),8);
+            if(expected!=site.expected || compare.size()!=3 || compare[0]!=0x83 || compare[1]!=0xf8 || compare[2]!=1 ||
+                mobile.size()!=8 || mobile[0]!=0xe8 || target(site.mobile,5,mobile)!=int64_t(site.layout) ||
+                mobile[5]!=0x83 || mobile[6]!=0xf8 || mobile[7]!=1 || native.size()!=13 ||
+                native[0]!=0xff || native[1]!=0x15 || target(site.native_call,6,native)!=int64_t(plan.device_slot) ||
+                native[6]!=0x83 || native[7]!=0xf8 || native[8]!=1 ||
+                native[9]!=0x40 || native[10]!=0x0f || native[11]!=0x94 || native[12]!=0xc6 ||
+                bytes(site.layout,0x60).empty())return false;
+            const auto replacement=discovery::button_layout::replacement_word(site);
+            if(!replacement || *replacement!=site.replacement)return false;
+            if(index<2) {
+                if(site.mobile>=site.native_call)return false;
+                if(site.edit==Edit::layout_call) {
+                    if(site.patch!=site.native_call || site.compare!=site.patch+6 || site.accepted!=site.layout)return false;
+                } else if(site.edit==Edit::layout_return) {
+                    const auto branch=bytes(site.patch,6),join=bytes(site.accepted,1);
+                    if(site.compare!=site.mobile+5 || site.patch!=site.compare+3 || site.accepted!=site.native_call+13 ||
+                        branch.size()!=6 || branch[0]!=0x0f || branch[1]!=0x85 ||
+                        join.empty() || (join[0]!=0xe9 && join[0]!=0xeb))return false;
+                } else return false;
+            } else {
+                const Site* primary=nullptr;
+                for(size_t i=0;i<2;++i)if(plan.sites[i].gate==site.gate)primary=&plan.sites[i];
+                if(!primary || primary->edit!=Edit::layout_return || primary->apply!=site.apply ||
+                    primary->native_call!=site.native_call || primary->layout!=site.layout || site.accepted!=primary->patch ||
+                    site.mobile<=site.native_call || site.compare!=site.mobile+5 || !joined.insert(site.gate).second)return false;
+                if(site.edit==Edit::layout_rejoin_equal) {
+                    const auto instruction=bytes(site.patch,6);
+                    if(site.patch!=site.compare+3 || instruction.size()!=6 || instruction[0]!=0x0f || instruction[1]!=0x84 ||
+                        target(site.patch,6,instruction)!=int64_t(site.native_call))return false;
+                } else if(site.edit==Edit::layout_rejoin_jump) {
+                    const auto instruction=bytes(site.patch,5);
+                    if((site.patch!=site.compare+5 && site.patch!=site.compare+9) || instruction.size()!=5 || instruction[0]!=0xe9 ||
+                        target(site.patch,5,instruction)!=int64_t(site.native_call))return false;
+                } else return false;
+            }
+        }
+        for(size_t i=0;i<2;++i)if((plan.sites[i].edit==Edit::layout_return)!=joined.contains(plan.sites[i].gate))return false;
+        return true;
+    }
     static bool valid(const discovery::button_layout::Plan& plan) {
+        if(plan.device_slot)return valid_native(plan);
         if((plan.sites.size()!=2 && plan.sites.size()!=4) || plan.evidence.empty() || plan.evidence.size()>16 ||
             plan.sites[0].gate==plan.sites[1].gate)return false;
         std::set<uintptr_t> words;
@@ -141,6 +205,9 @@ template<class Memory=ButtonLayoutMemory> class BasicButtonLayoutPatch {
         return true;
     }
 public:
+    // Read-only structural/evidence check. install() additionally verifies live
+    // allocation, permissions and bytes before any conditional mutation.
+    static bool accepts_plan(const discovery::button_layout::Plan& plan){return valid(plan);}
     BasicButtonLayoutPatch()=default;
     BasicButtonLayoutPatch(const BasicButtonLayoutPatch&)=delete;
     BasicButtonLayoutPatch& operator=(const BasicButtonLayoutPatch&)=delete;

@@ -174,13 +174,17 @@ For an explicit read-only button-layout check against a newly supplied module:
 ./build/windows-x64-release/Release/ButtonLayoutTests.exe --sample 'C:/Samples/ZZZ/new/GameAssembly.dll'
 ```
 
-This mode runs automatic discovery and validates each planned local edit without
-loading or executing the sample, installing a patch, or writing game files. It
-prints all primary/copied hardware checks and whether the edit is a comparison
-or a same-target equality-branch replacement. It does not use an address/hash
-oracle and does not establish runtime or streaming compatibility. Synthetic
-fixtures, including cold-path execution and ownership faults, remain the default
-CTest case; supplied game binaries must never be uploaded to CI.
+This mode runs automatic discovery and the installer's read-only plan validation,
+then validates original/calculated replacement words without loading or executing
+the sample, installing a patch, or writing game files. It
+prints primary/cold sites and their edit kinds: legacy comparisons/equality
+branches, or native-source local layout calls/returns and cold rejoins. Native
+plans can contain two, three or four aligned words. It does not use an
+address/hash oracle and does not establish runtime or streaming compatibility.
+Synthetic fixtures cover warm/cold Mobile and non-Mobile behavior, retained
+active/reentrancy checks, conservative alternate dispatch behavior, unaligned
+call fallback, incomplete/stale plans, rollback, cleanup retries and competing
+writers. Supplied game binaries must never be uploaded to CI.
 
 CTest adds `ProfileDiscovery2.5`, `ProfileDiscovery2.6`,
 `ProfileDiscovery3.1`, and `ProfileDiscovery3.2`, plus

@@ -427,6 +427,207 @@ void branched_execution_and_ownership() {
     check(f.word(3)==competing,"cold-site conflicting bytes are not overwritten");
     for(size_t i=0;i<3;++i)check(f.word(i)==f.plan.sites[i].expected,"other owned sites restored after cold-site conflict");
 }
+// Authored native-source fixtures. Their two layouts exercise a local call that
+// fits one atomic word and an unaligned call whose UI/cold branches must be used.
+struct NativeFixture:Fixture {
+    static constexpr uintptr_t source_slot=0x8030,physical=0x8130;
+    uintptr_t native_device;
+    int position_alignment,size_alignment;
+    explicit NativeFixture(uintptr_t delta=0,int position_mod=3,int size_mod=0):Fixture(delta),
+        native_device(0x2800+delta),position_alignment(position_mod),size_alignment(size_mod) {
+        put<int>(bytes,physical,3);
+        Emit source{bytes,native_device};source.relative({0x8b,0x05},physical);source.raw({0xc3});
+        make_native_gate(position,true,position_alignment);make_native_gate(size,false,size_alignment);
+        make_native_apply(position_apply,position,true);make_native_apply(size_apply,size,false);
+    }
+    void make_native_gate(uintptr_t entry,bool is_position,int call_mod) {
+        std::fill(bytes.begin()+entry,bytes.begin()+entry+0x300,uint8_t{0xcc});
+        Emit e{bytes,entry};e.raw({0x56,0x48,0x83,0xec,0x20,0x48,0x89,0xce,0x48,0x89,0xf1});
+        e.relative({0xff,0x15},active_slot);e.raw({0x84,0xc0});e.branch({0x0f,0x84},"false");
+        if(is_position){e.raw({0x80,0xbe});e.dword(0xeb);e.raw({0});e.branch({0x0f,0x85},"false");}
+        e.relative({0x80,0x3d},hotfix);e.raw({0});put<int32_t>(bytes,e.at-5,static_cast<int32_t>(hotfix-e.at));
+        e.branch({0x0f,0x85},"hot");
+        while((e.at+20)%8!=uintptr_t(call_mod))e.raw({0x90});
+        e.relative({0x48,0x8b,0x0d},owner);e.raw({0x80,0xb9});e.dword(static_cast<int32_t>(initialized));e.raw({0});
+        e.branch({0x0f,0x84},"cold");
+        e.relative({0xe8},getter);e.raw({0x83,0xf8,1});e.branch({0x0f,0x85},"false");
+        e.label("source");e.relative({0xff,0x15},source_slot);e.raw({0x83,0xf8,1,0x40,0x0f,0x94,0xc6});
+        e.branch({0xe9},"result");
+        e.label("false");e.raw({0x31,0xf6});e.label("result");e.raw({0x89,0xf0,0x48,0x83,0xc4,0x20,0x5e,0xc3});
+        e.label("hot");e.branch({0xe9},"source");
+        while((e.at+(is_position?15:16))%8>4)e.raw({0x90});
+        e.label("cold");e.relative({0xe8},initialize);e.relative({0xe8},getter);e.raw({0x83,0xf8,1});
+        if(is_position)e.branch({0x0f,0x84},"source");
+        else {
+            const auto delta=int64_t(e.labels.at("false"))-int64_t(e.at)-2;
+            check(delta>=INT8_MIN && delta<=INT8_MAX,"fixture short rejection fits");
+            e.raw({0x75,static_cast<uint8_t>(static_cast<int8_t>(delta))});e.branch({0xe9},"source");
+        }
+        // The position cold JE must fall through to the same false block.
+        // Keep its return after the cold check, as in the actual supported shape.
+        if(is_position) {
+            const auto old_false=e.labels.at("false"),old_result=e.labels.at("result");
+            e.labels["false"]=e.at;e.raw({0x31,0xf6});e.labels["result"]=e.at;
+            e.raw({0x89,0xf0,0x48,0x83,0xc4,0x20,0x5e,0xc3});
+            // Earlier return bytes are now dead but still valid bounded evidence.
+            (void)old_false;(void)old_result;
+        }
+        e.finish();
+    }
+    void make_native_apply(uintptr_t entry,uintptr_t target,bool is_position) {
+        std::fill(bytes.begin()+entry,bytes.begin()+entry+0x200,uint8_t{0xcc});
+        const auto stack=is_position?0x178:0x158,receiver=is_position?0xc8:0xc0;
+        const auto marker=is_position?0xeb:0x92;
+        const auto stage=0x4000+(getter-0x1100)+(is_position?0:0x100);
+        for(uintptr_t off:{0u,0x10u,0x20u,0x30u,0x40u})bytes[stage+off]=0xc3;
+        Emit e{bytes,entry};e.raw({0x55,0x56,0x48,0x81,0xec});e.dword(stack);
+        e.raw({0x48,0x8d,0xac,0x24,0x80,0,0,0,0x48,0x89,0xce});
+        if(is_position)e.raw({0x0f,0x29,0xb5,0xe0,0,0,0});
+        e.relative({0x80,0x3d},metadata);e.raw({0});put<int32_t>(bytes,e.at-5,static_cast<int32_t>(metadata-e.at));
+        e.branch({0x0f,0x85},"hot");e.raw({0x48,0x89,0xf1});e.relative({0xe8},target);
+        e.raw({0x84,0xc0});e.branch({0x0f,0x84},"end");
+        if(!is_position){e.raw({0xc6,0x86});e.dword(marker);e.raw({1});}
+        e.raw({0x48,0x89,0xf1,0x48,0x89,0xb5});e.dword(receiver);e.relative({0xe8},stage);
+        e.raw({0x48,0x8b,0x8d});e.dword(receiver);
+        if(is_position){e.raw({0xc6,0x81});e.dword(marker);e.raw({1});}
+        e.relative({0xe8},stage+0x10);
+        if(is_position) {
+            e.raw({0x0f,0x28,0xf0,0x48,0x8b,0x8d});e.dword(receiver);e.relative({0xe8},stage+0x20);
+        }
+        e.raw({0x48,0x8d,0x4d,0xa8,0x48,0x8b,0x95});e.dword(receiver);
+        e.raw({0x0f,0x28,static_cast<uint8_t>(is_position?0xd6:0xd0)});
+        if(is_position)e.raw({0x0f,0x28,0xd8});
+        e.relative({0xe8},stage+0x30);
+        e.raw({0x48,0x89,0xea,0x48,0x8b,0x8d});e.dword(receiver);e.relative({0xe8},stage+0x40);
+        e.raw({0x48,0x8b,0x85});e.dword(receiver);e.raw({0xc6,0x80});e.dword(marker);e.raw({0});
+        e.label("end");
+        if(is_position)e.raw({0x0f,0x28,0xb5,0xe0,0,0,0});
+        e.raw({0x48,0x81,0xc4});e.dword(stack);e.raw({0x5e,0x5d,0xc3});
+        e.label("hot");e.raw({0xc3});e.finish();
+    }
+    discovery::button_layout::Resolution resolve()const {
+        const discovery::Image image(bytes);
+        return discovery::button_layout::resolve(image,getter,initialized,discovery::x64::calls_to(image,getter),owner);
+    }
+};
+void native_discovery() {
+    using namespace discovery::button_layout;
+    NativeFixture f;auto result=f.resolve();check(result.plan.has_value(),result.error.c_str());
+    const auto& plan=*result.plan;
+    check(plan.device_slot==NativeFixture::source_slot && !plan.device_cache && !plan.device_getter && !plan.device_ready,
+        "native source has no invented cache/global replacement");
+    check(plan.sites.size()==3 && plan.sites[0].edit==Edit::layout_call && plan.sites[1].edit==Edit::layout_return &&
+        plan.sites[2].edit==Edit::layout_rejoin_jump,"aligned call and unaligned UI/cold plan");
+    check(plan.sites[1].native_call%8==6,"fixture includes a call spanning atomic words");
+    const auto original=f.bytes;
+    f.bytes[f.size]=0xcc;check(!f.resolve().plan,"native missing counterpart rejects entire feature");
+    f.bytes=original;const auto& site=plan.sites[0];f.bytes[site.compare+2]=2;
+    check(!f.resolve().plan,"native unexpected predicate enum rejected");
+    f.bytes=original;put<int32_t>(f.bytes,plan.sites[1].native_call+2,
+        static_cast<int32_t>(int64_t(NativeFixture::source_slot+8)-int64_t(plan.sites[1].native_call)-6));
+    check(!f.resolve().plan,"native handlers using different slots rejected");
+    f.bytes=original;f.make_native_gate(0x5800,true,3);f.make_native_apply(0x6000,0x5800,true);
+    check(!f.resolve().plan,"native duplicate role/caller rejected");
+    f.bytes=original;f.make_gate(f.size,false);f.make_apply(f.size_apply,f.size,false);
+    check(!f.resolve().plan,"native/legacy mixed pair rejected");
+    f.bytes=original;
+    put<int32_t>(f.bytes,plan.sites[2].patch+1,static_cast<int32_t>(int64_t(plan.sites[2].native_call+1)-int64_t(plan.sites[2].patch)-5));
+    check(!f.resolve().plan,"native cold join with an interior target rejected");
+    {
+        const discovery::Image image(original,[&](uintptr_t at,std::span<uint8_t> target) {
+            if(at>=0x8000)throw discovery::MemoryReadError("native slot read failure");
+            std::copy_n(original.data()+at,target.size(),target.data());
+        });
+        const auto failed=discovery::button_layout::resolve(image,f.getter,f.initialized,
+            discovery::x64::calls_to(image,f.getter),Fixture::owner);
+        check(!failed.plan && failed.error.find("native slot read failure")!=std::string::npos,
+            "native memory read faults reject the entire optional feature");
+    }
+    NativeFixture moved(0x1000);result=moved.resolve();check(result.plan.has_value(),result.error.c_str());
+    check(result.plan->sites[0].gate==moved.position && result.plan->sites[1].gate==moved.size,"native relocated role discovery");
+    NativeFixture aligned(0,3,3);result=aligned.resolve();check(result.plan && result.plan->sites.size()==2,"two aligned native calls");
+    NativeFixture both_unaligned(0,0,0);result=both_unaligned.resolve();
+    check(result.plan && result.plan->sites.size()==4 && result.plan->sites[2].edit==Edit::layout_rejoin_equal,
+        "both unaligned calls retain two independently proven cold rejoins");
+}
+void native_execution_and_safety(int position_mod,int size_mod) {
+    using namespace discovery::button_layout;
+    NativeFixture f(0,position_mod,size_mod);const auto resolved=f.resolve();check(resolved.plan.has_value(),resolved.error.c_str());
+    const auto plan=*resolved.plan;test_module::Mapping mapping(f.bytes);
+    mapping.put<uintptr_t>(Fixture::owner,mapping.base+Fixture::klass);
+    mapping.put<uintptr_t>(Fixture::active_slot,mapping.base+f.active);
+    mapping.put<uintptr_t>(NativeFixture::source_slot,mapping.base+f.native_device);
+    mapping.protect(0x1000,0x6000,PAGE_EXECUTE_READ);
+    const auto loaded=discovery::capture_module(mapping.base);
+    auto live=discovery::button_layout::resolve(loaded,f.getter,f.initialized,discovery::x64::calls_to(loaded,f.getter),Fixture::owner);
+    check(live.plan && live.plan->sites.size()==3,"native initialized slots and file view agree");
+    alignas(8) std::array<uint8_t,256> receiver{};receiver[0x18]=1;
+    auto position=reinterpret_cast<bool(*)(void*)>(mapping.base+f.position);
+    auto size=reinterpret_cast<bool(*)(void*)>(mapping.base+f.size);
+    check(!position(receiver.data()) && !size(receiver.data()),"native desktop source reproduces rejection");
+    mapping.put<int>(NativeFixture::physical,1);check(position(receiver.data()) && size(receiver.data()),"native unmodified handheld acceptance");
+    mapping.put<int>(NativeFixture::physical,3);
+    const auto original=[&] {
+        for(const auto& site:plan.sites) {
+            check(*reinterpret_cast<const uint64_t*>(mapping.base+site.word)==site.expected,"native owned words restored");
+            MEMORY_BASIC_INFORMATION region{};
+            check(VirtualQuery(reinterpret_cast<void*>(mapping.base+site.word),&region,sizeof(region))==sizeof(region) &&
+                region.Protect==PAGE_EXECUTE_READ,"native RX protection restored");
+        }
+    };
+    FaultMemory::reset();FaultPatch patch;
+    auto incomplete=plan;incomplete.sites.pop_back();
+    check(!patch.install(mapping.base,incomplete) && FaultMemory::protects==0,"native incomplete rejoin plan never writes");
+    auto wrong=plan;wrong.sites[2].accepted++;
+    check(!patch.install(mapping.base,wrong) && FaultMemory::protects==0,"native redirected cold target never writes");
+    wrong=plan;wrong.sites[0].layout++;
+    check(!patch.install(mapping.base,wrong) && FaultMemory::protects==0,"native wrong effective getter never writes");
+    const auto& fallback=plan.sites[0].edit==Edit::layout_return?plan.sites[0]:plan.sites[1];
+    const auto untouched=(fallback.native_call+6)&~uintptr_t{7};
+    const auto saved=*reinterpret_cast<const uint64_t*>(mapping.base+untouched);
+    write_word(mapping.base+untouched,saved^uint64_t{0x100000000});
+    check(!patch.install(mapping.base,plan) && FaultMemory::protects==0,"native stale retained hardware check rejects before writes");
+    write_word(mapping.base+untouched,saved);original();
+    for(unsigned failed=1;failed<=plan.sites.size();++failed) {
+        FaultMemory::reset();FaultMemory::fail_exchange={failed};
+        check(!patch.install(mapping.base,plan) && !patch.has_pending(),"native partial install rolls back all owned edits");
+        check(FaultMemory::exchanges>=failed,"native injected exchange failure was reached");original();
+    }
+    FaultMemory::reset();check(patch.install(mapping.base,plan),"native patch installed");
+    for(uint8_t ready:{uint8_t{1},uint8_t{0}}) {
+        mapping.put<uint8_t>(Fixture::klass+f.initialized,ready);
+        check(position(receiver.data()) && size(receiver.data()),"native Mobile warm and cold paths enabled");
+        mapping.put<int>(Fixture::ui,2);
+        check(!position(receiver.data()) && !size(receiver.data()),"native non-Mobile warm and cold paths still reject");
+        mapping.put<int>(Fixture::ui,1);
+    }
+    mapping.put<uint8_t>(Fixture::klass+f.initialized,1);
+    receiver[0x18]=0;check(!position(receiver.data()) && !size(receiver.data()),"native inactive component still rejects");receiver[0x18]=1;
+    receiver[0xeb]=1;check(!position(receiver.data()),"native position reentrancy remains protected");receiver[0xeb]=0;
+    // A preserved alternate dispatcher may bypass the ordinary UI comparison.
+    // The aligned-call edit adds a Mobile guard; the UI-return edit deliberately
+    // leaves its alternate hardware path alone rather than granting success.
+    mapping.put<uint8_t>(Fixture::hotfix,1);
+    check(position(receiver.data())==(plan.sites[0].edit==Edit::layout_call) &&
+        size(receiver.data())==(plan.sites[1].edit==Edit::layout_call),"native alternate unaligned path is not forced through");
+    mapping.put<int>(Fixture::ui,2);check(!position(receiver.data()) && !size(receiver.data()),"native alternate Desktop cannot gain acceptance");
+    mapping.put<int>(NativeFixture::physical,1);
+    check(position(receiver.data())==(plan.sites[0].edit==Edit::layout_return) &&
+        size(receiver.data())==(plan.sites[1].edit==Edit::layout_return),"native unedited alternate hardware behavior retained");
+    mapping.put<int>(NativeFixture::physical,3);mapping.put<int>(Fixture::ui,1);mapping.put<uint8_t>(Fixture::hotfix,0);
+    check(*reinterpret_cast<const int*>(mapping.base+NativeFixture::physical)==3 &&
+        *reinterpret_cast<const uintptr_t*>(mapping.base+NativeFixture::source_slot)==mapping.base+f.native_device,
+        "native physical value and shared slot are never replaced");
+    FaultMemory::fail_exchange={FaultMemory::exchanges+1};
+    check(!patch.restore() && patch.has_pending(),"native restore fault retains ownership for retry");
+    FaultMemory::fail_exchange.clear();check(patch.restore() && !patch.has_pending(),"native cleanup retry completes");original();
+    FaultMemory::reset();check(patch.install(mapping.base,plan),"native competing writer fixture install");
+    const auto competing=plan.sites[2].replacement^uint64_t{0x100000000000000};write_word(mapping.base+plan.sites[2].word,competing);
+    check(!patch.restore() && !patch.has_pending(),"native competing writer is preserved");
+    check(*reinterpret_cast<const uint64_t*>(mapping.base+plan.sites[2].word)==competing,"native conflict was not overwritten");
+    for(size_t i=0;i<2;++i)check(*reinterpret_cast<const uint64_t*>(mapping.base+plan.sites[i].word)==plan.sites[i].expected,"native other owned words restored");
+}
+
 void static_sample(const char* path) {
     std::ifstream stream(path,std::ios::binary|std::ios::ate);check(bool(stream),"cannot open read-only sample");
     const auto length=stream.tellg();check(length>0 && uint64_t(length)<=UINT32_MAX,"invalid sample size");
@@ -435,12 +636,14 @@ void static_sample(const char* path) {
     const discovery::Image image(bytes);const auto result=discovery::discover(image);
     check(result.button_layout.plan.has_value(),result.button_layout.error.c_str());
     const auto& plan=*result.button_layout.plan;
+    check(touchui::zzz::ButtonLayoutPatch::accepts_plan(plan),"sample plan fails installer shape/evidence validation");
     for(const auto& site:plan.sites) {
         check(image.read<uint64_t>(site.word)==site.expected,"sample edit expected word differs");
         const auto expected=discovery::button_layout::replacement_word(site);
         check(expected && *expected==site.replacement,"sample edit is not an allowed local replacement");
         std::cout<<"site compare=0x"<<std::hex<<site.compare<<" patch=0x"<<site.patch<<" word=0x"<<site.word
-            <<" kind="<<(site.edit==discovery::button_layout::Edit::comparison?"comparison":"equal_branch")<<std::dec<<"\n";
+            <<" kind="<<discovery::button_layout::edit_name(site.edit)<<" expected_word=0x"<<site.expected
+            <<" replacement_word=0x"<<site.replacement<<std::dec<<"\n";
     }
     std::cout<<"PASS: read-only sample discovery; sites="<<plan.sites.size()<<"; no game code loaded or executed\n";
 }
@@ -451,6 +654,7 @@ int main(int argc,char** argv) {
         if(argc==3 && std::string(argv[1])=="--sample"){static_sample(argv[2]);return 0;}
         check(argc==1,"usage: ButtonLayoutTests [--sample GameAssembly.dll]");
         negatives();execution_and_ownership();review_safety();branched_discovery();branched_execution_and_ownership();
+        native_discovery();native_execution_and_safety(3,0);native_execution_and_safety(0,3);
         std::cout<<"PASS: button layout semantic discovery, warm/cold eligibility and atomic ownership\n";return 0;
     }
     catch(const std::exception& ex){std::cerr<<"FAIL: "<<ex.what()<<"\n";return 1;}

@@ -78,6 +78,45 @@ may be skipped while considering others. `MemoryReadError` deliberately
 derives directly from `std::exception`, so candidate-rejection handlers cannot
 hide an incomplete or unreadable memory capture. Preserve that distinction.
 
+### Local button layout correction
+
+Button customization uses the game's own position/size handlers and UI assets.
+Discovery must identify one of each role, one application caller per handler,
+and a common predicate source. Legacy cached-device handlers retain their
+existing two/four comparison edits and strict initialization checks.
+
+Native-source handlers require a separate shape: active-component checks,
+position reentrancy rejection, both UI initialization paths, float-argument
+transport, receiver spills and the application marker's normal cleanup must
+agree. The resolved UI owner is required; mixed legacy/native handlers,
+duplicate roles, extra predicate calls, or inconsistent cold joins reject the
+whole optional correction.
+
+An aligned six-byte local indirect call can become a direct call to the
+already-proven effective UI getter plus NOP. Its existing equality comparison
+then tests Mobile, including when an alternate dispatcher reaches that call.
+The shared native slot and global device identity are unchanged. This avoids
+turning a device comparison into unconditional success on a path which may
+bypass the ordinary UI check.
+
+If that call crosses an atomic word, do not split it. An aligned ordinary UI
+rejection branch can instead return its comparison via SETE and a bounded
+short jump to the existing return join. Its independently proved cold edge
+must rejoin the same local return block; only a complete, aligned rel32 operand
+is changed. That handler's alternate native path remains original and may
+still reject customization if the game activates it. Unknown dispatch flags
+are never forced. Unsupported alignment or incomplete paired edits skip the
+correction rather than widening the patch.
+
+Plans contain two primary edits and any required cold rejoins (two to four
+edits total). Before any write, recheck all gate, application and UI-getter
+code evidence, original words, call targets and permitted replacements. Owned
+64-bit compare/exchange, partial-install rollback and conditional cleanup
+remain in `button_layout_patch.hpp`; a later writer's bytes/protection survive.
+These are process-local code edits, not changes to installed resources,
+player settings or configuration serialization. Static sample acceptance and
+synthetic execution do not certify real gameplay or new button arrangements.
+
 ### Property and interface dispatch
 
 [property_reader.hpp](../games/zzz/include/property_reader.hpp) checks accessor

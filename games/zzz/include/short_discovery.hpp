@@ -206,7 +206,7 @@ inline Result discover(const Image& image) {
     for(const auto& site:selected){evidence(image,r,site.call-5,site.size+5);if(site.helper){auto helper=helpers.at(site.helper);evidence(image,r,helper.fn,helper.size);}}
     evidence(image,r,selected.front().return_at,selected.front().return_size);
     if(branch.helper){auto helper=helpers.at(branch.helper);evidence(image,r,helper.fn,helper.size);}
-    r.button_layout=button_layout::resolve(image,p.get_effective_layout,p.class_initialized_offset,references);
+    r.button_layout=button_layout::resolve(image,p.get_effective_layout,p.class_initialized_offset,references,p.ui_class_slot);
     return r;
 }
 }
