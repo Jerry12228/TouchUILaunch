@@ -228,6 +228,117 @@ show similar wobble and explicitly deferred further investigation. Preserve
 this as the current baseline; do not classify the residual issue as proven
 touch-specific or as evidence that control-mode switching failed.
 
+### Input provenance audit and diagnostic build — 2026-12-05
+
+The accepted preview does **not** establish whether the fingers reached the UI
+as touchscreen events or as promoted mouse events. Its retained PID 93124 log
+contains the verified TouchScreen mode switch, the policy change `0 -> 2`, and
+eight virtual-touch feedback rejections, but no `UI native touch` records.
+That logger compares the device's exact class with `Touchscreen`; this sample
+also contains `FastTouchscreen : Touchscreen`, which the comparison misses.
+Consequently, the missing records prove neither touch delivery nor its absence.
+VirtualDrag and JoyStickDragProxy can produce game virtual-touch input from
+mouse-origin UI events too. Those virtual events alone are not evidence of a
+physical or streamed touchscreen source.
+
+The original policy value zero is
+`SingleMouseOrPenButMultiTouchAndTrack`, not `SingleUnifiedPointer` (one).
+The sample's GetPointerStateIndexFor allocates separate touch records under
+both zero and AllPointersAsIs (two). Therefore changing zero to two and observing
+improvement does not establish that the original defect was a single touch slot.
+The production patch does not alternate contacts, fabricate contact IDs, or
+convert touch into mouse input. It forwards original physical controls and
+mouse callbacks, changes the UI pointer policy, and rejects only the game's
+virtual-touch feedback into UI routing. The relative contribution of those
+two corrections to the original symptom remains unmeasured.
+
+[pp_input_trace.hpp](../games/pp/include/pp_input_trace.hpp) adds opt-in,
+read-only consumer observations when `--log` is enabled. It resolves the six
+OnPointerDown/OnDrag/OnPointerUp callbacks on VirtualDrag and JoyStickDragProxy,
+their active pointer fields, PointerEventData.pointerId, and the actual
+ExtendedPointerEventData device/control, pointerType and touchId fields from
+runtime metadata. Records include both pre-call and post-call ownership.
+FastTouchscreen and FastMouse are recognized separately from their base types;
+the game's virtual touchscreen is labeled separately. The Native bit is read
+from the runtime InputDevice.DeviceFlags enum, without a hardcoded mask.
+It means Unity considers that device native; it does not distinguish a local
+panel from touch injected by a streaming host. Other event-data subclasses
+without an exact ExtendedPointerEventData match are reported as unavailable.
+
+These diagnostic detours forward each original callback once with the same
+arguments, write no game fields, sample drag logs, retain no managed instances,
+and disable only observation if reads fail. They run on the installation UI
+thread. Partial setup rolls back only owned hooks. No-log sessions install no
+consumer trace hooks. They do not change the existing input correction.
+
+To obtain the missing evidence, use the separately staged diagnostic build:
+
+```powershell
+& './build/pp-input-provenance/TouchUILaunch.exe' --PP --game 'C:/Games/PetitPlanet/PetitPlanet.exe' --log
+```
+
+With an otherwise idle input source, compare real mouse camera dragging,
+single-finger camera dragging, then held joystick plus second-finger camera
+dragging. Inspect `logs/pp-<pid>.log` for `INPUT_SOURCE`:
+
+- Touch with Touchscreen/FastTouchscreen and native=1 reaching a consumer,
+  followed by a matching active_after ID, establishes accepted native-device
+  touch at that UI consumer in that session.
+- MouseOrPen with Mouse/FastMouse during the fingers-only interval establishes
+  mouse-origin UI delivery for those observations. Without native Touch
+  observations it does not locate the loss between the streaming host, OS,
+  Unity device processing, and UI bindings.
+- Concurrent accepted joystick/camera ownership of distinct Touch pointer IDs
+  establishes separate contacts; sequential log lines alone establish neither
+  alternation nor concurrency.
+- Touch with GameVirtualTouch, native=0, or unknown provenance must not be
+  counted as native touchscreen acceptance. Mixed mouse and touch observations
+  require correlation with the operator's input intervals.
+
+Owned fixtures exercise actual diagnostic detours, distinct contact/device
+sources, original argument/count preservation, field/logger failures, and
+partial-install conflict rollback. They validate the tracer, not live delivery.
+
+#### Recorded consumer provenance — PID 145668, 2026-12-05
+
+The user completed the diagnostic mouse, single-touch and held-joystick/camera
+sequence. The retained `build/pp-input-provenance/logs/pp-145668.log` has SHA-256
+`3e2f16bf4a6f8216d650e47dc509cee4298a3d891ee049930d72bdb3c5179a66`.
+A snapshot and parsed report are under the same build's `validation/` directory.
+The launcher records the newly owned PetitPlanet process. Ready occurred at
+41,000 ms, verifying the TouchScreen object and enum as before. The consumer
+trace reported no observation failures.
+
+| Observed VirtualDrag source | Device | pointerType | touchId | Complete gestures | Records, including sampled drags |
+| --- | --- | --- | --- | --- | --- |
+| Real mouse interval | FastMouse, ID 2, native=1 | MouseOrPen (1) | 0 | 2 | 32 |
+| Touch interval | FastTouchscreen, ID 3, native=1 | Touch (2) | 48416, 48417, 48419, 48420 | 4 | 40 |
+
+At 459,953 ms, the camera consumer received Touch ID 48416 / pointer ID
+50380064. Its active pointer changed from -1 to 50380064 after the original
+OnPointerDown. All twelve sampled drags in that gesture retained that ID before
+and after the original call. OnPointerUp at 465,718 ms released it to -1.
+The three subsequent touch gestures likewise acquired, retained and released
+their own IDs. This establishes that the camera's actual UI consumer accepts
+Unity touchscreen input in this corrected session, rather than operating
+exclusively on promoted mouse events. No MouseOrPen consumer records appear
+after the first Touch record in this capture. This is a scoped consumer
+observation, not an OS-wide assertion that no promoted mouse messages exist.
+
+There are **zero JoyStickDragProxy records** in this capture. Other joystick
+handlers, including VirtualJoyStick, exist in the client and are outside the
+current consumer tracer. The missing proxy records do not establish a failure
+to deliver joystick input. They leave simultaneous joystick/camera ownership
+unverified by this capture; neither the gap at touchId 48418 nor sequential
+camera IDs is proof of concurrent accepted contacts.
+
+The earlier exact-class logger's FastTouchscreen blind spot is now observed,
+not merely a possible explanation for missing native-touch records. The live
+capture rules out mouse-only camera delivery for the corrected session. It
+does not retroactively identify input delivery before the pointer correction,
+prove which correction resolved the original conflict, or establish the root
+cause of the deferred camera wobble. An uncorrected comparison has not been run.
+
 The accepted input preview is under `build/pp-input-preview/`, separate from
 the earlier layout build in `dist/`. It passed 142 PP core checks, 31 pointer
 checks, the three focused CTest cases and package-boundary validation. Before

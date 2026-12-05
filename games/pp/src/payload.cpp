@@ -3,6 +3,7 @@
 #include "pp_hooks.hpp"
 #include "pp_diagnostics.hpp"
 #include "pp_pointer.hpp"
+#include "pp_input_trace.hpp"
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -21,16 +22,18 @@ std::optional<Contract> contract;
 std::unique_ptr<Layout> layout;
 Hooks hooks;
 PointerHooks pointer_hooks;bool pointer_attempted{};
+InputTrace input_trace;bool trace_attempted{};
 std::ofstream logfile;std::mutex log_mutex;
 uint64_t started{};bool pumping{};
 Fault fault;
 Fault pointer_fault;
+Fault trace_fault;
 void log(std::string_view text) {
     std::lock_guard lock(log_mutex);
     if(logfile.is_open())logfile<<"[+"<<(GetTickCount64()-started)<<" ms] "<<text<<"\n"<<std::flush;
 }
 void fail(std::string_view reason)noexcept {
-    hooks.deactivate();pointer_hooks.deactivate();phase.store(Phase::Failed,std::memory_order_release);
+    hooks.deactivate();pointer_hooks.deactivate();input_trace.deactivate();phase.store(Phase::Failed,std::memory_order_release);
     if(failed.value)SetEvent(failed);
     try {log(std::string("ERROR: ")+std::string(reason));}catch(...){}
 }
@@ -48,6 +51,21 @@ void pointer_setup_fault() {
 void guarded_setup_pointers() {
     __try {setup_pointers();}
     __except(pointer_fault.capture(GetExceptionInformation(),api->module)){pointer_setup_fault();}
+}
+void setup_input_trace() {
+    try {
+        auto c=resolve_input_trace(*api);if(!c)return;
+        trace_attempted=true;input_trace.install(*api,*c,[](const char* text){log(text);});
+    }catch(const std::exception& e) {
+        trace_attempted=true;input_trace.deactivate();log(std::string("INPUT_SOURCE unavailable: ")+e.what());
+    }
+}
+void input_trace_fault() {
+    trace_attempted=true;input_trace.deactivate();log(std::string("INPUT_SOURCE unavailable: ")+trace_fault.message());
+}
+void guarded_setup_input_trace() {
+    __try {setup_input_trace();}
+    __except(trace_fault.capture(GetExceptionInformation(),api->module)){input_trace_fault();}
 }
 void tick() {
     if(pumping||phase.load(std::memory_order_acquire)==Phase::Failed)return;
@@ -69,6 +87,7 @@ void tick() {
         static uint64_t next{};const auto now=GetTickCount64();
         if(now>=next){next=now+500;guarded_setup_pointers();}
     }
+    if(logfile.is_open()&&!trace_attempted)guarded_setup_input_trace();
     if(phase.load(std::memory_order_acquire)==Phase::Failed){hooks.deactivate();pointer_hooks.deactivate();return;}
     const auto result=layout->pump(GetTickCount64());
     if(result==Tick::Applied) {

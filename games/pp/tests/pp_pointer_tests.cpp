@@ -1,4 +1,5 @@
 #include "pp_pointer.hpp"
+#include "pp_input_trace.hpp"
 #include <iostream>
 #include <unordered_map>
 
@@ -126,5 +127,78 @@ void hooks() {
     check(MH_CreateHook(c.process,reinterpret_cast<void*>(&route_original),&original)==MH_OK,"rollback removed its owned Process hook");
     check(MH_RemoveHook(c.process)==MH_OK&&MH_Uninitialize()==MH_OK,"external fixture cleans its own hooks");
 }
+struct TraceDevice {void* klass;int32_t id,flags;};
+struct TraceEvent {void* klass;int32_t pointer,touch,type;TraceDevice* device;void* control;};
+struct TraceConsumer {int32_t active=-1;unsigned calls{},moves{},marker{};void* event{};const void* method{};};
+bool trace_read_failure{},trace_logger_failure{};
+std::vector<std::string> trace_lines;
+template<size_t Index> __declspec(noinline) void trace_original(void* object,void* data,const void* method) {
+    auto& self=*static_cast<TraceConsumer*>(object);auto& event=*static_cast<TraceEvent*>(data);
+    ++self.calls;self.marker+=static_cast<unsigned>(Index+1);self.event=data;self.method=method;
+    if constexpr(Index%3==0) {if(self.active==-1)self.active=event.pointer;}
+    if constexpr(Index%3==1) {if(self.active==event.pointer)++self.moves;}
+    if constexpr(Index%3==2) {if(self.active==event.pointer)self.active=-1;}
 }
-int main(){try{contracts();hooks();std::cout<<"PASS: "<<checks<<" PP pointer ABI, independent contacts and feedback-filter checks\n";return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}
+void trace_report(const char* text) {if(trace_logger_failure)throw std::runtime_error("fixture logger");trace_lines.emplace_back(text);}
+void input_trace() {
+    InputTraceContract c;unsigned char classes[8]{};
+    c.extended=&classes[0];for(size_t i=0;i<7;++i)c.device_classes[i]=&classes[i+1];
+    c.active_id={reinterpret_cast<void*>(1),reinterpret_cast<void*>(1)};
+    c.pointer_id=reinterpret_cast<void*>(2);c.touch_id=reinterpret_cast<void*>(3);
+    c.pointer_type=reinterpret_cast<void*>(4);c.device=reinterpret_cast<void*>(5);
+    c.control=reinterpret_cast<void*>(6);c.device_id=reinterpret_cast<void*>(7);c.device_flags=reinterpret_cast<void*>(8);
+    c.native_mask=0x40;c.touch_type=9;c.mouse_type=8;
+    const std::array<void(*)(void*,void*,const void*),6> originals={trace_original<0>,trace_original<1>,trace_original<2>,trace_original<3>,trace_original<4>,trace_original<5>};
+    for(size_t i=0;i<6;++i)c.entries[i]=reinterpret_cast<void*>(originals[i]);
+    Api a;a.thread_current=[]()->void*{return &trace_lines;};
+    a.object_get_class=[](void* o)->void*{return *static_cast<void**>(o);};
+    a.field_get_value=[](void* self,void* field,void* out) {
+        if(trace_read_failure)throw std::runtime_error("fixture field read");
+        switch(reinterpret_cast<size_t>(field)) {
+        case 1:*static_cast<int32_t*>(out)=static_cast<TraceConsumer*>(self)->active;break;
+        case 2:*static_cast<int32_t*>(out)=static_cast<TraceEvent*>(self)->pointer;break;
+        case 3:*static_cast<int32_t*>(out)=static_cast<TraceEvent*>(self)->touch;break;
+        case 4:*static_cast<int32_t*>(out)=static_cast<TraceEvent*>(self)->type;break;
+        case 5:*static_cast<void**>(out)=static_cast<TraceEvent*>(self)->device;break;
+        case 6:*static_cast<void**>(out)=static_cast<TraceEvent*>(self)->control;break;
+        case 7:*static_cast<int32_t*>(out)=static_cast<TraceDevice*>(self)->id;break;
+        case 8:*static_cast<int32_t*>(out)=static_cast<TraceDevice*>(self)->flags;break;
+        default:throw std::runtime_error("unexpected trace field");
+        }
+    };
+    a.field_set_value=[](void*,void*,void*){throw std::runtime_error("trace attempted field write");};
+    InputTrace h;h.install(a,c,trace_report);InputTrace duplicate;
+    rejects([&]{duplicate.install(a,c,trace_report);},"trace ownership rejects duplicate");
+    TraceDevice fast_touch{c.device_classes[1],71,0x40},fast_mouse{c.device_classes[3],72,0x40};
+    TraceEvent touch{c.extended,1001,1,9,&fast_touch,&classes[0]},second{c.extended,1002,2,9,&fast_touch,&classes[1]};
+    TraceConsumer camera,joystick;const void* method=&c;
+    originals[0](&camera,&touch,method);originals[3](&joystick,&second,method);
+    originals[1](&camera,&touch,method);originals[4](&joystick,&second,method);
+    check(camera.active==1001&&joystick.active==1002&&camera.moves==1&&joystick.moves==1,"trace preserves two independent accepted consumers");
+    check(camera.calls==2&&camera.marker==3&&joystick.calls==2&&joystick.marker==9,"trace forwards each original exactly once");
+    check(camera.event==&touch&&camera.method==method,"trace forwards event and MethodInfo unchanged");
+    check(std::any_of(trace_lines.begin(),trace_lines.end(),[](const auto& s){return s.find("device_class=FastTouchscreen")!=s.npos&&s.find("pointer_type=Touch(9)")!=s.npos&&s.find("active_before=-1 active_after=1001")!=s.npos;}),"trace observes FastTouchscreen, Touch enum and actual ownership");
+    check(std::any_of(trace_lines.begin(),trace_lines.end(),[](const auto& s){return s.find("consumer=JoyStickDragProxy")!=s.npos&&s.find("pointer_id=1002")!=s.npos&&s.find("touch_id=2")!=s.npos;}),"trace distinguishes the second contact at joystick consumption");
+    originals[2](&camera,&touch,method);originals[5](&joystick,&second,method);
+    TraceEvent mouse{c.extended,72,0,8,&fast_mouse,nullptr};originals[0](&camera,&mouse,method);
+    check(std::any_of(trace_lines.begin(),trace_lines.end(),[](const auto& s){return s.find("device_class=FastMouse")!=s.npos&&s.find("pointer_type=MouseOrPen(8)")!=s.npos;}),"trace distinguishes native mouse from touch");
+    trace_logger_failure=true;originals[1](&camera,&mouse,method);trace_logger_failure=false;
+    check(camera.moves==2,"logger failure preserves original callback");
+    TraceDevice synthetic{c.device_classes[6],73,0};TraceEvent virtual_event{c.extended,1003,3,9,&synthetic,nullptr};
+    originals[3](&joystick,&virtual_event,method);originals[5](&joystick,&virtual_event,method);
+    check(std::any_of(trace_lines.begin(),trace_lines.end(),[](const auto& s){return s.find("device_class=GameVirtualTouch")!=s.npos&&s.find("native=0")!=s.npos;}),"game virtual touch is not reported as native device input");
+    TraceEvent plain{&classes[7],74,0,0,nullptr,nullptr};originals[3](&joystick,&plain,method);originals[5](&joystick,&plain,method);
+    check(std::any_of(trace_lines.begin(),trace_lines.end(),[](const auto& s){return s.find("extended=0")!=s.npos&&s.find("pointer_type=Unavailable(-1)")!=s.npos&&s.find("native=-1")!=s.npos;}),"unknown event provenance stays unknown instead of being labeled mouse or touch");
+    trace_read_failure=true;originals[2](&camera,&mouse,method);trace_read_failure=false;
+    check(camera.active==-1,"observation failure preserves original release");
+    auto lines=trace_lines.size();originals[0](&camera,&touch,method);
+    check(trace_lines.size()==lines&&camera.active==1001,"failed observation disables only tracing");h.remove_fixture();
+    check(MH_Initialize()==MH_OK,"external trace conflict owner initializes");void* original{};
+    check(MH_CreateHook(c.entries[1],reinterpret_cast<void*>(originals[4]),&original)==MH_OK,"external trace conflict installs");
+    InputTrace conflict;rejects([&]{conflict.install(a,c,trace_report);},"partial trace install rolls back on conflict");
+    check(MH_RemoveHook(c.entries[1])==MH_OK,"trace rollback preserves external hook");
+    check(MH_CreateHook(c.entries[0],reinterpret_cast<void*>(originals[4]),&original)==MH_OK,"trace rollback removed its owned earlier hook");
+    check(MH_RemoveHook(c.entries[0])==MH_OK&&MH_Uninitialize()==MH_OK,"trace conflict fixture cleans up");
+}
+}
+int main(){try{contracts();hooks();input_trace();std::cout<<"PASS: "<<checks<<" PP pointer ABI, independent contacts, feedback-filter and consumer-source trace checks\n";return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}
