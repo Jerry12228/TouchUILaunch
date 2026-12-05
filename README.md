@@ -21,7 +21,7 @@ This project enables touch UI support for several PC games.
 
    | Package | Release archive name | Contents and when to choose it |
    | --- | --- | --- |
-   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
+   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
    | **NTE Login** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | Includes everything in Standard plus the complete `nte-login-host/` directory, its runtime/dependencies, and their license notices. Choose this for independent CN/Global NTE login without starting an official launcher process. It also supports every Standard use case. |
 
    **Selection:** if you want NTE's default independent login, choose **NTE Login**. If you only need the other games, or prefer NTE's official launcher, choose **Standard**. Standard users must select the official NTE route with `--nte-official` or an explicit `--nte-launcher` path; omitting the login host does not automatically switch launch modes. Both packages still require an installed game; NTE independent login also uses SDK/configuration files from that installation.
@@ -103,6 +103,11 @@ Examples:
 - The first touch swipe each time the phone/ESC menu opens still fails. Release and swipe again to page; closing and reopening the menu resets the issue.
 - While dragging the settings list, it still scrolls farther than the finger moves.
 
+### Petit Planet known issues and acceptance
+
+- The user confirmed touch UI selection for PC 1.0.0 and improved simultaneous joystick/camera operation and dragging with Moonlight/Sunshine native touch.
+- Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
+- Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
 
 ## TODO
 
@@ -126,7 +131,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield and Arknights use `TouchUILaunch.dll`.
+ZZZ, NTE, Endfield, Arknights and Petit Planet use `TouchUILaunch.dll`.
 
 NTE direct login also requires the separate `nte-login-host/` directory.
 Build it with:
