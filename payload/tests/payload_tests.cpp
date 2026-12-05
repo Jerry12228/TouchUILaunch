@@ -5,10 +5,16 @@
 #include "pp_launch.hpp"
 #include "game.hpp"
 #include <iostream>
+#include <thread>
 
 namespace {
 unsigned checks{};
 void check(bool value,const char* message){++checks;if(!value)throw std::runtime_error(message);}
+bool boot_failure_matches(HANDLE event,bool expected) {
+    // Per-game Failed and dispatcher BootFailed are published separately.
+    // Observing the first event does not make a zero-time poll of the second safe.
+    return WaitForSingleObject(event,expected?5000:0)==(expected?WAIT_OBJECT_0:WAIT_TIMEOUT);
+}
 void child(std::wstring_view mode) {
     const auto pid=GetCurrentProcessId();
     const bool zzz=mode==L"zzz"||mode==L"mixed"||mode==L"partial"||mode==L"efmixed"||mode==L"akzzz"||mode==L"ppzzz";
@@ -37,14 +43,14 @@ void child(std::wstring_view mode) {
         check(pp_failed.value&&WaitForSingleObject(pp_failed,5000)==WAIT_OBJECT_0,"PP wrong process/conflict/partial activation fails");
         Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
         check(!started.value,"PP activation never accidentally starts ZZZ");
-        check(WaitForSingleObject(boot_failed,0)==(mode==L"pp"?WAIT_TIMEOUT:WAIT_OBJECT_0),"only exclusive complete PP activation reaches its worker");
+        check(boot_failure_matches(boot_failed,mode!=L"pp"),"only exclusive complete PP activation reaches its worker");
         for(auto event:{pp_ready.value,ak_ready.value,ef_ready.value,ready.value})
             if(event)check(WaitForSingleObject(event,0)==WAIT_TIMEOUT,"wrong or conflicting PP process never reports Ready");
     } else if(ak) {
         check(ak_failed.value&&WaitForSingleObject(ak_failed,5000)==WAIT_OBJECT_0,"AK wrong process/conflict/partial activation fails");
         Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
         check(!started.value,"AK activation never accidentally starts ZZZ");
-        check(WaitForSingleObject(boot_failed,0)==(mode==L"ak"?WAIT_TIMEOUT:WAIT_OBJECT_0),"only exclusive complete AK activation reaches its worker");
+        check(boot_failure_matches(boot_failed,mode!=L"ak"),"only exclusive complete AK activation reaches its worker");
         if(ak_ready.value)check(WaitForSingleObject(ak_ready,0)==WAIT_TIMEOUT,"wrong AK process never reports input ready");
         if(ef_ready.value)check(WaitForSingleObject(ef_ready,0)==WAIT_TIMEOUT,"AK/EF conflict never starts EF");
         if(ready.value)check(WaitForSingleObject(ready,0)==WAIT_TIMEOUT,"AK/NTE conflict never starts NTE");
@@ -61,14 +67,14 @@ void child(std::wstring_view mode) {
         check(ef_failed.value&&WaitForSingleObject(ef_failed,5000)==WAIT_OBJECT_0,"EF invalid process or mixed/incomplete activation signals failure");
         Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
         check(!started.value,"EF and rejected EF activation never start ZZZ");
-        check(WaitForSingleObject(boot_failed,0)==(mode==L"ef"?WAIT_TIMEOUT:WAIT_OBJECT_0),
+        check(boot_failure_matches(boot_failed,mode!=L"ef"),
             "only complete exclusive EF activation reaches EF worker");
         if(ef_ready.value)check(WaitForSingleObject(ef_ready,0)==WAIT_TIMEOUT,"wrong EF process never claims Touch readiness");
     } else {
         check(failed.value&&WaitForSingleObject(failed,5000)==WAIT_OBJECT_0,"NTE or rejected activation signals failure");
         Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
         check(!started.value,"NTE and rejected activation never start the ZZZ worker");
-        check(WaitForSingleObject(boot_failed,0)==(mode==L"nte"?WAIT_TIMEOUT:WAIT_OBJECT_0),
+        check(boot_failure_matches(boot_failed,mode!=L"nte"),
             "conflicting/incomplete activation rejected before entering a game worker");
         if(ready.value)check(WaitForSingleObject(ready,0)==WAIT_TIMEOUT,"unsupported fixture never claims UI Ready");
     }
@@ -76,6 +82,13 @@ void child(std::wstring_view mode) {
 void run() {
     using touchui::payload::Kind;
     using touchui::payload::select;
+    {
+        Handle delayed(CreateEventW(nullptr,TRUE,FALSE,nullptr));check(delayed.value!=nullptr,"create delayed dispatcher failure fixture");
+        check(boot_failure_matches(delayed,false),"valid activation rejects unexpected dispatcher failure");
+        std::jthread publish([&]{Sleep(20);SetEvent(delayed);});
+        check(boot_failure_matches(delayed,true),"rejected activation waits for independently published BootFailed");
+        check(!boot_failure_matches(delayed,false),"signaled BootFailed cannot pass valid activation expectation");
+    }
     check(select(false,false,false,false)==Kind::Inactive,"unconfigured DLL stays inactive");
     check(select(true,false,false,false)==Kind::ZZZ,"existing quiet ZZZ logging object selects ZZZ");
     check(select(false,true,true,false)==Kind::NTE,"owned legacy NTE fixture events supported");
