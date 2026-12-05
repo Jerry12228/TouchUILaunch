@@ -37,6 +37,11 @@ struct Api {
     void (*field_set_value)(void*,void*,void*){};
     void* (*runtime_invoke)(const void*,void*,void**,void**){};
     void* (*thread_current)(){};
+    // Optional HUD editor capability. Core Touch selection does not need these.
+    int32_t (*string_length)(void*){};
+    const char16_t* (*string_chars)(void*){};
+    void* (*string_new)(const char*){};
+    void (*gc_wbarrier_set_field)(void*,void**,void*){};
 
     static Api bind(HMODULE module) {
         require(module!=nullptr,"EF: GameAssembly is unavailable");
@@ -55,6 +60,9 @@ struct Api {
         // the independently verified layout selection path.
         api.field_get_value=reinterpret_cast<decltype(api.field_get_value)>(GetProcAddress(module,"il2cpp_field_get_value"));
         api.field_set_value=reinterpret_cast<decltype(api.field_set_value)>(GetProcAddress(module,"il2cpp_field_set_value"));
+#define EF_OPTIONAL(member) api.member=reinterpret_cast<decltype(api.member)>(GetProcAddress(module,"il2cpp_" #member))
+        EF_OPTIONAL(string_length);EF_OPTIONAL(string_chars);EF_OPTIONAL(string_new);EF_OPTIONAL(gc_wbarrier_set_field);
+#undef EF_OPTIONAL
         return api;
     }
 };

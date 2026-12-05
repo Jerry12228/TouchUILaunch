@@ -2,6 +2,7 @@
 #include "ef_launch.hpp"
 #include "ef_hook.hpp"
 #include "ef_pointer.hpp"
+#include "ef_button_layout.hpp"
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -19,6 +20,8 @@ std::unique_ptr<Api> api;
 std::unique_ptr<Layout> layout;
 ChangeHook change_hook;
 PointerHooks pointer_hooks;
+ButtonLayoutHooks button_layout_hooks;
+bool button_layout_ready{},button_layout_unavailable{};
 bool pointer_ready{},pointer_unavailable{};
 bool hooked{}; // owned by the timer's game window thread
 std::ofstream logfile;
@@ -32,6 +35,7 @@ void log(std::string_view text) {
 void fail(std::string_view reason)noexcept {
     change_hook.deactivate();
     pointer_hooks.deactivate();
+    button_layout_hooks.deactivate();
     phase.store(Phase::Failed,std::memory_order_release);
     if(failed.value)SetEvent(failed);
     try {log(std::string("ERROR: ")+std::string(reason));}catch(...){}
@@ -58,6 +62,14 @@ void tick() {
         }catch(const std::exception& error) {
             pointer_unavailable=true;pointer_hooks.deactivate();
             log(std::string("UI pointer routing unavailable; layout selection continues: ")+error.what());
+        }
+    }
+    if(!button_layout_ready&&!button_layout_unavailable) {
+        try {
+            button_layout_ready=button_layout_hooks.install(*api,*layout->contract(),[](const char* text){log(text);});
+        }catch(const std::exception& error) {
+            button_layout_unavailable=true;button_layout_hooks.deactivate();
+            log(std::string("HUD button layout unavailable; Touch UI continues: ")+error.what());
         }
     }
     const auto result=layout->pump(GetTickCount64());

@@ -156,6 +156,14 @@ Only a real WW session establishes whether a specific build honors the flags.
 
 ## EF touch UI selection
 
+A [button layout editor capability](EF_INTERNALS.md#hud-button-layout-customization)
+also evaluates the game's existing setting path through scoped rule evaluation.
+It needs no extra option. Static/fixture verification is complete for the
+investigated 1.5 contracts. The user confirmed development-session testing
+passed on 2026-12-05; the exact tested client/input source was not specified.
+Version 1.7 has not been analyzed, and the final release archives have not
+received separate live-game acceptance.
+
 User setup: [English](../README.md#notes) /
 [简体中文](../README.zh-CN.md#注意). Both package editions use the
 shared EXE/DLL; no NTE login host is required. The installed official launcher

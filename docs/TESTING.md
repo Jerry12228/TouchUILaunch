@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are nineteen default CTest registrations in
+There are twenty default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -73,6 +73,7 @@ There are nineteen default CTest registrations in
 | `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/PP/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK/PP process rejection and incomplete activation rejection, including quiet activation |
 | `Endfield` | `EndfieldTests` | Fake IL2CPP metadata with a different Touch enum, strict method/field/entry contracts, pending initialization, rejected calls and managed exceptions, real field readback and drift repair, reentry/thread guards, actual MinHook argument forwarding, startup coordination and a worker-scheduled USER32 timer on an owned window thread |
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
+| `EndfieldButtonLayout` | `EndfieldButtonLayoutTests` | Exact HUD setting ID, Touch/window-thread scope, real gate/query hooks, nested scope and exception unwinding, unchanged other rules/items, failed queries/allocations/native access, partial-install ownership |
 | `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
 | `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
 | `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
@@ -324,17 +325,21 @@ Configure and build the EF fixtures, shared dispatcher, launcher and CLI child:
 
 ```powershell
 cmake --preset windows-x64-release
-cmake --build --preset windows-x64-release --target TouchUILaunch EndfieldTests EndfieldPointerTests PayloadDispatchTests MobileUITestChild
-ctest --preset windows-x64-release --no-tests=error -R '^(Endfield|EndfieldPointer|PayloadDispatch)$'
+cmake --build --preset windows-x64-release --target TouchUILaunch EndfieldTests EndfieldPointerTests EndfieldButtonLayoutTests PayloadDispatchTests MobileUITestChild
+ctest --preset windows-x64-release --no-tests=error -R '^(Endfield|EndfieldPointer|EndfieldButtonLayout|PayloadDispatch)$'
 ```
 
-The filter selects three tests. All use owned fixtures and require no game
+The filter selects four tests. All use owned fixtures and require no game
 installation, GRYPHLINK installation, account or metadata dump. EndfieldTests
 creates its own parent/child processes and exercises early production-DLL
 loading; EndfieldPointerTests executes real detours with synthetic metadata
 and a deliberately small pointer-record model. This is not a Unity/menu
-reproduction. Sources: [EF fixtures](../games/ef/tests/ef_tests.cpp),
-[pointer fixtures](../games/ef/tests/ef_pointer_tests.cpp) and
+reproduction. EndfieldButtonLayoutTests uses a synthetic setting-rule context
+with real detours; the game's editor UI and persisted layout need the separate
+[HUD layout acceptance](EF_INTERNALS.md#hud-button-layout-customization).
+Sources: [EF fixtures](../games/ef/tests/ef_tests.cpp),
+[pointer fixtures](../games/ef/tests/ef_pointer_tests.cpp),
+[HUD rule fixtures](../games/ef/tests/ef_button_layout_tests.cpp) and
 [dispatch fixtures](../payload/tests/payload_tests.cpp).
 
 For an installed official launcher, the optional check below validates its

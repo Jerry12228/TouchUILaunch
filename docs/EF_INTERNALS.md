@@ -2,8 +2,9 @@
 
 The EF module selects the game's built-in Touch UI and applies independent
 UI pointer routing for native touch. It uses the existing Windows/Unity touch
-backend. Mouse conversion, platform/cloud overrides and keyboard binding
-changes are not part of this implementation.
+backend. The optional HUD editor uses scoped setting-rule queries, described
+below. DeviceInfo platform/cloud fields and keyboard bindings retain the
+game's behavior; native touches use the existing backend.
 
 The intermittent menu/story tap issue is **resolved (user-confirmed on
 2026-11-29)**. See [live acceptance](#live-acceptance--2026-11-29).
@@ -21,6 +22,7 @@ runtime contract, evidence and [manual retest cases](#manual-retest).
 | Early payload load | [load_library_diagnostic.hpp](../common/process/include/load_library_diagnostic.hpp), [shared dispatcher](../payload/src/payload.cpp) | Expected DLL path is mapped before the game's main thread resumes |
 | Touch UI selection | [ef_runtime.hpp](../games/ef/include/ef_runtime.hpp), [ef_hook.hpp](../games/ef/include/ef_hook.hpp), [window-thread pump](../games/ef/src/payload.cpp) | Reads the actual DeviceInfo input state as Touch and publishes Ready |
 | Independent UI pointers | [ef_pointer.hpp](../games/ef/include/ef_pointer.hpp) | Hooks are enabled and the current callback instance's field is independently checked |
+| HUD layout editor | [ef_button_layout.hpp](../games/ef/include/ef_button_layout.hpp) | Scoped setting-rule hooks; user confirmed testing passed on 2026-12-05 |
 
 EF relies on Unity/Windows to deliver native touches. ZZZ additionally supplies
 a Windows-to-Unity touch bridge; EF does not reuse that bridge. A physical
@@ -197,6 +199,90 @@ the session. There is no public per-feature toggle or retry/reload command.
 
 The current startup banner contains `EF touch UI only`. It predates the pointer
 capability and is not a capability report; use the separate markers above.
+
+## HUD button layout customization
+
+`--EF` also installs an optional setting-rule capability for the game's
+`controller_goto_hud_layout` item. The existing Lua callback opens `HudLayout`;
+the game owns dragging, scale/opacity controls, saving, resetting and loading.
+No new CLI option is required. This capability does not gate core Touch Ready.
+
+The 1.5 GameAssembly retains `UICustomLayout`, `UICustomLayoutHandle` and
+`UICustomLayoutElement`. Static decompilation shows `Start` checks `usingTouch`
+before `LoadData`; `SaveData` serializes the element through PlayerPrefs, and
+`UICustomLayout.Save` flushes PlayerPrefs and sends the HUD-saved event. Its
+listener reloads the layout. All chunks of the 12 investigated functions were
+compared with the supplied 1.5 binary (SHA-256
+`593d0b905f793e6bebd25ec3432af3f7ff0f4f0c24399ec49c3ddbb129bdc86c`).
+These are static observations, not a completed editor session.
+
+The separately versioned [public table](https://github.com/rmxlinux/EndfieldData/blob/3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b/TableCfg/SettingTabTable.json)
+restricts this item to Android/iPhone user platforms; its visibility rule also
+rejects Controller input. The [public Lua controller](https://github.com/rmxlinux/EndfieldData/blob/3ac2c39c0b9ceafd6d8d656b34b0ba62b988195b/LuaScripts/UI/Panels/GameSetting/GameSettingCtrl.lua)
+calls native validity and visibility checks before opening the editor. The
+public resource version has not been matched to the local 1.5 client: the
+retained sample has no Lua/table bundles. Its ID and rule shape guide this
+implementation; they do not certify the currently installed game's resources.
+
+Runtime behavior:
+
+- Resolve static `bool _IsSettingItemValidByRule(string)` and
+  `bool IsSettingItemVisible(string)` on `Beyond.GameSetting`, and instance
+  `bool TryGetValue(string, out string)` on its nested `RuleContext`, from live
+  metadata. Validate unique signatures and executable entries in GameAssembly.
+- Enter a thread-local scope only for the exact item ID on the attached game
+  window thread, with the real input field equal to the resolved Touch enum.
+  Nested checks of another setting suspend the scope and restore it on return
+  or exception.
+- Call each original rule check. In that scope only, replace a successful
+  `UserPlatform` query returning `WindowsPlayer` with a newly allocated Android
+  string, using IL2CPP's reference write barrier. Preserve failed queries,
+  other keys, every original argument/MethodInfo and the original rule result.
+- Preserve the real platform/input fields, stored context values, all other
+  items, non-platform conditions and the separate custom validator. No managed
+  instance or string is retained across callbacks. A missing table/item is not
+  fabricated; it can still fail the original checks.
+- Activate only after all three hooks are enabled. Missing metadata/exports,
+  incompatible signatures or hook conflicts log an independent unavailable
+  capability. Partial hooks remain pass-through with pinned trampolines. An
+  access fault in the added string/field operations deactivates this capability.
+
+Optional exports are `il2cpp_string_length`, `il2cpp_string_chars`,
+`il2cpp_string_new` and `il2cpp_gc_wbarrier_set_field`; they do not become core
+Touch selection requirements. Production uses no fixed RVAs or field offsets.
+
+With `--log`, look for `HUD button layout: scoped setting rules ready` and,
+when opening Controls, `HUD button layout: scoped UserPlatform=Android`.
+The latter is limited to eight reports and proves a matching query ran, not
+that the editor opened or saved. `HUD button layout unavailable; Touch UI
+continues` reports an isolated initialization failure.
+
+On 2026-12-05, the Release build and focused Endfield/EndfieldPointer/
+EndfieldButtonLayout/PayloadDispatch CTest cases passed (4/4). The new fixture
+reported 113 checks covering real MinHook calls, exact ID/Touch/thread scope,
+original ABI forwarding, other keys/items, nested calls, exception unwinding,
+missing data, allocation failure, native access failure and partial ownership.
+It is a small rule model, not the game or its Lua UI. Version 1.7 was left
+unanalyzed, as requested.
+The complete default CTest suite also passed, 20/20, after rebuilding all
+targets. The optional NTE managed-host and external game-sample suites were
+not run for this change.
+The launcher CLI verifier passed 320 checks against the built EXE; the
+separate candidate package contains matching EXE/DLL hashes.
+
+On 2026-12-05, the user confirmed that testing passed and authorized release.
+This confirms the development-session button layout implementation. The exact
+client version, input source and individual operation sequence were not
+specified; it is not separate acceptance of 1.7 or of both final release
+archives. The static investigation used 1.5 only.
+
+For future regression testing, after a normal exit launch the EXE/DLL pair
+with `--EF --game <Endfield.exe> --log`. Check the Controls entry,
+open the editor, drag a control, change size/opacity, save and return to the
+HUD. Then verify a scene transition, a fresh launch, reset-to-default, both
+battle/factory layouts, and a supported resolution change. Confirm other
+settings and ordinary multitouch still work. Retain screenshots, game version
+and logs; no screenshot was produced during static/fixture verification.
 
 ## Reference and sample evidence
 
