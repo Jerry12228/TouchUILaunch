@@ -13,7 +13,7 @@ This project enables touch UI support for several PC games.
 - Neverness to Everness (NTE)
 - Arknights: Endfield
 - Arknights
-- Petit Planet (experimental source build; touch UI verified, input correction under test)
+- Petit Planet
 
 ## Usage
 
@@ -42,7 +42,7 @@ The parameters are divided into four categories: **game selection, game path, ga
    - Neverness to Everness: `--NTE`
    - Arknights: Endfield: `--EF`
    - Arknights: `--AK`
-   - Petit Planet (experimental): `--PP`
+   - Petit Planet: `--PP`
 
 2. **Game path (required):**
 
@@ -98,10 +98,6 @@ Examples:
 4. Official NTE mode cannot be combined with `--nte-region`.
 5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits. 
 
-### Petit Planet experiment
-
-Build this branch and use `--PP --game <PetitPlanet.exe> --log` with the complete installed client. The payload requests the game's TouchScreen mode, guards later device switches and selects touch UI prefabs. Touch UI selection is user-confirmed for 1.0.0. The independent-pointer/virtual-feedback preview improved simultaneous joystick/camera operation and touch dragging. Residual camera wobble now appears similar with mouse and touch; further investigation is deferred at the user's request. Local touchscreen acceptance remains separate. See [PP internals](docs/PP_INTERNALS.md) for evidence and manual checks. This path is not a claim about existing release packages.
-
 ### NTE known issues
 
 - The first touch swipe each time the phone/ESC menu opens still fails. Release and swipe again to page; closing and reopening the menu resets the issue.
@@ -111,6 +107,7 @@ Build this branch and use `--PP --game <PetitPlanet.exe> --log` with the complet
 ## TODO
 
 - Support more games
+- Restructure the README into game-by-game guides.
 
 One dream: to someday be capable of maintaining this project myself (an agriculture student's fantasy).
 
