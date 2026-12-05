@@ -13,6 +13,7 @@ This project enables touch UI support for several PC games.
 - Neverness to Everness (NTE)
 - Arknights: Endfield
 - Arknights
+- Petit Planet (experimental source build; touch UI verified, input correction under test)
 
 ## Usage
 
@@ -41,6 +42,7 @@ The parameters are divided into four categories: **game selection, game path, ga
    - Neverness to Everness: `--NTE`
    - Arknights: Endfield: `--EF`
    - Arknights: `--AK`
+   - Petit Planet (experimental): `--PP`
 
 2. **Game path (required):**
 
@@ -82,6 +84,7 @@ Examples:
 .\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
 .\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
 .\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
+.\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe" --extra '-screen-width 1920 -screen-height 1080'
@@ -94,6 +97,10 @@ Examples:
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
 5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits. 
+
+### Petit Planet experiment
+
+Build this branch and use `--PP --game <PetitPlanet.exe> --log` with the complete installed client. The payload requests the game's TouchScreen mode, guards later device switches and selects touch UI prefabs. Touch UI selection is user-confirmed for 1.0.0. The independent-pointer/virtual-feedback preview improved simultaneous joystick/camera operation and touch dragging. Residual camera wobble now appears similar with mouse and touch; further investigation is deferred at the user's request. Local touchscreen acceptance remains separate. See [PP internals](docs/PP_INTERNALS.md) for evidence and manual checks. This path is not a claim about existing release packages.
 
 ### NTE known issues
 

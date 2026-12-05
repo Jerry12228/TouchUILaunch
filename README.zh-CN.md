@@ -13,6 +13,7 @@
 - 异环
 - 明日方舟：终末地
 - 明日方舟
+- 星布谷地（源码构建实验功能，UI 已验证，输入修复测试中）
 
 ## 用法
 
@@ -40,6 +41,7 @@
 - 异环：`--NTE`
 - 明日方舟：终末地：`--EF`
 - 明日方舟：`--AK`
+- 星布谷地（实验）：`--PP`
 
 2. **游戏路径（必要）：**
 使用`--game`指定游戏可执行文件路径，例如：
@@ -79,6 +81,7 @@
 .\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
 .\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
 .\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
+.\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe" --extra '-screen-width 1920 -screen-height 1080'
@@ -90,6 +93,10 @@
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
 5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定。请保持 TouchUILaunch 运行至游戏退出。
+
+### 星布谷地实验功能
+
+构建当前分支后，使用完整安装的客户端运行 `--PP --game <PetitPlanet.exe> --log`。实现调用游戏原有的 TouchScreen 切换链路，拦截后续设备切换，并选择触控 UI 预制体。1.0.0 的触控 UI 切换已由用户确认；独立指针与虚拟触摸回流过滤的预览版已改善摇杆／视角同时操作及触摸拖动；目前鼠标和触控仍有相近程度的视角晃动，按用户要求暂时搁置排查。本机触屏验收单独记录。分析证据与验收步骤见 [PP internals](docs/PP_INTERNALS.md)。此实验功能不代表现有发布包已支持。
 
 ### 异环已知问题
 

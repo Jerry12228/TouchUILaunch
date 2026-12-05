@@ -35,7 +35,8 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ww/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/nte/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ef/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
 target_compile_options(Hde64 PRIVATE /W0)
@@ -68,7 +69,7 @@ target_link_libraries(TouchUIWW INTERFACE TouchUIHeaders)
 
 add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
-  games/ak/src/payload.cpp)
+  games/ak/src/payload.cpp games/pp/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
 target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
@@ -134,6 +135,14 @@ target_link_libraries(EndfieldPointerTests PRIVATE TouchUIHeaders MinHook user32
 add_executable(ArknightsTests games/ak/tests/ak_tests.cpp)
 target_link_libraries(ArknightsTests PRIVATE TouchUIHeaders MinHook user32)
 
+add_executable(PetitPlanetTests games/pp/tests/pp_tests.cpp)
+target_link_libraries(PetitPlanetTests PRIVATE TouchUIHeaders MinHook user32)
+add_library(PPApiFixture SHARED games/pp/tests/pp_api_fixture.cpp games/pp/tests/pp_api_table_fixture.asm)
+target_link_libraries(PPApiFixture PRIVATE TouchUIHeaders)
+add_dependencies(PetitPlanetTests PPApiFixture)
+add_executable(PetitPlanetPointerTests games/pp/tests/pp_pointer_tests.cpp)
+target_link_libraries(PetitPlanetPointerTests PRIVATE TouchUIHeaders MinHook user32)
+
 foreach(fixture IN ITEMS Success Reject Slow)
   add_library(Loader${fixture}Fixture SHARED common/process/tests/loader_test_dll.cpp)
   target_link_libraries(Loader${fixture}Fixture PRIVATE TouchUIHeaders)
@@ -172,6 +181,10 @@ add_test(NAME EndfieldPointer COMMAND EndfieldPointerTests)
 set_tests_properties(EndfieldPointer PROPERTIES TIMEOUT 30)
 add_test(NAME Arknights COMMAND ArknightsTests)
 set_tests_properties(Arknights PROPERTIES TIMEOUT 30)
+add_test(NAME PetitPlanet COMMAND PetitPlanetTests)
+set_tests_properties(PetitPlanet PROPERTIES TIMEOUT 30)
+add_test(NAME PetitPlanetPointer COMMAND PetitPlanetPointerTests)
+set_tests_properties(PetitPlanetPointer PROPERTIES TIMEOUT 30)
 
 if(TOUCHUI_ENABLE_EXTERNAL_SAMPLES)
   if(TOUCHUI_SR_SAMPLE)

@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are seventeen default CTest registrations in
+There are nineteen default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -70,10 +70,22 @@ There are seventeen default CTest registrations in
 | `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
-| `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK process rejection and incomplete activation rejection, including quiet activation |
+| `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/PP/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK/PP process rejection and incomplete activation rejection, including quiet activation |
 | `Endfield` | `EndfieldTests` | Fake IL2CPP metadata with a different Touch enum, strict method/field/entry contracts, pending initialization, rejected calls and managed exceptions, real field readback and drift repair, reentry/thread guards, actual MinHook argument forwarding, startup coordination and a worker-scheduled USER32 timer on an owned window thread |
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
 | `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
+| `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
+| `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
+
+`PetitPlanet` / `PetitPlanetTests` additionally covers the 236-slot custom API
+getter, relocation and malformed-table rejection, strict synthetic metadata,
+actual three-function detours, switch completion/readback, exceptions, drift,
+thread/reentry guards, partial-install rollback and launch-event priority.
+An owned DLL additionally exercises production API-table binding, early TLS
+initialization, per-thread attachment, correct field-read versus write slots,
+and fault-time diagnostics without loading a game binary.
+PP touch UI selection is user-confirmed; touch input correction remains under test. Static sample validation is
+documented in [PP internals](PP_INTERNALS.md#validation-and-manual-acceptance).
 
 The AK 37.7.41 live test was confirmed passed by the user on 2026-11-29.
 Runtime logs independently confirm Ready and touch-message delivery. Device,

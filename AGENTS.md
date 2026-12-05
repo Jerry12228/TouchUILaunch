@@ -16,8 +16,8 @@ a stale description.
 ## Project boundaries
 
 - `launcher/` owns CLI selection, logging, elevation, and launch coordination.
-- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK worker dispatch.
-- `games/{gi,sr,ww,zzz,nte,ef,ak}/` owns game behavior; ZZZ includes discovery and the DLL
+- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP worker dispatch.
+- `games/{gi,sr,ww,zzz,nte,ef,ak,pp}/` owns game behavior; ZZZ includes discovery and the DLL
   touch bridge. Keep game signatures out of the launcher.
 - `common/` contains Windows, binary, process, and test helpers. Keep new shared
   utilities independent of game modules; existing process-layer coupling is
@@ -35,6 +35,9 @@ a stale description.
 - AK resolves the mobile UI predicate and Unity touch ABI on the attached
   window thread, preserves confirmed non-UI PC callers, and keeps count/GetTouch
   on the same input source per frame. See [AK internals](docs/AK_INTERNALS.md).
+- PP uses the custom API-table ABI and original control-mode/UI event path on
+  an attached window thread. Keep fixture/static evidence separate from live
+  acceptance. See [PP internals](docs/PP_INTERNALS.md).
 
 ## Commands and generated files
 

@@ -1,0 +1,261 @@
+# Petit Planet experimental touch UI
+
+`--PP --game <PetitPlanet.exe>` enables an experimental control-mode and UI
+prefab policy. Implementation: [API binder](../games/pp/include/pp_api.hpp),
+[metadata contract and state pump](../games/pp/include/pp_runtime.hpp),
+[hooks](../games/pp/include/pp_hooks.hpp),
+[payload](../games/pp/src/payload.cpp), and
+[coordination](../games/pp/include/pp_launch.hpp).
+
+The implementation is based on static analysis of the supplied `1.0` sample.
+The user confirmed visible touch UI on 2026-12-05. Input issues and the
+experimental correction are recorded below. A successful Ready event establishes
+control-mode readback and normal return from the original switch path. It does
+not establish that all touch assets exist in this PC build, that hotfix code
+performed every expected notification, or that native/streamed touch works.
+
+## Evidence and switching chain
+
+The preserved GameAssembly SHA-256 is
+`8272ddf8e87c6cf6f50844d663fdee031b8585282783265f393074e1ec684509`.
+Its obfuscated metadata SHA-256 is
+`43ceb6dd38410f40d5653c91c359f50846ca11ab5a0381b02deabd591a0705e8`.
+These hashes identify research evidence; the production binder does not select
+versions by hashes, addresses, or external dumps. The native repository builds
+and tests without either file or any containing research workspace.
+
+Recovered `miHoYo.HYG.Input.ControlModeType` defines `TouchScreen=0`,
+`KeyboardWithMouse=1`, and `Joypad=2` in this sample. The runtime reads the
+TouchScreen literal instead of assuming zero; fixtures deliberately use nine.
+ControlModeType has Int32 storage; PlayerCtrlUIItem uses UInt32. The prefab
+hook preserves the unsigned item's full 32 bits and changes only the mode.
+
+The following VAs use the sample's preferred image base `0x180000000`. They
+are analysis references and never production hook addresses.
+
+| Method | Sample VA | Observed role |
+| --- | --- | --- |
+| `ApplicationUtil.IsMobilePlatform` | `0x18C10C1A0` | Hotfix-dependent platform predicate; its native fallback is false |
+| `InputManager.InitControlMode` | `0x18CB5A2D0` | Constructs touch, key/mouse and joypad control objects |
+| `InputManager.SetDefaultModeType` | `0x18CB5E470` | Picks PC default input mode |
+| `InputManager.ApplyControlMode(ControlModeType)` | `0x18CB58510` | Resolves the control object, then calls the object overload |
+| `InputManager.ApplyControlMode(control object)` | `0x18CB5F600` | Updates enum/current object, applies binding mask, cursor policy and UI notification path |
+| `InputManager.ApplyBindingMask` | `0x18CB5F8A0` | Applies the selected scheme's action binding mask |
+| `InputManager.LateUpdateControlMode` | `0x18CB593B0` | Probes active input and can call the object overload directly |
+| `InputManager.ChangeControlModeByGM(ControlModeType)` | `0x18CB583A0` | Calls the real Apply path without the ordinary queued-switch checks |
+| `CsInputManagerUtil.ChangeControlModeByGM(int)` | `0x18AFE78B0` | Static bridge obtains the current singleton and requests a switch |
+| `CsInputManagerUtil.get_UIControlModeType` | `0x18AFE7570` | Static bridge reads the singleton's real current enum |
+| `CsInputManagerUtil.get_initialized` | `0x18AFE99C0` | Static bridge reads the input initialization flag before forced requests |
+| `PlayerControlConfig.GetPlatformElementPrefab` | `0x18C11FBA0` | Selects per-item touch/keyboard/joypad UI; includes inlined selection |
+| `PlatformElementPrefabGroup.GetByPlatform` | `0x18C11FFC0` | Plain enum-to-prefab selection; hooking only this misses inlining |
+| `UIAdaptiveUtils.GetLayoutVersionByControlMode` | `0x18B03DED0` | Selects layout from current input enum |
+| `InputUtil.get_touchCount` | `0x18BA09280` | Enumerates Unity Input System touch controls |
+
+The strategy forces the input mode while preserving the game's own switch
+path. It does not globally change application/SDK platform identity. Both
+Apply overloads need interception because automatic device detection can skip
+the enum overload. The outer prefab method is intercepted to cover its inlined
+selection. The Apply methods preserve self and MethodInfo. The prefab selector
+is static: its UInt32 item, MethodInfo and original return value are forwarded
+unchanged, with no instance/self argument.
+
+## Custom IL2CPP API contract
+
+The sample exports `il2cpp_get_api_table` rather than individual IL2CPP names.
+Its getter at `0x180EE8C20` is 3256 bytes, materializing 236 sequential pointers
+using RIP-relative LEA and stores to RCX. The binder decodes a bounded copy of
+the loaded getter; it never executes a writer into a guessed buffer. It
+requires all stores in order, RET after slot 235, executable targets in the
+same image, and the observed alias pairs 32/60, 66/157 and 210/211. Changed or incomplete
+getter ABIs fail closed. Slot semantics below are specific to this table ABI;
+structural validation alone cannot prove future slot semantics are unchanged.
+
+| Slots | APIs used |
+| --- | --- |
+| 24, 71, 73, 210 | assembly image, domain, assemblies, image name |
+| 32, 33, 37, 43 | class from type/name, field and method iterators |
+| 81, 82, 85, 86, 90 | field flags/name/type, instance/static reads; slots 89/91 are writes and must not be used for readback |
+| 137, 139, 142, 145, 146, 149 | return type, method name, generic flag, parameter count/types, flags |
+| 161, 170, 184 | unbox, runtime invoke, attached current thread |
+| 89, 157 | instance field write for pointer policy, object class for source classification |
+| 199, 202 | type kind and byref flag |
+
+This runtime's MethodInfo starts with `{invoker, methodPointer, ...}`. The
+native entry is at **+8**, whereas stock assumptions about +0 would hook the
+wrong function. The binder reads the entry and verifies same-module executable
+memory. Name resolution rejects ambiguous methods, wrong static/generic/byref
+ABIs, mismatched enum classes, static instance fields and shared hook entries.
+The control-object class is derived from InputManager's `touch` field type;
+its obfuscated class name is not embedded in the implementation.
+
+## Thread, readiness and lifetime
+
+The launcher creates only a new owned suspended `PetitPlanet.exe`. It creates
+exclusive PP Log/Ready/Failed events and loads the adjacent shared DLL before
+resuming main. The common dispatcher rejects partial or conflicting game
+activation. Existing game processes are rejected before creation and after
+acquiring the launch mutex. Failure or a 120-second wait timeout leaves the
+new child owned for cleanup; it never attaches to another process.
+
+The worker pins the payload and GameAssembly, finds an owned UnityWndClass
+window, binds the native API table, and schedules a 20 ms window timer. Managed
+metadata calls and runtime invocation occur only when that window thread is
+already attached to IL2CPP. The worker does not attach an arbitrary thread.
+The initial worker deadline is 120 seconds across module/window/input setup.
+
+The current-thread accessor itself is unsafe before runtime TLS allocation:
+the observed native code loads a holder pointer, then dereferences it without
+a null check. The binder validates that accessor's instruction shape and its
+TlsGetValue import, derives the holder slot through RIP-relative operands,
+and reads holder/key with ReadProcessMemory. A missing holder, invalidated key
+or unattached thread remains pending. It calls Windows TlsGetValue only after
+those checks, and never executes the unsafe original accessor. Unsupported
+accessor shapes or unreadable storage fail explicitly; no fixed data RVA is
+used. Managed calls still require the calling window thread's own TLS token.
+
+The metadata contract installs three MinHook detours as one transaction. The
+object overload substitutes the live instance's touch object when available,
+calls the original once, and only then increments completion if both current
+object and enum read back as Touch. The enum overload and prefab selector
+substitute the resolved enum. Early construction with no touch object passes
+through without publishing completion. Partial creation rolls back owned
+hooks and preserves an external MinHook owner.
+
+The state pump runs at most every 250 ms. It waits for the static initialized
+getter to return true before reading or switching modes. A default Touch enum
+alone is insufficient. InitInputSystem sets that flag before InitControlMode;
+the latter creates the mode objects in the same Init call, and a missing Touch
+object produces no switch completion. The pump invokes the static mode getter and,
+when necessary, static GM bridge using runtime_invoke with exception capture.
+The bridge reacquires its singleton each call; no managed instance is retained
+across callbacks. Ready requires a completed original object switch and Touch
+readback. A switch exception never counts as success even if a field changed
+before the exception. Later mode drift is repaired through the same game path.
+
+Failure deactivates substitutions and signals Failed; installed callbacks,
+trampolines and metadata remain resident until process exit. Production does
+not unload live hooks. The test-only removal path requires quiescent callers.
+There is no public attach/reload operation or replacement-window recovery.
+
+## Validation and manual acceptance
+
+`PetitPlanetTests` is a default CTest case with no game dependency. It exercises
+relocated getters, malformed table rejection, metadata ABI validation, a
+different Touch literal, actual three-function detours, argument/result
+forwarding, early construction, readback/completion, exceptions, drift,
+reentry, thread confinement, rollback, and readiness-event priority.
+The common payload and CLI fixtures cover PP selection, quiet/mixed/partial
+activation, wrong process identity, existing-process preservation and invalid
+options. See [Testing](TESTING.md).
+
+An owned `PPApiFixture.dll` exposes an actual 236-slot getter and TLS accessor.
+It exercises the production binder, pending/attached TLS states, field read
+slots and traps for accidental field-write dispatch. It is a test dependency,
+not a distributed payload. Native exception diagnostics retain operation,
+subject, exception code, PC/GameAssembly RVA, access address and registers
+before stack unwinding; ordinary C++ errors keep their normal handler.
+
+### Recorded initialization failure — 2026-12-05
+
+The installed 1.0.0 client's GameAssembly hash matches the preserved sample.
+An initial user run failed before contract resolution. Diagnostic retesting
+localized the access violation to `field_static_get_value/TouchScreen` at
+sample RVA `0x2A50C`, a write through a null destination. The first implementation
+had incorrectly bound slots 89/91 as instance/static getters. They are setters:
+their helper receives game field storage as the destination. The correct read
+slots are 86/90, whose helper receives the caller's output buffer as the
+destination; slot 90 also handles compressed literal defaults. The mappings
+and documentation are corrected, and the owned binder fixture checks both
+pointer/Int32 readback and that neither write trap is called. This failure
+was an implementation ABI-labeling error, not evidence of client version drift.
+
+The next run passed field resolution and was rejected by the method ABI check:
+GetPlatformElementPrefab has metadata flags `0x96`, including Static. It had
+incorrectly been specified as an instance method. Both resolution and the
+detour now use `(UInt32 item, ControlModeType mode, MethodInfo*)` with no self
+argument. The check rejected that mismatch before installing any detours.
+All six required method contracts have also been compared with the preserved
+metadata, independently of the synthetic runtime fixture.
+
+The TLS readiness gate addresses a separate startup hazard. The captured
+failure above was in field access, not the TLS accessor. PID 136044 subsequently
+reached Ready at +17938 ms. The launcher completed successfully and the user
+confirmed that the UI had switched. That validates UI selection for this build,
+separately from the touch behavior below.
+
+### Touch input report and experimental correction — 2026-12-05
+
+The user reported that holding the movement joystick blocked camera input and
+that single-finger camera movement stuttered/jumped. Real mouse dragging was
+smooth and acted as a UI finger, without cursor capture. The delivery path
+was Moonlight/Sunshine native touch. Local touchscreen support is also in scope;
+no separate local-hardware result has been provided.
+
+Static analysis shows that VirtualDrag and JoyStickDragProxy translate UI
+events into a shared TouchScreenVirtualTouch device. InputSystem's UI module
+can unify pointers and can also receive touchscreen-derived devices through
+its bindings. This identifies pointer identity and virtual input feedback as
+candidate causes; it does not establish which path dominated the live defect.
+
+[pp_pointer.hpp](../games/pp/include/pp_pointer.hpp) installs an independent
+capability on the attached UI thread. Before original Process/routing it
+applies the metadata-derived AllPointersAsIs value and verifies readback. It
+filters only the game's exact virtual-touch device class at
+GetPointerStateIndexFor(InputControl, bool), returning the normal absent-index
+value -1. OnPointCallback checks this result before accessing pointer records.
+The virtual device remains available to gameplay actions, while physical
+touch and real mouse callbacks retain their original arguments and results.
+There is no streaming-client name check or OS input replacement.
+
+The capability retains no managed objects between callbacks, rolls back owned
+hooks on a partial installation, and degrades to original forwarding on field
+failure. Capability setup errors do not invalidate the accepted layout path.
+Opt-in logs record at most four policy changes, eight filtered virtual events
+and 32 native-touch routes, including device, control and state index. The
+correction still needs manual input acceptance; passing model tests does not
+prove smooth camera motion on the user's client.
+
+`PetitPlanetPointerTests` exercises actual Process/routing detours, two contacts
+on one physical device, interleaved updates, virtual feedback rejection, real
+mouse forwarding, multiple UI modules, fresh device lookup, unattached calls,
+failed readback, duplicate ownership and partial-install conflict preservation.
+
+The preview process (PID 93124) reached Ready at +8687 ms, changed the UI
+pointer policy from 0 to 2, and logged actual virtual-touch feedback being
+filtered. The user reported improvement in both tested cases, with residual
+camera wobble. They subsequently clarified that mouse and touch dragging now
+show similar wobble and explicitly deferred further investigation. Preserve
+this as the current baseline; do not classify the residual issue as proven
+touch-specific or as evidence that control-mode switching failed.
+
+The accepted input preview is under `build/pp-input-preview/`, separate from
+the earlier layout build in `dist/`. It passed 142 PP core checks, 31 pointer
+checks, the three focused CTest cases and package-boundary validation. Before
+merging, all 19 default CTest cases and 320 CLI checks passed. Physical local
+touchscreen acceptance remains unrecorded. No additional delta or frame-fill
+correction was applied after the user's request to defer the issue.
+
+For an external raw getter export, the test executable supports:
+
+```powershell
+./build/windows-x64-release/Release/PetitPlanetTests.exe --getter C:/Samples/PP/getter.bin 0x180EE8C20
+```
+
+This prints the decoded table as JSON without executing the target. The
+supplied 3256-byte getter agrees with all 236 IDA operand-derived entries.
+This is static sample evidence, separate from the default fixture suite.
+
+To perform an intentional manual test after building:
+
+```powershell
+./dist/TouchUILaunch.exe --PP --game 'C:/Games/PetitPlanet/PetitPlanet.exe' --log
+```
+
+Use the complete installed client and its normal required launch arguments
+via `--extra` when applicable. Inspect `logs/launcher-<pid>.log` and
+`logs/pp-<game-pid>.log`. Verify Ready, visible touch HUD/prefabs and adaptive
+layouts, menu interactions, movement/camera with two simultaneous contacts,
+and attempts to switch back using mouse/keyboard/controller. Record the build
+and delivery path. Input currently uses the game's existing Input System;
+there is no PP Windows-to-Unity conversion bridge. Native touchscreen and
+Moonlight/Sunshine delivery therefore each require their own acceptance.
