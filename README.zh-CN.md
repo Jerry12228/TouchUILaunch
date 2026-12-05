@@ -2,22 +2,24 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-本项目用于启用各种PC游戏的触控UI
+本项目用于启用各种PC游戏的触控UI以方便使用Moonlight+Sunlight串流方案或原生触控屏进行游戏。
 
 ## 支持游戏列表
 
-- 原神
-- 崩坏·星穹铁道
-- 绝区零
-- 鸣潮
-- 异环
-- 明日方舟：终末地
-- 明日方舟
-- 星布谷地
+- [原神](#原神)
+- [崩坏·星穹铁道](#崩坏星穹铁道)
+- [绝区零](#绝区零)
+- [鸣潮](#鸣潮)
+- [异环](#异环)
+- [明日方舟：终末地](#明日方舟终末地)
+- [明日方舟](#明日方舟)
+- [星布谷地](#星布谷地)
 
-## 用法
+## 使用方法
 
-1. 在 [Releases](https://github.com/Jerry12228/TouchUILaunch/releases) 下载适合自己启动方式的发布包。两个包采用以下固定命名，其中 `<version>` 替换为不含前缀 `v` 的发布版本号：
+### 下载：
+
+在 [Releases](https://github.com/Jerry12228/TouchUILaunch/releases) 下载适合自己启动方式的发布包。两个包采用以下固定命名，其中 `<version>` 替换为不含前缀 `v` 的发布版本号：
 
    | 发布包 | 压缩包文件名 | 内容与适用场景 |
    | --- | --- | --- |
@@ -28,66 +30,137 @@
 
    请完整解压，将 `TouchUILaunch.exe` 和 `TouchUILaunch.dll` 保持在同一目录下；使用独立登录包时保留完整的 `nte-login-host/` 目录。从源码构建请参阅[构建](#构建)。
 
-2. 在该目录运行以下命令，将示例路径替换为你的游戏可执行文件路径
+在解压目录运行对应游戏的命令，并将示例路径替换为你的游戏可执行文件路径。
 
-### 参数
-本项目参数由**游戏选择、游戏路径、专用参数、其他参数**四部分构成
-
-1. **游戏选择(必要)：**
-- 原神：`--GI`
-- 崩坏·星穹铁道：`--SR`
-- 绝区零：`--ZZZ`
-- 鸣潮：`--WW`
-- 异环：`--NTE`
-- 明日方舟：终末地：`--EF`
-- 明日方舟：`--AK`
-- 星布谷地：`--PP`
-
-2. **游戏路径（必要）：**
-使用`--game`指定游戏可执行文件路径，例如：
-```sh
---game 'path/to/your/game/xxxx.exe'
-```
-
-3. **专用参数：**
-- 异环
+### 原神
 
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
-| `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
-| `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
-| `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
-
-- 终末地
-
-| 参数名 | 必要性 | 功能 | 值 |
-|----------|---|---|---|
-| `--ef-launcher <启动器Games.exe>` | 可选 | 指定终末地启动器路径 | 字符串 |
-
-4. 其他参数
-
-| 参数名 | 必要性 | 功能 | 值 |
-|----------|---|---|---|
+| `--GI` | 必要 | 指定目标游戏为原神 | 无 |
+| `--game '<原神可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
 | `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
 | `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
-
 
 示例：
 
 ```powershell
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe"
-.\TouchUILaunch.exe --SR --game "path_to_root\StarRail.exe"
-.\TouchUILaunch.exe --ZZZ --game "path_to_root\ZenlessZoneZero.exe"
-.\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
-.\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
-.\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
-.\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
-.\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
-.\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --GI --game "path_to_root\GenshinImpact.exe" --extra '-screen-width 1920 -screen-height 1080'
 ```
 
+### 崩坏·星穹铁道
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--SR` | 必要 | 指定目标游戏为崩坏·星穹铁道 | 无 |
+| `--game '<星穹铁道可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --SR --game "path_to_root\StarRail.exe"
+```
+
+### 绝区零
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--ZZZ` | 必要 | 指定目标游戏为绝区零 | 无 |
+| `--game '<绝区零可执行文件路径>'` | 可选（建议指定） | 指定游戏路径；省略时仅尝试有限的相对目录，不会自动扫描所有安装位置 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --ZZZ --game "path_to_root\ZenlessZoneZero.exe"
+```
+
+### 鸣潮
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--WW` | 必要 | 指定目标游戏为鸣潮 | 无 |
+| `--game '<鸣潮可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --WW --game "path_to_root\Client\Binaries\Win64\Client-Win64-Shipping.exe"
+```
+
+### 异环
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--NTE` | 必要 | 指定目标游戏为异环 | 无 |
+| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
+| `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操作为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
+| `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+.\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+```
+
+### 明日方舟：终末地
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--EF` | 必要 | 指定目标游戏为明日方舟：终末地 | 无 |
+| `--game '<终末地可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--ef-launcher <启动器Games.exe>` | 可选 | 指定终末地官方启动器路径，默认自动查找，找不到时需指定 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --log
+.\TouchUILaunch.exe --EF --game "path_to_root\Endfield.exe" --ef-launcher "path_to_launcher\Games.exe" --log
+```
+
+### 明日方舟
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--AK` | 必要 | 指定目标游戏为明日方舟 | 无 |
+| `--game '<明日方舟可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --AK --game "path_to_root\Arknights.exe" --log
+```
+
+### 星布谷地
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--PP` | 必要 | 指定目标游戏为星布谷地 | 无 |
+| `--game '<星布谷地可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+示例：
+
+```powershell
+.\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
+```
+
 ### 注意：
+
 1. 请先退出目标游戏；异环还需退出官方启动器。
 2. 日志位于启动器目录中的 `logs/`。异环携带 `--log` 时还会记录有数量与时长上限的输入诊断，供触控／拖动问题排查。
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
@@ -108,7 +181,6 @@
 ## TODO
 
 - 支持更多游戏
-- Readme 重构，按照游戏分章节指引。
 
 一个梦想：有一天能有能力自己维护这个项目（一个农学生的幻想）
 
@@ -130,7 +202,7 @@
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
 绝区零、异环、终末地、明日方舟和星布谷地均使用 `TouchUILaunch.dll`；
 
-异环直接登录需单独的 `nte-login-host/` 目录，使用以下命令构建。
+异环直接登录需外置登录，位于 `nte-login-host/` ，使用以下命令构建。
 ```powershell
 .\scripts\full.ps1 -NteLoginHost
 ```
