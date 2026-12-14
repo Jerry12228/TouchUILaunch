@@ -225,3 +225,13 @@
 **如各公司希望移除本仓库，请提交issue或通过其他方式联系我。**
 
 本项目采用 GNU 通用公共许可证第 3 版（仅限该版本，`GPL-3.0-only`）。完整条款见 [LICENSE](LICENSE)。
+
+## 小星星！
+
+<a href="https://www.star-history.com/?repos=jerry12228%2Ftouchuilaunch&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&legend=bottom-right" />
+ </picture>
+</a>

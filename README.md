@@ -228,3 +228,13 @@ This project is licensed under GNU General Public License version 3 only (`GPL-3
 Endfield research references and credits are recorded in
 [third-party notices](docs/THIRD-PARTY-NOTICES.txt) and
 [EF internals](docs/EF_INTERNALS.md#reference-and-sample-evidence).
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=jerry12228%2Ftouchuilaunch&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jerry12228/touchuilaunch&type=date&legend=bottom-right" />
+ </picture>
+</a>
