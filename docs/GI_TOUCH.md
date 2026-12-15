@@ -25,7 +25,8 @@ It does not call the old GI initializer or install its stubs.
 
 Production has no GI file hash allowlist, build-specific RVA table, or fixed
 object field offsets. It scans executable, nonwritable PE sections and requires
-one validated match for every one of eleven instruction windows. Encoded
+one validated match for every required instruction window: eleven in the
+original compiler shape, twelve in the revised shape inspected in 7.3. Encoded
 addresses and object displacements are masked, then decoded. UI initializer
 and setter fields must agree; input transition and setter fields must agree.
 The initializer and refreshing setter must call the same layout calculator,
@@ -51,14 +52,72 @@ leaf outside it needs renewed analysis. A changed compiler/code shape or ambiguo
 match is rejected; there is no fixed-address fallback. This is not a promise
 of compatibility with every future build or runtime hotfix.
 
-The supplied 7.1 and 7.2 EXEs have been checked as real files. All eleven
+The supplied 7.1, 7.2 and 7.3 EXEs have been checked as real files. Their
 locations are compared with independent IDA oracles in
-[test-only evidence](../games/gi/tests/gi_pattern_fixture.hpp). The default tests
+[original test evidence](../games/gi/tests/gi_pattern_fixture.hpp) and
+[7.3 test evidence](../games/gi/tests/gi_revised_fixture.hpp). The default tests
 relocate and reorder the UI component, move UI/input/layout/joystick fields,
 exercise the loaded-image reader, reject inconsistent helper targets/fields
 and in-component duplicate leaves, and ignore out-of-component same-field
 leaves. Missing gesture-producer signatures still do not prevent discovery.
-Other actual versions and live streaming behavior remain unverified.
+Real-file checks also compare file discovery with a simulated loaded PE,
+including zero-filled virtual section tails. Other actual versions and live
+streaming behavior remain unverified.
+
+### 7.3 revised instruction shape
+
+The supplied 7.3 file originally failed eight of the eleven byte rules. Its
+default compiled paths retain separate Mobile UI `0` and TouchScreen input `0`.
+The revised family is selected by its instruction shape, with conflicting
+families and ambiguous validated candidates rejected. No hash or version RVA
+selects production behavior. The following RVAs are independent test evidence.
+
+| 7.3 role | RVA / observed relationship |
+| --- | --- |
+| UI init / default selector | `0x0e907800` / `0x0e913830`; UI field `+796`, layout-result field `+824` |
+| Silent / refreshing / leaf UI setters | `0x0e913990` / `0x0e907de0` / `0x0e903e00`; all use `+796` |
+| Layout calculator / canvas selector | `0x0e906840` / `0x0e8fbb40`; init and refresh share the calculator, whose tail-call passes UI mode to the canvas selector |
+| Input init / setter / transition | `0x0b3b3b40` / `0x0b39ead0` / `0x0b39db70`; field `+348`; init reaches the discovered setter's existing zero-mode refresh path |
+| Coordinator | `0x0b39e410`; captures UI in `ebx`, input in `edi` before notification data is built; later calls both discovered setters/transitions |
+| DPI / joystick width copy | `0x0ec4ee03` / `0x0f5af3fe`; retain the existing 360 DPI baseline and 1.0 width factor |
+| Two settings captions | `0x0d7f74f2` / `0x07defab1`; same mobile predicate, localizer and touchscreen string slot |
+
+The leaf precedes the calculator in 7.3. The revised component interval also
+includes the calculator's validated canvas-selection target. A same-field leaf
+outside that connected interval is ignored; duplicates inside it are rejected.
+This still depends on the observed per-type method clustering.
+
+The refreshing UI setter and input transition now compare `[rcx+mode]` with
+`edx` before saving arguments. Each six-byte comparison becomes a range-checked
+CALL plus NOP. Its leaf helper zeroes `edx`, reproduces the original comparison,
+and returns. Equality exits, comparison flags, object contents, the independent
+notification argument, and all original refresh calls remain intact. The helper
+does not call an engine API, adjust RSP, or use nonvolatile registers. The two
+comparison helpers and joystick helper share the existing owned RX page.
+
+The old platform-query caption window no longer identifies this file's labels.
+Independent metadata decoding of initializers `0x17e9d` and `0x24ccf` identifies
+literal indices `57185/57186/57187` as the keyboard/touchscreen/controller keys.
+The two builders reference the touchscreen slot `0x1459c1f10` and keyboard slot
+`0x1459c1f08`. Discovery requires their shared predicate, localizer, literal slot,
+adjacent keyboard fallback and original fallback branches. Only these local
+predicate calls become `eax=1`; global platform identity remains unchanged.
+
+Verification covers relocated code and fields, mixed/incomplete/ambiguous
+families, broken layout/input/coordinator/caption relationships, actual x64
+execution of both comparisons and captions, and installation of all three
+helpers in an owned suspended test child. Static IDA decoding was performed
+while automatic analysis was incomplete. The sample checks are not live-game
+acceptance; menu, camera, joystick, multi-touch and streaming behavior in 7.3
+still require a real session.
+
+User-run logs on 2026-12-15 additionally confirm that this incomplete 7.3 sample
+passed actual suspended-process discovery/installation at all twelve RVAs and
+that the main thread resumed. The client could not reach gameplay. The installed
+marker follows helper preparation and patch readback/protection restoration;
+it does not establish execution of the UI initialization or visible touch UI.
+The GI launcher returns after resuming and does not log subsequent game exit
+or missing-client-component failures.
 
 ### 7.2 logic review and ambiguity fix
 
@@ -132,8 +191,8 @@ establish this relationship; a callback's name alone does not.
 2. Create a new, owned suspended process. Read its ASLR image base from the
    Windows x64 PEB. Snapshot executable sections and independently discover the
    loaded plan; its addresses and expected bytes must match the file plan.
-3. Validate all eleven windows before writing. Allocate one nearby 4 KiB
-   helper page in that child, prepare the joystick rel32 call, read back the helper
+3. Validate every required window before writing. Allocate one nearby 4 KiB
+   helper page in that child, prepare the joystick and any mode-comparison calls, read back the helper
    code, and change its protection from RW to RX.
 4. Apply and read back all patches, flush instruction caches, and restore
    original target protections. Any failure keeps the child owned and suspended
@@ -145,6 +204,8 @@ The joystick helper is leaf code: it leaves RSP, EFLAGS and nonvolatile
 registers untouched and reproduces the original width store. Its scalar factor
 is 1.0, with a range-checked rel32 call. Single-finger, two-finger and pinch
 producers have no additional helpers or runtime hooks.
+The revised mode-comparison helpers intentionally clamp EDX and reproduce CMP
+flags; the joystick helper's register/flag contract is unchanged.
 
 ## Verification and manual acceptance
 
@@ -152,6 +213,7 @@ producers have no additional helpers or runtime hooks.
 ./scripts/full.ps1 -DistDir dist/gi-pattern-touch-scale -GiSample 'C:/Samples/GI/7.1/GenshinImpact.exe'
 # Discover another EXE without executing it or assuming the 7.1 oracle:
 ./build/windows-x64-release/Release/GITouchTests.exe --discover 'C:/Samples/GI/other/GenshinImpact.exe'
+./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3 'C:/Samples/GI/7.3/GenshinImpact.exe'
 ```
 
 `-GiSample` / `--sample` retains the known 7.1 IDA oracle comparison;

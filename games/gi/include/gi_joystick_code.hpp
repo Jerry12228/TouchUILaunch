@@ -29,10 +29,25 @@ inline std::vector<uint8_t> joystick_code(const Site& site) {
 inline std::vector<uint8_t> call_patch(uintptr_t source, uintptr_t target, size_t size) {
     check(size >= 5, "call replacement is too short");
     const auto delta = static_cast<int64_t>(target) - static_cast<int64_t>(source) - 5;
-    check(delta >= INT32_MIN && delta <= INT32_MAX, "joystick helper is outside rel32 range");
+    check(delta >= INT32_MIN && delta <= INT32_MAX, "GI helper is outside rel32 range");
     std::vector<uint8_t> result(size, 0x90); result[0] = 0xe8;
     const auto relative = static_cast<int32_t>(delta);
     std::memcpy(result.data() + 1, &relative, 4);
     return result;
+}
+
+inline std::vector<uint8_t> helper_code(const Site& site) {
+    if (site.hook == Hook::joystick) return joystick_code(site);
+    check(site.hook == Hook::mode_compare && site.replacement.size() == 6 &&
+          site.offset <= site.expected.size() && site.expected.size()-site.offset >= 6,
+          "invalid mode comparison helper");
+    const auto original = std::span(site.expected).subspan(site.offset,6);
+    check(original[0] == 0x39 && original[1] == 0x91, "expected cmp [rcx+mode],edx");
+    // No nested calls, stack access, allocation, or nonvolatile-register use.
+    // CMP reproduces all arithmetic flags after zeroing the requested mode.
+    std::vector<uint8_t> code{0x31,0xd2};
+    code.insert(code.end(),original.begin(),original.end());
+    code.push_back(0xc3);
+    return code;
 }
 }

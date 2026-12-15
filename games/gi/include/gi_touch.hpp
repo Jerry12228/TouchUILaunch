@@ -112,7 +112,7 @@ public:
             if (site.hook == Hook::none) continue;
             while (code.size() % 16) code.push_back(0xcc);
             const auto target = reinterpret_cast<uintptr_t>(allocation_) + code.size();
-            auto helper = joystick_code(site);
+            auto helper = helper_code(site);
             site.replacement = call_patch(image_base + site.rva + site.offset, target, site.replacement.size());
             code.insert(code.end(), helper.begin(), helper.end());
         }

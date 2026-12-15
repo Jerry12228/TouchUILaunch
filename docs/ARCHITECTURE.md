@@ -106,7 +106,7 @@ The common path in [wmain](../launcher/src/launcher.cpp) is:
 
 | Game | Creation and setup | Point at which the launcher releases its child |
 | --- | --- | --- |
-| GI | Discover eleven UI/input/joystick windows from the file and loaded EXE; install validated patches and an owned joystick helper while suspended | After successful setup and main-thread resume |
+| GI | Discover the complete UI/input/joystick plan from the file and loaded EXE (11 original-shape or 12 revised-shape sites); install validated patches and owned leaf helpers while suspended | After successful setup and main-thread resume |
 | SR | Suspended main thread; load/capture GameAssembly, resolve UI state, start repeated writer | After worker startup and main-thread resume |
 | WW | Normal process with cloud UI arguments | Immediately after process creation |
 | ZZZ | Normal process; wait for GameAssembly, inject adjacent DLL, observe startup event | After the payload worker publishes its startup event |

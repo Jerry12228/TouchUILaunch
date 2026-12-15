@@ -210,8 +210,11 @@ memory-only mutations. An unrecognized sample hash fails the test's oracle
 selection even though production discovery has no hash allowlist.
 
 GI's `-GiSample` wrapper option uses the 7.1 oracle. For the independently
-inspected 7.2 sample use `GITouchTests --sample-7.2`; `--discover` accepts a
-supplied EXE without an address oracle. These modes only read files.
+inspected 7.2 and 7.3 samples use `GITouchTests --sample-7.2` and `--sample-7.3`;
+`--discover` accepts a supplied EXE without an address oracle. These modes only
+read files and compare discovery with a simulated loaded image; they do not
+create or execute a game process. The 7.3 oracle covers twelve sites, including
+both local touchscreen captions. See [7.3 evidence](GI_TOUCH.md#73-revised-instruction-shape).
 
 Direct read-only checks on a built tree are also available:
 
@@ -220,6 +223,7 @@ Direct read-only checks on a built tree are also available:
 ./build/windows-x64-release/Release/MobileUITests.exe 'C:/Samples/SR/GameAssembly.dll'
 ./build/windows-x64-release/Release/GITouchTests.exe --sample 'C:/Samples/GI/GenshinImpact.exe'
 ./build/windows-x64-release/Release/GITouchTests.exe --sample-7.2 'C:/Samples/GI/7.2/GenshinImpact.exe'
+./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3 'C:/Samples/GI/7.3/GenshinImpact.exe'
 ```
 
 For direct use of the samples preset, configure its required paths first:

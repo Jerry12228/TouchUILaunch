@@ -115,7 +115,8 @@ these are real launches, not automated documentation checks:
 ### GI
 
 The active GI entry uses [signature discovery and joystick setup](GI_TOUCH.md).
-It discovers eleven instruction windows from the selected file and the owned
+It discovers eleven or twelve instruction windows, depending on the validated
+compiler shape, from the selected file and the owned
 suspended EXE, selecting Mobile layout and TouchScreen input. The 360 DPI
 baseline and touchscreen caption remain; joystick diameter/travel match 0.2.0
 and gesture delta/pinch increments remain unmodified.

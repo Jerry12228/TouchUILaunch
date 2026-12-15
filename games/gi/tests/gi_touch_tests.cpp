@@ -1,7 +1,10 @@
 #include "gi_touch.hpp"
 #include "gi_pattern_fixture.hpp"
+#include "gi_revised_fixture.hpp"
 #include <map>
 #include <cmath>
+#include <fstream>
+#include <iterator>
 
 using namespace touchui::gi;
 void require(bool condition, const char* message) { if (!condition) throw std::runtime_error(message); }
@@ -90,6 +93,128 @@ struct MemoryFixture {
         if (corrupt_write) bytes.at(rva)^=1;
     }
 };
+
+struct RevisedFixture : ImageFixture {
+    explicit RevisedFixture(uint32_t slide=0,uint32_t shift=0) {
+        std::fill(bytes.begin()+0x1000,bytes.begin()+0x7000,uint8_t{0xcc});
+        bytes[0x1100]=bytes[0x1200]=0xc3;
+        locations={0x2400,0x2c00,0x2800,0x1c00,0x3400,0x3800,0x3c00,
+                   0x4000,0x4800,0x4c00,0x5000,0x5400,0x2000,0x1800};
+        for (auto& at:locations) at+=slide;
+        for (size_t i=0;i<gi_fixture::revised_windows.size();++i) {
+            auto window=gi_fixture::revised_windows[i];
+            for (size_t off=0;off<window.size();) {
+                std::array<uint8_t,32> padded{};
+                std::copy_n(window.data()+off,std::min<size_t>(15,window.size()-off),padded.data());
+                discovery::x64::Ins ins;ins.at=locations[i]+off;hde64_disasm(padded.data(),&ins.h);
+                require(ins.h.len && ins.h.len<=window.size()-off,"revised fixture decode failed");
+                if (ins.base()==discovery::x64::rip) {
+                    const int32_t delta=static_cast<int32_t>(0x7208-ins.next());
+                    std::memcpy(window.data()+off+ins.h.len-ins.immediate_size()-4,&delta,4);
+                } else if (shift && ins.base()>=0 && ins.base()!=4 && ins.displacement_size()==4 &&
+                           (ins.disp()==796 || ins.disp()==824 || ins.disp()==348 || (i==10 && ins.disp()==172))) {
+                    const auto value=ins.disp()+shift;
+                    std::memcpy(window.data()+off+ins.h.len-ins.immediate_size()-4,&value,4);
+                }
+                if ((ins.call() || ins.jump() || ins.conditional()) && ins.immediate_size()==4) {
+                    const auto target=(i==0 && off==39) || (i==2 && off==83) ? locations[12] :
+                        i==12 && off==37 ? locations[13] : i==11 && off==7 ? locations[11]+0x188 :
+                        (i==9 && off==24) || (i==11 && off==32) ? 0x1200u : 0x1100u;
+                    const int32_t delta=static_cast<int32_t>(target-ins.next());
+                    std::memcpy(window.data()+off+ins.h.len-4,&delta,4);
+                }
+                off+=ins.h.len;
+            }
+            std::copy(window.begin(),window.end(),bytes.begin()+locations[i]);
+        }
+        const auto transfer=[&](uint32_t at,uint32_t target) {
+            bytes[at]=0xe9;put<int32_t>(at+1,static_cast<int32_t>(target-at-5));
+        };
+        transfer(locations[4]+121,locations[5]);
+        const std::array<uint8_t,5> touch{0x48,0x89,0xf1,0x31,0xd2};
+        std::copy(touch.begin(),touch.end(),bytes.begin()+locations[4]+0x12d);
+        transfer(locations[4]+0x132,locations[4]+116);
+        const std::array<uint8_t,6> ui_args{0x44,0x89,0xe2,0x45,0x31,0xc0};
+        std::copy(ui_args.begin(),ui_args.end(),bytes.begin()+locations[7]+0x246);
+        transfer(locations[7]+0x24c,locations[2]);bytes[locations[7]+0x24c]=0xe8;
+        const std::array<uint8_t,9> input_args{0x4c,0x89,0xf1,0x44,0x89,0xfa,0x41,0xb0,1};
+        std::copy(input_args.begin(),input_args.end(),bytes.begin()+locations[7]+0x298);
+        transfer(locations[7]+0x2a1,locations[6]);bytes[locations[7]+0x2a1]=0xe8;
+        for (const auto at:{locations[9]+116,locations[11]+0x1b9}) {
+            const std::array<uint8_t,3> lea{0x48,0x8d,0x05};
+            std::copy(lea.begin(),lea.end(),bytes.begin()+at);
+            put<int32_t>(at+3,static_cast<int32_t>(0x7200-at-7));
+        }
+    }
+};
+
+void revised_discovery_tests() {
+    for (const auto slide:{0u,0x70u}) for (const auto shift:{0u,16u,48u}) {
+        RevisedFixture f(slide,shift);
+        auto plan=resolve(f.image());
+        require(plan.size()==12,"revised UI/input plan is incomplete");
+        for (size_t i=0;i<plan.size();++i)
+            require(plan[i].rva==f.locations[i],"revised discovery used fixed addresses");
+        discovery::Image loaded(std::span(f.bytes).first(0x1000),[&](uintptr_t rva,std::span<uint8_t> out) {
+            std::copy_n(f.bytes.data()+rva,out.size(),out.data());
+        });
+        const auto snapshot=resolve(loaded);
+        for (size_t i=0;i<plan.size();++i)
+            require(snapshot[i].rva==plan[i].rva && snapshot[i].expected==plan[i].expected,
+                    "revised file/loaded plan differs");
+        MemoryFixture pending(plan);
+        rejects([&]{apply_plan(pending,plan);},"unprepared mode helpers accepted");
+        require(pending.writes==0,"wrote before mode helpers were ready");
+        for (auto& site:plan) if (site.hook!=Hook::none)
+            site.replacement=call_patch(site.rva+site.offset,0x6800,site.replacement.size());
+        MemoryFixture memory(plan);apply_plan(memory,plan);
+        require(memory.writes==12,"revised plan did not apply every site");
+        for (size_t i=0;i<plan.size();++i) {
+            auto missing=f;missing.bytes[missing.locations[i]]=0xcc;
+            rejects([&]{resolve(missing.image());},"incomplete revised family accepted");
+            auto duplicate=f;
+            std::copy(plan[i].expected.begin(),plan[i].expected.end(),duplicate.bytes.begin()+0x6000);
+            if (i!=3 && i!=9 && i!=11)
+                rejects([&]{resolve(duplicate.image());},"ambiguous revised site accepted");
+            else require(resolve(duplicate.image())[i].rva==f.locations[i],"unconnected revised candidate selected");
+        }
+        // The UI leaf precedes the layout calculator in this compiler shape.
+        // The connected canvas selector establishes its lower bound.
+        auto duplicate=f;
+        std::copy(plan[3].expected.begin(),plan[3].expected.end(),duplicate.bytes.begin()+0x1e00+slide);
+        rejects([&]{resolve(duplicate.image());},"ambiguous revised component leaf accepted");
+        auto unrelated=f;
+        std::copy(plan[3].expected.begin(),plan[3].expected.end(),unrelated.bytes.begin()+0x6000);
+        require(resolve(unrelated.image())[3].rva==f.locations[3],"unrelated revised leaf selected");
+        auto mixed=f;
+        std::copy(gi_fixture::windows[0].begin(),gi_fixture::windows[0].end(),mixed.bytes.begin()+0x6000);
+        rejects([&]{resolve(mixed.image());},"conflicting compiler families accepted");
+        for (const size_t i:{size_t{12},size_t{13}}) {
+            auto disconnected=f;disconnected.bytes[disconnected.locations[i]]=0xcc;
+            rejects([&]{resolve(disconnected.image());},"missing layout/canvas evidence accepted");
+        }
+        for (const size_t i:{size_t{9},size_t{11}}) {
+            auto captions=f;const uint32_t at=0x6000;
+            std::copy(plan[i].expected.begin(),plan[i].expected.end(),captions.bytes.begin()+at);
+            const uint32_t lea=i==9?9:13,localizer=i==9?24:32,fallback=i==9?116:0x1b9;
+            captions.put<int32_t>(at+1,static_cast<int32_t>(0x1100-at-5));
+            captions.put<int32_t>(at+lea+3,static_cast<int32_t>(0x7208-at-lea-7));
+            captions.put<int32_t>(at+localizer+1,static_cast<int32_t>(0x1200-at-localizer-5));
+            if (i==11) captions.put<int32_t>(at+9,0x188-13);
+            const std::array<uint8_t,3> opcode{0x48,0x8d,0x05};
+            std::copy(opcode.begin(),opcode.end(),captions.bytes.begin()+at+fallback);
+            captions.put<int32_t>(at+fallback+3,static_cast<int32_t>(0x7200-at-fallback-7));
+            rejects([&]{resolve(captions.image());},"ambiguous connected caption accepted");
+        }
+        for (const auto [site,offset]:{std::pair{2u,35u},std::pair{2u,51u},std::pair{5u,22u},
+                                      std::pair{12u,19u},std::pair{7u,0x24du},std::pair{7u,0x2a2u},
+                                      std::pair{9u,8u},std::pair{11u,9u},std::pair{11u,1u},
+                                      std::pair{11u,33u},std::pair{11u,0x1bcu}}) {
+            auto changed=f;changed.bytes[changed.locations[site]+offset]^=1;
+            rejects([&]{resolve(changed.image());},"broken revised relationship accepted");
+        }
+    }
+}
 
 void discovery_tests() {
     for (auto slide:{0u,0x70u,0x120u}) for (auto shift:{0u,16u,48u}) for (auto alternate:{false,true}) {
@@ -194,10 +319,98 @@ struct Allocation {
     }
     ~Allocation(){if(data)VirtualFreeEx(process,data,0,MEM_RELEASE);}
 };
-auto seed(HANDLE process,Allocation& allocation,bool with_joystick=false) {
-    auto plan=resolve(ImageFixture{}.image());
+
+void revised_execution_tests() {
+    const auto discovered=resolve(RevisedFixture{}.image());
+    Allocation allocation(GetCurrentProcess(),8192);
+    const auto base=reinterpret_cast<uintptr_t>(allocation.data);
+    Plan comparisons{discovered[2],discovered[6]};
+    for (size_t i=0;i<comparisons.size();++i) {
+        comparisons[i].rva=static_cast<uint32_t>(0x100+i*0x200);
+        std::copy(comparisons[i].expected.begin(),comparisons[i].expected.end(),allocation.data+comparisons[i].rva);
+    }
+    DWORD previous{};
+    require(VirtualProtect(allocation.data,4096,PAGE_EXECUTE_READ,&previous)!=0,"revised code protection failed");
+    RemoteCode memory(GetCurrentProcess(),base,4096);
+    const auto write=[&](uint32_t at,std::initializer_list<uint8_t> code) {
+        memory.write_code(at,{code.begin(),code.size()});
+    };
+    auto helpers=std::make_unique<JoystickCode>(GetCurrentProcess(),base);
+    helpers->prepare(comparisons,base);apply_plan(memory,comparisons);
+    const std::array<uint8_t,4> enter{0x48,0x83,0xec,0x28};
+    const std::array<uint8_t,14> leave{0x9c,0x58, // pushfq; pop rax
+        0x41,0x89,0x11,0x45,0x89,0x41,0x04, // save EDX and notification R8D
+        0x48,0x83,0xc4,0x28,0xc3};
+    using Compare=uint64_t(*)(void*,int,int,int*);
+    uintptr_t first_helper{};
+    for (const auto& site:comparisons) {
+        const auto at=site.rva+site.offset;
+        memory.write_code(at-4,enter);memory.write_code(at+6,leave);
+        memory.write_code(0x700,enter);
+        memory.write_code(0x704,std::span(site.expected).subspan(site.offset,6));
+        memory.write_code(0x70a,leave);
+        uint32_t field_offset{};std::memcpy(&field_offset,site.expected.data()+site.offset+2,4);
+        auto actual=reinterpret_cast<Compare>(allocation.data+at-4);
+        auto original=reinterpret_cast<Compare>(allocation.data+0x700);
+        for (int current:{0,1,2,3,-1,INT_MIN,INT_MAX}) for (int requested:{0,1,2,3,-1,INT_MIN,INT_MAX})
+            for (int notify:{0,1,0x55}) {
+                std::array<uint8_t,1024> object;object.fill(0x7e);
+                std::memcpy(object.data()+field_offset,&current,4);const auto before=object;
+                int got[2]{-1,-1},baseline[2]{-1,-1};
+                const auto expected_flags=original(object.data(),0,notify,baseline);
+                const auto flags=actual(object.data(),requested,notify,got);
+                require(((flags^expected_flags)&0x8d5)==0,"mode helper changed CMP flags/equality semantics");
+                require(got[0]==0 && got[1]==notify && object==before,"mode helper corrupted state/notification");
+            }
+        int32_t delta{};std::memcpy(&delta,site.replacement.data()+1,4);
+        const auto target=base+at+5+delta;
+        MEMORY_BASIC_INFORMATION info{};VirtualQuery(reinterpret_cast<void*>(target),&info,sizeof(info));
+        require(info.Protect==PAGE_EXECUTE_READ,"mode helper is not RX");first_helper=target;
+    }
+    // Execute the revised coordinator's two substitutions with ABI-safe saves.
+    write(0x800,{0x53,0x57});
+    memory.write_code(0x802,discovered[7].replacement);
+    write(0x807,{0x89,0x19,0x89,0x79,0x04,0x5f,0x5b,0xc3});
+    using Coordinate=void(*)(int*,int,int);
+    for (int ui:{0,1,2}) for (int input:{0,1,2,3}) {
+        int result[]{-1,-1,0x12345678};
+        reinterpret_cast<Coordinate>(allocation.data+0x800)(result,ui,input);
+        require(result[0]==0 && result[1]==0 && result[2]==0x12345678,"revised coordinator modes disagree");
+    }
+    // Keep both real label branches and their literal loads. Only engine/localizer
+    // calls and the unrelated receiver continuation are replaced by owned stubs.
+    constexpr uint64_t literal=0x2222;
+    std::memcpy(allocation.data+4096,&literal,8);
+    for (size_t i=0;i<2;++i) {
+        const auto& site=discovered[i?11:9];const uint32_t at=i?0xc00:0x900;
+        memory.write_code(at,site.expected);
+        const uint32_t lea=i?13:9;
+        const int32_t displacement=static_cast<int32_t>(4096-at-lea-7);
+        memory.write_code(at+lea+3,{reinterpret_cast<const uint8_t*>(&displacement),4});
+        if (i) {
+            write(at+23,{0x48,0x89,0xc8,0xc3});
+            write(at+0x188,{0xb8,0x11,0x11,0,0,0xc3});
+        } else {
+            write(at-1,{0x57});
+            write(at+19,{0x48,0x89,0xf8,0x5f,0xc3});
+            write(at+75,{0xb8,0x11,0x11,0,0,0x5f,0xc3});
+        }
+        using Caption=uint64_t(*)();
+        auto evaluate=reinterpret_cast<Caption>(allocation.data+at-(i?0:1));
+        write(at,{0xb8,0,0,0,0});
+        require(evaluate()==0x1111,"revised keyboard caption fixture is invalid");
+        memory.write_code(at,site.replacement);
+        require(evaluate()==literal,"revised caption missed touchscreen literal");
+    }
+    helpers.reset();
+    MEMORY_BASIC_INFORMATION info{};VirtualQuery(reinterpret_cast<void*>(first_helper),&info,sizeof(info));
+    require(info.State==MEM_FREE,"revised helper allocation leaked");
+}
+auto seed(HANDLE process,Allocation& allocation,bool with_joystick=false,bool revised=false) {
+    auto plan=revised?resolve(RevisedFixture{}.image()):resolve(ImageFixture{}.image());
     if (!with_joystick) plan.resize(10);
-    for (size_t i=0;i<plan.size();++i) plan[i].expected=gi_fixture::windows[i];
+    for (size_t i=0;i<plan.size();++i)
+        plan[i].expected=revised?gi_fixture::revised_windows[i]:gi_fixture::windows[i];
     for(size_t i=0;i<plan.size();++i) {
         plan[i].rva=static_cast<uint32_t>(i*128);
         SIZE_T written{};
@@ -335,27 +548,30 @@ void execution_tests() {
 void child_tests() {
     // This EXE is the only process these tests start. A failed initialization
     // must keep the main thread suspended and let Child terminate its own PID.
-    HANDLE observe{};
-    {
-        game::Child child;child.start(module_path(),true,L"--child");
-        require(DuplicateHandle(GetCurrentProcess(),child.info.hProcess,GetCurrentProcess(),&observe,
-                                SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,0)!=0,"child observer failed");
-        const auto base=child_image_base(child);
-        uint16_t magic{};read_process(child.info.hProcess,base,&magic,sizeof(magic));
-        require(magic==0x5a4d,"suspended child base was not ASLR-rebased EXE");
-        Allocation allocation(child.info.hProcess);
-        auto plan=seed(child.info.hProcess,allocation,true);
-        RemoteCode memory(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data),4096);
-        JoystickCode helpers(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data));
-        helpers.prepare(plan,reinterpret_cast<uintptr_t>(allocation.data));
-        apply_plan(memory,plan);
-        require(WaitForSingleObject(child.info.hProcess,0)==WAIT_TIMEOUT,"child ran before resume");
-        // An already modified target is a conflict, not an implicit success.
-        rejects([&]{apply_plan(memory,plan);},"duplicate initialization accepted");
+    for (const bool revised:{false,true}) {
+        HANDLE observe{};
+        {
+            game::Child child;child.start(module_path(),true,L"--child");
+            require(DuplicateHandle(GetCurrentProcess(),child.info.hProcess,GetCurrentProcess(),&observe,
+                                    SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION,FALSE,0)!=0,"child observer failed");
+            const auto base=child_image_base(child);
+            uint16_t magic{};read_process(child.info.hProcess,base,&magic,sizeof(magic));
+            require(magic==0x5a4d,"suspended child base was not ASLR-rebased EXE");
+            Allocation allocation(child.info.hProcess);
+            auto plan=seed(child.info.hProcess,allocation,true,revised);
+            RemoteCode memory(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data),4096);
+            JoystickCode helpers(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data));
+            helpers.prepare(plan,reinterpret_cast<uintptr_t>(allocation.data));
+            apply_plan(memory,plan);
+            require(WaitForSingleObject(child.info.hProcess,0)==WAIT_TIMEOUT,"child ran before resume");
+            // An already modified target is a conflict, not an implicit success.
+            rejects([&]{apply_plan(memory,plan);},"duplicate initialization accepted");
+        }
+        Handle observer(observe);
+        require(WaitForSingleObject(observer,5000)==WAIT_OBJECT_0,"failed child leaked");
+        DWORD code{};GetExitCodeProcess(observer,&code);require(code==2,"failed child was resumed");
     }
-    Handle observer(observe);
-    require(WaitForSingleObject(observer,5000)==WAIT_OBJECT_0,"failed child leaked");
-    DWORD code{};GetExitCodeProcess(observer,&code);require(code==2,"failed child was resumed");
+    DWORD code{};
     game::Child success;success.start(module_path(),true,L"--child");
     success.resume();
     require(WaitForSingleObject(success.info.hProcess,5000)==WAIT_OBJECT_0,"owned child failed to resume");
@@ -453,23 +669,53 @@ void joystick_and_unmodified_gesture_tests() {
     require(helper_info.State==MEM_FREE,"unreleased helper allocation leaked");
 }
 
+void sample_loaded_check(const std::filesystem::path& path,const PreparedImage& prepared) {
+    std::ifstream stream(path,std::ios::binary);
+    require(stream.good(),"sample snapshot read failed");
+    const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(stream),std::istreambuf_iterator<char>()};
+    const discovery::Image disk(bytes);
+    discovery::Image loaded(std::span(bytes).first(prepared.header_size),[&](uintptr_t rva,std::span<uint8_t> out) {
+        const auto* section=disk.section(rva,out.size());
+        require(section!=nullptr,"sample snapshot escaped a PE section");
+        std::fill(out.begin(),out.end(),uint8_t{0});
+        const auto offset=rva-section->rva;
+        if (offset<section->raw_size) {
+            const auto count=std::min<size_t>(out.size(),section->raw_size-offset);
+            const auto source=disk.view(rva,count);std::copy(source.begin(),source.end(),out.begin());
+        }
+    });
+    const auto snapshot=resolve(loaded);
+    require(snapshot.size()==prepared.plan.size(),"sample file/loaded site counts differ");
+    for (size_t i=0;i<snapshot.size();++i)
+        require(snapshot[i].rva==prepared.plan[i].rva && snapshot[i].expected==prepared.plan[i].expected &&
+                snapshot[i].offset==prepared.plan[i].offset && snapshot[i].replacement==prepared.plan[i].replacement &&
+                snapshot[i].hook==prepared.plan[i].hook,"sample file/loaded plans differ");
+}
+
 int wmain(int argc,wchar_t** argv) {
     try {
         if (argc==2 && std::wstring_view(argv[1])==L"--child") return 71;
-        if (argc==3 && (std::wstring_view(argv[1])==L"--sample" || std::wstring_view(argv[1])==L"--sample-7.2" || std::wstring_view(argv[1])==L"--discover")) {
+        if (argc==3 && (std::wstring_view(argv[1])==L"--sample" || std::wstring_view(argv[1])==L"--sample-7.2" || std::wstring_view(argv[1])==L"--sample-7.3" || std::wstring_view(argv[1])==L"--discover")) {
             PreparedImage image(argv[2]);
+            const auto mode=std::wstring_view(argv[1]);
+            if (mode==L"--sample" || mode==L"--sample-7.2") require(image.plan.size()==11,"legacy oracle requires eleven sites");
+            if (mode==L"--sample-7.3") require(image.plan.size()==std::size(gi_fixture::sample73_rvas),"7.3 oracle requires twelve sites");
             for (size_t i=0;i<image.plan.size();++i) {
                 if (std::wstring_view(argv[1])==L"--sample")
                     require(image.plan[i].rva==gi_fixture::sample_rvas[i],"sample discovery differs from independent IDA oracle");
                 if (std::wstring_view(argv[1])==L"--sample-7.2")
                     require(image.plan[i].rva==gi_fixture::sample72_rvas[i],"7.2 discovery differs from independent IDA oracle");
+                if (mode==L"--sample-7.3")
+                    require(image.plan[i].rva==gi_fixture::sample73_rvas[i],"7.3 discovery differs from independent IDA oracle");
                 std::cout<<image.plan[i].name<<": 0x"<<std::hex<<image.plan[i].rva<<std::dec<<'\n';
             }
-            std::cout<<"PASS: all eleven UI/joystick sample sites located by signatures (read-only). No game launched.\n";
+            sample_loaded_check(argv[2],image);
+            std::cout<<"PASS: all "<<image.plan.size()<<" UI/joystick sample sites located; file/simulated-loaded plans agree (read-only). No game launched.\n";
             return 0;
         }
-        require(argc==1,"usage: GITouchTests [--sample <7.1-exe> | --sample-7.2 <7.2-exe> | --discover <exe>]");
-        discovery_tests();execution_tests();child_tests();joystick_and_unmodified_gesture_tests();
+        require(argc==1,"usage: GITouchTests [--sample <7.1-exe> | --sample-7.2 <7.2-exe> | --sample-7.3 <7.3-exe> | --discover <exe>]");
+        discovery_tests();revised_discovery_tests();execution_tests();revised_execution_tests();
+        child_tests();joystick_and_unmodified_gesture_tests();
         rejects([]{PreparedImage unsupported(module_path());},"unrelated executable accepted");
         std::cout<<"PASS: GI discovery, UI/joystick execution, unmodified gesture deltas and owned child lifecycle.\n";
         return 0;

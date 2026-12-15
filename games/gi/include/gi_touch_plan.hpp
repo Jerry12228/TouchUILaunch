@@ -8,7 +8,7 @@ inline void check(bool ok, const std::string& message) {
     if (!ok) throw std::runtime_error("GI: " + message);
 }
 
-enum class Hook { none, joystick };
+enum class Hook { none, joystick, mode_compare };
 struct Site {
     std::string name;
     uint32_t rva{};
@@ -105,7 +105,7 @@ inline void validate_sites(std::span<const Site> plan) {
     }
 }
 
-inline Plan resolve(const discovery::Image& image) {
+inline Plan resolve_legacy(const discovery::Image& image) {
     Plan plan;
     const auto add = [&](size_t rule, uintptr_t at, uint32_t offset, std::vector<uint8_t> replacement, Hook hook = Hook::none) {
         auto bytes = image.view(at, rules[rule].bytes.size());
@@ -182,6 +182,131 @@ inline Plan resolve(const discovery::Image& image) {
     add(10, joystick, 8, std::vector<uint8_t>(8,0x90), Hook::joystick);
     validate_sites(plan);
     return plan;
+}
+
+// A second compiler shape: the mode remains in EDX until the field comparison,
+// and the two settings contexts build their captions independently. Operands
+// remain decoded from the image; no version identity or address selects this.
+inline const std::array<Rule,8> revised_rules{{
+    {"initial UI mode", "56 57 48 83 EC 28 48 89 CE 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? 89 86 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? 89 86 ?? ?? ?? ??"},
+    {"silent UI setter", "48 83 EC 28 41 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 44 39 82 ?? ?? ?? ?? 74 ?? 44 89 82 ?? ?? ?? ?? 48 83 C4 28 C3"},
+    {"refreshing UI setter", "55 56 53 48 83 EC 50 48 8D 6C 24 ?? 48 C7 45 ?? FE FF FF FF 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 39 91 ?? ?? ?? ?? 75 08 48 83 C4 50 5B 5E 5D C3 89 91 ?? ?? ?? ?? 48 89 CE 44 89 C3 E8 ?? ?? ?? ?? 48 89 F1 48 89 C2 41 89 D8 E8 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? 89 86 ?? ?? ?? ??"},
+    {"UI layout calculator", "56 48 83 EC 20 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 8B B2 ?? ?? ?? ?? E8 ?? ?? ?? ?? 89 F1 89 C2 48 83 C4 20 5E E9 ?? ?? ?? ??"},
+    {"initial touch input branch", "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? E8 ?? ?? ?? ?? 83 F8 0B 0F 8F ?? ?? ?? ??"},
+    {"input mode setter and refresh", "48 83 EC 28 41 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 44 89 82 ?? ?? ?? ?? 48 89 D1 31 D2 48 83 C4 28 E9 ?? ?? ?? ??"},
+    {"input mode transition", "56 57 53 48 83 EC 40 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 39 91 ?? ?? ?? ?? 75 08 48 83 C4 40 5B 5F 5E C3 44 89 C3 89 D7 48 89 CE"},
+    {"coordinated UI and input switch", "55 41 57 41 56 41 54 56 57 53 48 81 EC B0 00 00 00 48 8D AC 24 ?? ?? ?? ?? 0F 29 75 ?? 48 C7 45 ?? FE FF FF FF 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 85 C9 74 ?? 89 D3 44 89 C7 E8 ?? ?? ?? ??"},
+}};
+inline const std::array<Rule,2> revised_captions{{
+    {"touchscreen settings caption", "E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8D 05 ?? ?? ?? ?? 48 8B 38 48 89 F9 31 D2 E8 ?? ?? ?? ??"},
+    {"touchscreen settings caption (secondary)", "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 8B 08 48 8B BE ?? ?? ?? ?? 31 D2 E8 ?? ?? ?? ??"},
+}};
+
+inline Plan resolve_revised(const discovery::Image& image) {
+    Plan plan;
+    const auto add = [&](const Rule& rule, uintptr_t at, uint32_t offset,
+                         std::vector<uint8_t> replacement, Hook hook = Hook::none) {
+        const auto bytes = image.view(at, rule.bytes.size());
+        plan.push_back({rule.name, static_cast<uint32_t>(at), {bytes.begin(),bytes.end()},
+                        offset, std::move(replacement), hook});
+    };
+    const auto target = [&](uintptr_t at) {
+        const auto ins = discovery::x64::decode(image, at);
+        check(ins.call() || ins.jump(), "expected a direct control transfer");
+        const auto result = ins.relative(image); image.code(result); return result;
+    };
+    const auto init = locate(image, revised_rules[0]);
+    const auto ui_field = field(image, init + 30);
+    const auto refresh = locate(image, revised_rules[2], [&](uintptr_t at) {
+        return field(image, at + 33) == ui_field;
+    });
+    check(field(image, refresh + 49) == ui_field, "UI comparison/store fields disagree");
+    const auto silent = locate(image, revised_rules[1], [&](uintptr_t at) {
+        return field(image, at + 19) == ui_field && field(image, at + 28) == ui_field;
+    });
+    const auto layout = target(init + 39);
+    check(layout == target(refresh + 83) && image.matches(layout,revised_rules[3].pattern()) &&
+          field(image, layout + 17) == ui_field &&
+          field(image, init + 44) == field(image, refresh + 88) &&
+          field(image, init + 44) != ui_field, "UI layout relationships disagree");
+    validate_window(image, layout, revised_rules[3].bytes.size());
+    const auto canvas = target(layout + 37);
+    const Rule canvas_rule{"UI canvas selector", "48 83 EC 28 41 89 D0 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 83 FA 01 75 ?? B8 04 00 00 00"};
+    check(image.matches(canvas,canvas_rule.pattern()), "UI canvas selector changed");
+    validate_window(image,canvas,canvas_rule.bytes.size());
+    const auto begin = std::min({init,refresh,silent,layout,canvas});
+    const auto end = std::max({init,refresh,silent,layout,canvas});
+    const auto leaf = locate(image, rules[3], [&](uintptr_t at) {
+        return at > begin && at < end && field(image, at) == ui_field;
+    });
+    const auto transition = locate(image,revised_rules[6]);
+    const auto input_field = field(image,transition + 20);
+    check(input_field != ui_field, "UI/input fields unexpectedly overlap");
+    const auto setter = locate(image,revised_rules[5], [&](uintptr_t at) {
+        return field(image,at + 19) == input_field;
+    });
+    const auto input_init = locate(image,revised_rules[4], [&](uintptr_t at) {
+        return target(at + 121) == setter;
+    });
+    // A platform result of zero must reach the existing zero-mode setter path.
+    image.expect(input_init + 0x12d,{0x48,0x89,0xf1,0x31,0xd2,0xe9});
+    check(target(input_init + 0x132) == input_init + 116, "touch initializer refresh path changed");
+    const auto coordinator = locate(image,revised_rules[7], [&](uintptr_t at) {
+        return target(at + 0x24c) == refresh && target(at + 0x2a1) == transition;
+    });
+    image.expect(coordinator + 0x24c - 6,{0x44,0x89,0xe2,0x45,0x31,0xc0});
+    image.expect(coordinator + 0x2a1 - 9,{0x4c,0x89,0xf1,0x44,0x89,0xfa,0x41,0xb0,0x01});
+
+    const auto dpi = locate(image,rules[8]);
+    const auto dpi_store = discovery::x64::decode(image,dpi + 41);
+    check(discovery::x64::decode(image,dpi + 19).relative(image) == dpi + 51 &&
+          dpi_store.imm() == 0x43b40000 &&
+          dpi_store.storage(image) == discovery::x64::decode(image,dpi + 5).storage(image),
+          "DPI fallback and cached DPI do not agree");
+    // Local label builders, connected by the same predicate, string slot and
+    // localization routine. Their keyboard fallback is the preceding slot.
+    const auto caption = locate(image,revised_captions[0], [&](uintptr_t at) {
+        const auto fallback = discovery::x64::decode(image,at + 116);
+        return fallback.h.opcode == 0x8d && fallback.base() == discovery::x64::rip &&
+            fallback.storage(image) + 8 == discovery::x64::decode(image,at + 9).storage(image);
+    });
+    const auto caption2 = locate(image,revised_captions[1], [&](uintptr_t at) {
+        const auto fallback = discovery::x64::decode(image,at + 0x1b9);
+        return fallback.h.opcode == 0x8d && fallback.base() == discovery::x64::rip &&
+            fallback.storage(image) + 8 == discovery::x64::decode(image,at + 13).storage(image) &&
+            target(at) == target(caption) && target(at + 32) == target(caption + 24) &&
+            discovery::x64::decode(image,at + 13).storage(image) ==
+                discovery::x64::decode(image,caption + 9).storage(image);
+    });
+    check(discovery::x64::decode(image,caption + 7).relative(image) == caption + 75 &&
+          discovery::x64::decode(image,caption2 + 7).relative(image) == caption2 + 0x188,
+          "caption fallback branch changed");
+    const auto joystick = locate(image,rules[10]); (void)field(image,joystick + 8);
+    const std::vector<uint8_t> zero_result{0x31,0xc0,0x90,0x90,0x90};
+    const std::vector<uint8_t> zero_argument{0x45,0x31,0xc0};
+    add(revised_rules[0],init,25,zero_result);
+    add(revised_rules[1],silent,4,zero_argument);
+    add(revised_rules[2],refresh,33,std::vector<uint8_t>(6,0x90),Hook::mode_compare);
+    std::vector<uint8_t> leaf_bytes{0x83,0xa1,0,0,0,0,0,0xc3};
+    std::memcpy(leaf_bytes.data()+2,&ui_field,4);
+    add(rules[3],leaf,0,std::move(leaf_bytes));
+    add(revised_rules[4],input_init,17,zero_result);
+    add(revised_rules[5],setter,4,zero_argument);
+    add(revised_rules[6],transition,20,std::vector<uint8_t>(6,0x90),Hook::mode_compare);
+    add(revised_rules[7],coordinator,85,{0x31,0xdb,0x31,0xff,0x90});
+    add(rules[8],dpi,19,{0x90,0x90});
+    add(revised_captions[0],caption,0,{0xb8,1,0,0,0});
+    add(rules[10],joystick,8,std::vector<uint8_t>(8,0x90),Hook::joystick);
+    add(revised_captions[1],caption2,0,{0xb8,1,0,0,0});
+    validate_sites(plan);
+    return plan;
+}
+
+inline Plan resolve(const discovery::Image& image) {
+    const auto old = image.find(rules[0].pattern(),4096,8);
+    const auto revised = image.find(revised_rules[0].pattern(),4096,8);
+    check(old.empty() || revised.empty(), "conflicting UI instruction families");
+    return revised.empty() ? resolve_legacy(image) : resolve_revised(image);
 }
 
 template<class Memory>
