@@ -1,6 +1,7 @@
 #include "gi_touch.hpp"
 #include "gi_pattern_fixture.hpp"
 #include "gi_revised_fixture.hpp"
+#include "gi_captured_fixture.hpp"
 #include <map>
 #include <cmath>
 #include <fstream>
@@ -95,14 +96,15 @@ struct MemoryFixture {
 };
 
 struct RevisedFixture : ImageFixture {
-    explicit RevisedFixture(uint32_t slide=0,uint32_t shift=0) {
+    explicit RevisedFixture(uint32_t slide=0,uint32_t shift=0,bool captured=false) {
         std::fill(bytes.begin()+0x1000,bytes.begin()+0x7000,uint8_t{0xcc});
         bytes[0x1100]=bytes[0x1200]=0xc3;
         locations={0x2400,0x2c00,0x2800,0x1c00,0x3400,0x3800,0x3c00,
                    0x4000,0x4800,0x4c00,0x5000,0x5400,0x2000,0x1800};
         for (auto& at:locations) at+=slide;
-        for (size_t i=0;i<gi_fixture::revised_windows.size();++i) {
-            auto window=gi_fixture::revised_windows[i];
+        const auto& windows=captured?gi_fixture::captured_windows:gi_fixture::revised_windows;
+        for (size_t i=0;i<windows.size();++i) {
+            auto window=windows[i];
             for (size_t off=0;off<window.size();) {
                 std::array<uint8_t,32> padded{};
                 std::copy_n(window.data()+off,std::min<size_t>(15,window.size()-off),padded.data());
@@ -112,13 +114,15 @@ struct RevisedFixture : ImageFixture {
                     const int32_t delta=static_cast<int32_t>(0x7208-ins.next());
                     std::memcpy(window.data()+off+ins.h.len-ins.immediate_size()-4,&delta,4);
                 } else if (shift && ins.base()>=0 && ins.base()!=4 && ins.displacement_size()==4 &&
-                           (ins.disp()==796 || ins.disp()==824 || ins.disp()==348 || (i==10 && ins.disp()==172))) {
+                           ((!captured && (ins.disp()==796 || ins.disp()==824 || ins.disp()==348)) ||
+                            (captured && (ins.disp()==840 || ins.disp()==764 || ins.disp()==336)) ||
+                            (i==10 && ins.disp()==172))) {
                     const auto value=ins.disp()+shift;
                     std::memcpy(window.data()+off+ins.h.len-ins.immediate_size()-4,&value,4);
                 }
                 if ((ins.call() || ins.jump() || ins.conditional()) && ins.immediate_size()==4) {
-                    const auto target=(i==0 && off==39) || (i==2 && off==83) ? locations[12] :
-                        i==12 && off==37 ? locations[13] : i==11 && off==7 ? locations[11]+0x188 :
+                    const auto target=(i==0 && off==39) || (i==2 && off==(captured?87:83)) ? locations[12] :
+                        i==12 && off==37 ? locations[13] : i==11 && off==7 ? locations[11]+(captured?0xdf:0x188) :
                         (i==9 && off==24) || (i==11 && off==32) ? 0x1200u : 0x1100u;
                     const int32_t delta=static_cast<int32_t>(target-ins.next());
                     std::memcpy(window.data()+off+ins.h.len-4,&delta,4);
@@ -138,19 +142,23 @@ struct RevisedFixture : ImageFixture {
         std::copy(ui_args.begin(),ui_args.end(),bytes.begin()+locations[7]+0x246);
         transfer(locations[7]+0x24c,locations[2]);bytes[locations[7]+0x24c]=0xe8;
         const std::array<uint8_t,9> input_args{0x4c,0x89,0xf1,0x44,0x89,0xfa,0x41,0xb0,1};
-        std::copy(input_args.begin(),input_args.end(),bytes.begin()+locations[7]+0x298);
-        transfer(locations[7]+0x2a1,locations[6]);bytes[locations[7]+0x2a1]=0xe8;
-        for (const auto at:{locations[9]+116,locations[11]+0x1b9}) {
+        const auto input_call=locations[7]+(captured?0x2a4:0x2a1);
+        std::copy(input_args.begin(),input_args.end(),bytes.begin()+input_call-9);
+        transfer(input_call,locations[6]);bytes[input_call]=0xe8;
+        const auto secondary_fallback=locations[11]+(captured?0x110:0x1b9);
+        for (const auto at:{locations[9]+116,secondary_fallback}) {
             const std::array<uint8_t,3> lea{0x48,0x8d,0x05};
             std::copy(lea.begin(),lea.end(),bytes.begin()+at);
             put<int32_t>(at+3,static_cast<int32_t>(0x7200-at-7));
         }
+        transfer(secondary_fallback+7,locations[11]+20);
     }
 };
 
 void revised_discovery_tests() {
+    for (const bool captured:{false,true})
     for (const auto slide:{0u,0x70u}) for (const auto shift:{0u,16u,48u}) {
-        RevisedFixture f(slide,shift);
+        RevisedFixture f(slide,shift,captured);
         auto plan=resolve(f.image());
         require(plan.size()==12,"revised UI/input plan is incomplete");
         for (size_t i=0;i<plan.size();++i)
@@ -196,23 +204,65 @@ void revised_discovery_tests() {
         for (const size_t i:{size_t{9},size_t{11}}) {
             auto captions=f;const uint32_t at=0x6000;
             std::copy(plan[i].expected.begin(),plan[i].expected.end(),captions.bytes.begin()+at);
-            const uint32_t lea=i==9?9:13,localizer=i==9?24:32,fallback=i==9?116:0x1b9;
+            const uint32_t lea=i==9?9:13,localizer=i==9?24:32,fallback=i==9?116:(captured?0x110:0x1b9);
             captions.put<int32_t>(at+1,static_cast<int32_t>(0x1100-at-5));
             captions.put<int32_t>(at+lea+3,static_cast<int32_t>(0x7208-at-lea-7));
             captions.put<int32_t>(at+localizer+1,static_cast<int32_t>(0x1200-at-localizer-5));
-            if (i==11) captions.put<int32_t>(at+9,0x188-13);
+            if (i==11) captions.put<int32_t>(at+9,(captured?0xdf:0x188)-13);
             const std::array<uint8_t,3> opcode{0x48,0x8d,0x05};
             std::copy(opcode.begin(),opcode.end(),captions.bytes.begin()+at+fallback);
             captions.put<int32_t>(at+fallback+3,static_cast<int32_t>(0x7200-at-fallback-7));
+            if (i==11) {
+                captions.bytes[at+fallback+7]=0xe9;
+                captions.put<int32_t>(at+fallback+8,static_cast<int32_t>(at+20-(at+fallback+12)));
+            }
             rejects([&]{resolve(captions.image());},"ambiguous connected caption accepted");
         }
-        for (const auto [site,offset]:{std::pair{2u,35u},std::pair{2u,51u},std::pair{5u,22u},
-                                      std::pair{12u,19u},std::pair{7u,0x24du},std::pair{7u,0x2a2u},
+        for (const auto [site,offset]:{std::pair{2u,captured?45u:35u},std::pair{2u,captured?58u:51u},std::pair{5u,22u},
+                                      std::pair{12u,19u},std::pair{7u,0x24du},std::pair{7u,captured?0x2a5u:0x2a2u},
                                       std::pair{9u,8u},std::pair{11u,9u},std::pair{11u,1u},
-                                      std::pair{11u,33u},std::pair{11u,0x1bcu}}) {
+                                      std::pair{11u,33u},std::pair{11u,captured?0x113u:0x1bcu},
+                                      std::pair{11u,captured?0x118u:0x1c1u}}) {
             auto changed=f;changed.bytes[changed.locations[site]+offset]^=1;
             rejects([&]{resolve(changed.image());},"broken revised relationship accepted");
         }
+        // The secondary fallback is reached by its branch, independently of
+        // where the rest of the builder has been laid out.
+        auto moved=f;
+        const auto old_fallback=moved.locations[11]+(captured?0x110:0x1b9);
+        const auto new_fallback=old_fallback+0x20;
+        const std::array<uint8_t,3> lea{0x48,0x8d,0x05};
+        std::copy(lea.begin(),lea.end(),moved.bytes.begin()+new_fallback);
+        moved.put<int32_t>(new_fallback+3,static_cast<int32_t>(0x7200-new_fallback-7));
+        moved.bytes[new_fallback+7]=0xe9;
+        moved.put<int32_t>(new_fallback+8,static_cast<int32_t>(moved.locations[11]+20-new_fallback-12));
+        moved.put<int32_t>(moved.locations[11]+9,static_cast<int32_t>(new_fallback-0x31-moved.locations[11]-13));
+        require(resolve(moved.image())[11].rva==f.locations[11],"secondary caption fallback used a fixed offset");
+        moved.bytes[new_fallback+8]^=1;
+        rejects([&]{resolve(moved.image());},"secondary caption fallback failed to rejoin its literal load");
+        auto ambiguous=f;
+        const RevisedFixture other(slide,shift,!captured);
+        const auto other_site=resolve(other.image())[2];
+        auto window=other_site.expected;
+        for (size_t off=0;off<window.size();) {
+            std::array<uint8_t,32> padded{};
+            std::copy_n(window.data()+off,std::min<size_t>(15,window.size()-off),padded.data());
+            discovery::x64::Ins ins;ins.at=0x6000+off;hde64_disasm(padded.data(),&ins.h);
+            if (ins.base()==discovery::x64::rip) {
+                const int32_t delta=static_cast<int32_t>(0x7208-ins.next());
+                std::memcpy(window.data()+off+ins.h.len-ins.immediate_size()-4,&delta,4);
+            }
+            if ((ins.call() || ins.jump() || ins.conditional()) && ins.immediate_size()==4) {
+                const int32_t delta=static_cast<int32_t>(0x1100-ins.next());
+                std::memcpy(window.data()+off+ins.h.len-4,&delta,4);
+            }
+            off+=ins.h.len;
+        }
+        const auto ui_mode=field(f.image(),f.locations[0]+30);
+        for (const size_t offset:captured?std::array<size_t,2>{35,51}:std::array<size_t,2>{45,58})
+            std::memcpy(window.data()+offset,&ui_mode,4);
+        std::copy(window.begin(),window.end(),ambiguous.bytes.begin()+0x6000);
+        rejects([&]{resolve(ambiguous.image());},"two validated refreshing setter shapes were accepted");
     }
 }
 
@@ -406,11 +456,48 @@ void revised_execution_tests() {
     MEMORY_BASIC_INFORMATION info{};VirtualQuery(reinterpret_cast<void*>(first_helper),&info,sizeof(info));
     require(info.State==MEM_FREE,"revised helper allocation leaked");
 }
-auto seed(HANDLE process,Allocation& allocation,bool with_joystick=false,bool revised=false) {
-    auto plan=revised?resolve(RevisedFixture{}.image()):resolve(ImageFixture{}.image());
+
+void captured_refresh_execution_tests() {
+    // Execute the captured setter prologue and CMP using an owned continuation.
+    // The only replaced engine operations are its guard and post-CMP calls.
+    const auto discovered=resolve(RevisedFixture{0,0,true}.image());
+    const auto& site=discovered[2];
+    require(site.offset==23 && site.hook==Hook::none,"captured UI mode used a comparison helper");
+    Allocation allocation(GetCurrentProcess());
+    const auto base=reinterpret_cast<uintptr_t>(allocation.data);
+    for (const uint32_t start:{0u,0x200u})
+        std::copy(site.expected.begin(),site.expected.end(),allocation.data+start);
+    DWORD previous{};
+    require(VirtualProtect(allocation.data,4096,PAGE_EXECUTE_READ,&previous)!=0,"captured fixture protection failed");
+    RemoteCode memory(GetCurrentProcess(),base,4096);
+    for (const uint32_t start:{0u,0x200u}) {
+        memory.write_code(start+29,std::vector<uint8_t>(13,0x90)); // no engine guard
+        const std::array<uint8_t,20> leave{0x9c,0x58, // flags -> RAX
+            0x45,0x89,0x01,0x41,0x89,0x59,0x04, // R8D and saved notification EBX -> R9
+            0x48,0x83,0xc4,0x50,0x5b,0x5e,0x5d,0xc3,0x90,0x90};
+        memory.write_code(start+49,leave);
+    }
+    memory.write_code(site.offset,site.replacement);
+    using Setter=uint64_t(*)(void*,int,int,int*);
+    const auto actual=reinterpret_cast<Setter>(allocation.data);
+    const auto original=reinterpret_cast<Setter>(allocation.data+0x200);
+    uint32_t field_offset{};std::memcpy(&field_offset,site.expected.data()+45,4);
+    for (int current:{0,1,2,3,-1,INT_MIN,INT_MAX}) for (int requested:{0,1,2,3,-1,INT_MIN,INT_MAX})
+        for (int notify:{0,1,0x55}) {
+            std::array<uint8_t,1024> object;object.fill(0x7e);
+            std::memcpy(object.data()+field_offset,&current,4);const auto before=object;
+            int got[]{-1,-1},expected[]{-1,-1};
+            const auto reference_flags=original(object.data(),0,notify,expected);
+            const auto flags=actual(object.data(),requested,notify,got);
+            require(((flags^reference_flags)&0x8d5)==0,"captured UI clamp changed CMP flags/equality");
+            require(got[0]==0 && got[1]==notify && object==before,"captured UI clamp corrupted mode, notification or state");
+        }
+}
+auto seed(HANDLE process,Allocation& allocation,bool with_joystick=false,bool revised=false,bool captured=false) {
+    auto plan=revised?resolve(RevisedFixture{0,0,captured}.image()):resolve(ImageFixture{}.image());
     if (!with_joystick) plan.resize(10);
     for (size_t i=0;i<plan.size();++i)
-        plan[i].expected=revised?gi_fixture::revised_windows[i]:gi_fixture::windows[i];
+        plan[i].expected=revised?(captured?gi_fixture::captured_windows[i]:gi_fixture::revised_windows[i]):gi_fixture::windows[i];
     for(size_t i=0;i<plan.size();++i) {
         plan[i].rva=static_cast<uint32_t>(i*128);
         SIZE_T written{};
@@ -548,7 +635,7 @@ void execution_tests() {
 void child_tests() {
     // This EXE is the only process these tests start. A failed initialization
     // must keep the main thread suspended and let Child terminate its own PID.
-    for (const bool revised:{false,true}) {
+    for (const int shape:{0,1,2}) {
         HANDLE observe{};
         {
             game::Child child;child.start(module_path(),true,L"--child");
@@ -558,7 +645,7 @@ void child_tests() {
             uint16_t magic{};read_process(child.info.hProcess,base,&magic,sizeof(magic));
             require(magic==0x5a4d,"suspended child base was not ASLR-rebased EXE");
             Allocation allocation(child.info.hProcess);
-            auto plan=seed(child.info.hProcess,allocation,true,revised);
+            auto plan=seed(child.info.hProcess,allocation,true,shape!=0,shape==2);
             RemoteCode memory(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data),4096);
             JoystickCode helpers(child.info.hProcess,reinterpret_cast<uintptr_t>(allocation.data));
             helpers.prepare(plan,reinterpret_cast<uintptr_t>(allocation.data));
@@ -695,11 +782,12 @@ void sample_loaded_check(const std::filesystem::path& path,const PreparedImage& 
 int wmain(int argc,wchar_t** argv) {
     try {
         if (argc==2 && std::wstring_view(argv[1])==L"--child") return 71;
-        if (argc==3 && (std::wstring_view(argv[1])==L"--sample" || std::wstring_view(argv[1])==L"--sample-7.2" || std::wstring_view(argv[1])==L"--sample-7.3" || std::wstring_view(argv[1])==L"--discover")) {
+        if (argc==3 && (std::wstring_view(argv[1])==L"--sample" || std::wstring_view(argv[1])==L"--sample-7.2" || std::wstring_view(argv[1])==L"--sample-7.3" || std::wstring_view(argv[1])==L"--sample-7.3-cn" || std::wstring_view(argv[1])==L"--discover")) {
             PreparedImage image(argv[2]);
             const auto mode=std::wstring_view(argv[1]);
             if (mode==L"--sample" || mode==L"--sample-7.2") require(image.plan.size()==11,"legacy oracle requires eleven sites");
             if (mode==L"--sample-7.3") require(image.plan.size()==std::size(gi_fixture::sample73_rvas),"7.3 oracle requires twelve sites");
+            if (mode==L"--sample-7.3-cn") require(image.plan.size()==std::size(gi_fixture::sample73_cn_rvas),"CN 7.3 oracle requires twelve sites");
             for (size_t i=0;i<image.plan.size();++i) {
                 if (std::wstring_view(argv[1])==L"--sample")
                     require(image.plan[i].rva==gi_fixture::sample_rvas[i],"sample discovery differs from independent IDA oracle");
@@ -707,14 +795,16 @@ int wmain(int argc,wchar_t** argv) {
                     require(image.plan[i].rva==gi_fixture::sample72_rvas[i],"7.2 discovery differs from independent IDA oracle");
                 if (mode==L"--sample-7.3")
                     require(image.plan[i].rva==gi_fixture::sample73_rvas[i],"7.3 discovery differs from independent IDA oracle");
+                if (mode==L"--sample-7.3-cn")
+                    require(image.plan[i].rva==gi_fixture::sample73_cn_rvas[i],"CN 7.3 discovery differs from independent IDA oracle");
                 std::cout<<image.plan[i].name<<": 0x"<<std::hex<<image.plan[i].rva<<std::dec<<'\n';
             }
             sample_loaded_check(argv[2],image);
             std::cout<<"PASS: all "<<image.plan.size()<<" UI/joystick sample sites located; file/simulated-loaded plans agree (read-only). No game launched.\n";
             return 0;
         }
-        require(argc==1,"usage: GITouchTests [--sample <7.1-exe> | --sample-7.2 <7.2-exe> | --sample-7.3 <7.3-exe> | --discover <exe>]");
-        discovery_tests();revised_discovery_tests();execution_tests();revised_execution_tests();
+        require(argc==1,"usage: GITouchTests [--sample <7.1-exe> | --sample-7.2 <7.2-exe> | --sample-7.3 <7.3-exe> | --sample-7.3-cn <CN-7.3-exe> | --discover <exe>]");
+        discovery_tests();revised_discovery_tests();execution_tests();revised_execution_tests();captured_refresh_execution_tests();
         child_tests();joystick_and_unmodified_gesture_tests();
         rejects([]{PreparedImage unsupported(module_path());},"unrelated executable accepted");
         std::cout<<"PASS: GI discovery, UI/joystick execution, unmodified gesture deltas and owned child lifecycle.\n";

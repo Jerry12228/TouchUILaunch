@@ -55,7 +55,8 @@ of compatibility with every future build or runtime hotfix.
 The supplied 7.1, 7.2 and 7.3 EXEs have been checked as real files. Their
 locations are compared with independent IDA oracles in
 [original test evidence](../games/gi/tests/gi_pattern_fixture.hpp) and
-[7.3 test evidence](../games/gi/tests/gi_revised_fixture.hpp). The default tests
+[7.3 test evidence](../games/gi/tests/gi_revised_fixture.hpp) and
+[CN 7.3 evidence](../games/gi/tests/gi_captured_fixture.hpp). The default tests
 relocate and reorder the UI component, move UI/input/layout/joystick fields,
 exercise the loaded-image reader, reject inconsistent helper targets/fields
 and in-component duplicate leaves, and ignore out-of-component same-field
@@ -123,7 +124,58 @@ the stable 0.6.2 release. This supersedes the prerelease's lack of live acceptan
 The client region, device, touch/streaming source and per-gesture results were
 not specified; the confirmation applies to the user's tested setup. Final
 stable archives receive offline build/package validation, without a separate
-agent-run game session. Runtime sources are unchanged from 0.6.2-pre.1.
+agent-run game session. The 0.6.2 release's runtime sources are unchanged from
+0.6.2-pre.1. This acceptance did not establish CN 7.3 support; the later report
+and source fix are recorded next.
+
+### CN 7.3 captured-mode setter
+
+The subsequently supplied CN 7.3 `YuanShen.exe` fails release 0.6.2 discovery:
+`refreshing UI setter: expected one validated match, got 0`. Its UI initializer
+selects the revised family, but its refreshing setter captures notification in
+EBX and mode in R8D before the guard, rather than comparing EDX first. Current
+source accepts exactly one validated refreshing setter across both shapes.
+The captured shape replaces its `mov r8d,edx` with `xor r8d,r8d`, leaving the
+original CMP, equality branch, notification capture and refresh chain intact.
+Only the input transition needs a comparison helper in this shape.
+
+| CN 7.3 role | Independent RVA / relationship |
+| --- | --- |
+| UI init / default selector | `0x0e9244d0` / `0x0e90b1d0`; mode `+840`, layout result `+764` |
+| Silent / refreshing / leaf UI setters | `0x0e90eab0` / `0x0e91fe70` / `0x0e922bf0`; all use `+840` |
+| Layout / canvas selector | `0x0e90f030` / `0x0e90f090`; init and refresh share layout, which reads UI mode |
+| Input init / setter / transition | `0x0b3ba910` / `0x0b3b6c80` / `0x0b3b0ed0`; mode `+336` |
+| Coordinator | `0x0b3b2390`; UI call at window `+0x24c`, input call at `+0x2a4` |
+| DPI / joystick width copy | `0x0ec554f3` / `0x0f5bcb1e`; retain 360 DPI and width factor 1.0 |
+| Two settings captions | `0x0d7f15e2` / `0x07df4f41`; shared predicate `0x0b3a36a0`, localizer `0x0b185d80`, adjacent slots `0x059cac88` / `0x059cac90` |
+
+The coordinator input call has two inspected instruction offsets, three bytes
+apart; both require the exact RCX/EDX/notification setup and the discovered
+transition target. A changed field-access encoding accounts for this shift.
+The second caption's fallback starts at window `+0xdf`, versus `+0x188` in the
+other supplied 7.3 build. Discovery now follows that conditional branch,
+checks the adjacent fallback slot and requires its jump to rejoin the literal
+load. It does not choose a caption by its fixed fallback distance.
+
+The sample hash and RVAs appear only in test/research evidence. Production
+still selects instruction shapes and decoded relationships, without a region
+switch, fingerprint gate or fixed-address fallback. Read-only IDA decoding was
+captured while automatic analysis remained incomplete. CN caption evidence
+here is instruction/data-flow agreement; the CN metadata literals were not
+independently decrypted. The earlier literal-decoding evidence belongs to the
+other 7.3 sample and is not reused as a CN metadata result.
+
+Both revised shapes are covered with relocated windows and changed fields;
+conflicting setter shapes, broken fields/calls, caption rejoin mismatches and
+ambiguous candidates are rejected. CPU checks compare the captured setter's
+clamped CMP flags and notification value with the original zero-mode path.
+Owned suspended-child tests install all twelve sites with the appropriate
+helpers. Real-file and simulated-loaded oracle checks pass for CN 7.3 and the
+previous 7.1/7.2/7.3 samples. The CN fix has not yet received live acceptance;
+the public 0.6.2 archives remain the earlier, incompatible build. The CN fix
+is included in 0.6.3-pre.1. That prerelease does not repeat the earlier offline
+tests, as explicitly requested by the user; package/archive identity is checked
+separately from those prior execution results.
 
 ### 7.2 logic review and ambiguity fix
 
@@ -220,6 +272,7 @@ flags; the joystick helper's register/flag contract is unchanged.
 # Discover another EXE without executing it or assuming the 7.1 oracle:
 ./build/windows-x64-release/Release/GITouchTests.exe --discover 'C:/Samples/GI/other/GenshinImpact.exe'
 ./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3 'C:/Samples/GI/7.3/GenshinImpact.exe'
+./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3-cn 'C:/Samples/GI/7.3/CN/YuanShen.exe'
 ```
 
 `-GiSample` / `--sample` retains the known 7.1 IDA oracle comparison;

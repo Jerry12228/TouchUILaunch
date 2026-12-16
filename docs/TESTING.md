@@ -211,6 +211,7 @@ selection even though production discovery has no hash allowlist.
 
 GI's `-GiSample` wrapper option uses the 7.1 oracle. For the independently
 inspected 7.2 and 7.3 samples use `GITouchTests --sample-7.2` and `--sample-7.3`;
+the separate CN 7.3 oracle uses `--sample-7.3-cn` with `YuanShen.exe`.
 `--discover` accepts a supplied EXE without an address oracle. These modes only
 read files and compare discovery with a simulated loaded image; they do not
 create or execute a game process. The 7.3 oracle covers twelve sites, including
@@ -224,6 +225,7 @@ Direct read-only checks on a built tree are also available:
 ./build/windows-x64-release/Release/GITouchTests.exe --sample 'C:/Samples/GI/GenshinImpact.exe'
 ./build/windows-x64-release/Release/GITouchTests.exe --sample-7.2 'C:/Samples/GI/7.2/GenshinImpact.exe'
 ./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3 'C:/Samples/GI/7.3/GenshinImpact.exe'
+./build/windows-x64-release/Release/GITouchTests.exe --sample-7.3-cn 'C:/Samples/GI/7.3/CN/YuanShen.exe'
 ```
 
 For direct use of the samples preset, configure its required paths first:
