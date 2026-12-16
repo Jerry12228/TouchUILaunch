@@ -171,11 +171,20 @@ ambiguous candidates are rejected. CPU checks compare the captured setter's
 clamped CMP flags and notification value with the original zero-mode path.
 Owned suspended-child tests install all twelve sites with the appropriate
 helpers. Real-file and simulated-loaded oracle checks pass for CN 7.3 and the
-previous 7.1/7.2/7.3 samples. The CN fix has not yet received live acceptance;
-the public 0.6.2 archives remain the earlier, incompatible build. The CN fix
+previous 7.1/7.2/7.3 samples. The public 0.6.2 archives remain the earlier,
+incompatible build. The CN fix
 is included in 0.6.3-pre.1. That prerelease does not repeat the earlier offline
 tests, as explicitly requested by the user; package/archive identity is checked
 separately from those prior execution results.
+
+The user subsequently confirmed that CN 7.3 live testing passed on 2026-12-16
+and authorized stable release 0.6.3. This updates the prerelease's pending CN
+acceptance. Device, touch/streaming source and per-gesture results were not
+specified, so the confirmation applies to the user's tested setup. Stable
+0.6.3 retains the 0.6.3-pre.1 runtime implementation and receives offline
+package checks; the agent does not separately launch its final archives in a
+real game. The CN discovery failure reported in issue #5 is addressed by this
+release.
 
 ### 7.2 logic review and ambiguity fix
 

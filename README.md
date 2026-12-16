@@ -36,9 +36,9 @@ Run the command for your game from the extracted package directory, replacing th
 
 The supplied 7.1–7.3 `GenshinImpact.exe` files and CN 7.3 `YuanShen.exe` pass
 static adaptation checks with the current source. Release 0.6.2 cannot discover
-the CN 7.3 build; use 0.6.3-pre.1 or a build containing the CN fix. CN live acceptance is
-pending. The earlier user-confirmed 7.3 live result applies to the previously
-tested client; see [GI validation](docs/GI_TOUCH.md) for the recorded scope.
+the CN 7.3 build; use 0.6.3 or later. The user confirmed CN 7.3 live testing
+passed on 2026-12-16. See [GI validation](docs/GI_TOUCH.md) for the recorded
+scope and the earlier client acceptance.
 
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |
