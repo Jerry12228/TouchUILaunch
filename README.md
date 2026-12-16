@@ -34,8 +34,9 @@ Run the command for your game from the extracted package directory, replacing th
 
 ### Genshin Impact
 
-The supplied 7.1–7.3 EXEs have passed static adaptation checks. Real-game touch
-and streaming acceptance is separate; see [GI validation](docs/GI_TOUCH.md).
+The supplied 7.1–7.3 EXEs have passed static adaptation checks. The user confirmed
+GI 7.3 support in live testing on 2026-12-16; see [GI validation](docs/GI_TOUCH.md)
+for the recorded scope.
 
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |

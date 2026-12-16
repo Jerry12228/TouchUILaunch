@@ -61,8 +61,8 @@ exercise the loaded-image reader, reject inconsistent helper targets/fields
 and in-component duplicate leaves, and ignore out-of-component same-field
 leaves. Missing gesture-producer signatures still do not prevent discovery.
 Real-file checks also compare file discovery with a simulated loaded PE,
-including zero-filled virtual section tails. Other actual versions and live
-streaming behavior remain unverified.
+including zero-filled virtual section tails. Other actual versions remain
+unverified; the user-reported 7.3 live result is recorded below.
 
 ### 7.3 revised instruction shape
 
@@ -107,9 +107,8 @@ Verification covers relocated code and fields, mixed/incomplete/ambiguous
 families, broken layout/input/coordinator/caption relationships, actual x64
 execution of both comparisons and captions, and installation of all three
 helpers in an owned suspended test child. Static IDA decoding was performed
-while automatic analysis was incomplete. The sample checks are not live-game
-acceptance; menu, camera, joystick, multi-touch and streaming behavior in 7.3
-still require a real session.
+while automatic analysis was incomplete. These sample and fixture checks do not
+themselves establish menu, camera, joystick, multi-touch or streaming behavior.
 
 User-run logs on 2026-12-15 additionally confirm that this incomplete 7.3 sample
 passed actual suspended-process discovery/installation at all twelve RVAs and
@@ -118,6 +117,13 @@ marker follows helper preparation and patch readback/protection restoration;
 it does not establish execution of the UI initialization or visible touch UI.
 The GI launcher returns after resuming and does not log subsequent game exit
 or missing-client-component failures.
+
+On 2026-12-16 the user confirmed GI 7.3 support in live testing and authorized
+the stable 0.6.2 release. This supersedes the prerelease's lack of live acceptance.
+The client region, device, touch/streaming source and per-gesture results were
+not specified; the confirmation applies to the user's tested setup. Final
+stable archives receive offline build/package validation, without a separate
+agent-run game session. Runtime sources are unchanged from 0.6.2-pre.1.
 
 ### 7.2 logic review and ambiguity fix
 
