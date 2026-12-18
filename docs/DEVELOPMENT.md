@@ -101,6 +101,8 @@ dist/
   TouchUILaunch.exe
   TouchUILaunch.dll
   README.md
+  README.zh-CN.md
+  DISCLAIMER.md
   LICENSE
   THIRD-PARTY-NOTICES.txt
   licenses/hde64/LICENSE.txt
@@ -109,8 +111,10 @@ dist/
 ```
 
 `test.ps1` additionally writes `dist/memory-boundary.json`. Test executables,
-test oracles, this handbook, and the Chinese README are not installed by the
-current rules. The installer removes the obsolete `TouchUILaunch.NTE.dll` from
+test oracles and this handbook are not installed by the
+current rules. Both READMEs and the bilingual risk notice are installed for both package editions.
+Use `scripts/verify-package-notices.ps1 -DistDir <directory>` to check their content
+without running any executable. The installer removes the obsolete `TouchUILaunch.NTE.dll` from
 an existing destination, but does not otherwise clear old files. Inspect the actual install manifest and destination before
 describing package contents or distributing a build.
 

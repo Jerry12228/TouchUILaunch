@@ -4,6 +4,10 @@
 
 This project enables touch UI in various PC games for streaming with Moonlight + Sunlight or playing on a native touchscreen.
 
+> **Before use, read the [Risk Notice and Disclaimer](DISCLAIMER.md).** This is an independent third-party tool. Some modules load DLLs, install hooks or modify game runtime state; independent NTE login uses the installed SDK. Use may violate game agreements and cause account restrictions or bans, crashes, and loss of data or progress. Passing tests do not guarantee account safety or future compatibility. The tool is provided as is, without warranty to the extent permitted by applicable law.
+
+The risk notices cover all past, current and future versions, source/self-built versions, and all distribution forms and components. For any version, check the agreements and rules legally applicable to the games, regions, channels, accounts and services actually used at that time; an older version is not an exemption. See [Scope and version coverage](DISCLAIMER.md#scope-and-version-coverage) for liability limitations and existing rights and obligations.
+
 ## Supported games
 
 - [Genshin Impact](#genshin-impact)
@@ -228,7 +232,9 @@ See [development instructions](docs/DEVELOPMENT.md#optional-nte-login-host).
 
 ## License
 
-**If the relevant company wants to remove this Repo, please submit the issue or contact me.**
+See the [EF provenance review](docs/EF_PROVENANCE.md) for references, implementation differences and unresolved license questions. The MIT attribution for endfield-touch-patch above comes from existing records; its pinned source and license were not directly verified in this review. Credits do not certify license compliance.
+
+Report issues and rights claims through [GitHub Issues](https://github.com/Jerry12228/TouchUILaunch/issues), identifying the specific files or release, supporting rights and requested action. Do not disclose credentials, personal information or material you are not entitled to publish. See the [full notice](DISCLAIMER.md) for the process and liability boundaries.
 
 This project is licensed under GNU General Public License version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE) for the complete terms.
 Endfield research references and credits are recorded in

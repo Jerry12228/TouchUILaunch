@@ -34,11 +34,18 @@ Endfield research reference
 The Endfield features reference the DeviceInfo.ChangeInputType, official
 launcher-parent startup and UI-pointer research in Better-Endfield by Dr-hydra:
 https://github.com/Dr-hydra/Better-Endfield/tree/c33ec5e48742d4d543e8a4edc3607b98a0409a43
-That upstream repository is AGPL-3.0-only. No upstream implementation files are
-included here. This project's EF code implements the runtime interface using
-its own metadata contracts, window-thread scheduling and launch coordination.
-See docs/EF_INTERNALS.md in the source tree for scope and evidence.
+That upstream repository is recorded as AGPL-3.0-only. EF uses local metadata
+contracts, window-thread scheduling and launch coordination. The 2026-12-17
+source review found implementation differences but also similar pointer
+diagnostics and test models; their provenance remains unresolved. No wholesale
+upstream implementation-file import was identified; this does not rule out
+adapted protected expression or certify license compliance. See
+docs/EF_PROVENANCE.md and docs/EF_INTERNALS.md in the source tree for the
+comparison scope, limitations and required follow-up.
 The pointer-state reuse diagnosis is credited there to orangetooth's
 endfield-touch-patch, commit 55a4553a126da4efc29623d03f47e881e4f1fd0e:
 https://github.com/orangetooth/endfield-touch-patch
-No upstream fixed-offset patches or game binary data are included.
+The endfield-touch-patch commit and its MIT attribution have only been checked
+indirectly through existing research and Better-Endfield's attribution; its
+own source and license were not directly verified in this review. No upstream
+fixed-offset patch files or game binaries are bundled by the package rules.

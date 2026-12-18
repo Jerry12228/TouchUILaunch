@@ -291,10 +291,15 @@ The UI interface and official-parent startup strategy follow Better-Endfield's r
 particularly its
 [mobile UI research](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/docs/ui/MOBILE_UI_REVERSING.md).
 It explains why changing the real input state and raising the game's event
-reaches existing UI where hooking a duplicate getter may not. No upstream
-implementation files were imported; this module uses local metadata
+reaches existing UI where hooking a duplicate getter may not. Review of the
+pinned sources did not identify a wholesale import of upstream implementation
+files; this module uses local metadata
 contracts, verified owned Windows process creation, native instance-field
-access and the project's own window-thread and launch-lifetime design.
+access and the project's window-thread and launch-lifetime design. The
+[2026-12-17 provenance review](EF_PROVENANCE.md) records verified differences,
+similar pointer diagnostics/test models and unresolved provenance questions.
+The statement about file imports does not establish that no protected
+expression was adapted, or certify license compliance.
 
 Pointer policy references:
 [Better-Endfield's integration notes](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/docs/ui/TOUCH_POINTER_REUSE_FIX.md),

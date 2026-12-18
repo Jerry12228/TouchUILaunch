@@ -61,6 +61,7 @@ TouchUILaunch.exe
 TouchUILaunch.dll
 README.md
 README.zh-CN.md
+DISCLAIMER.md
 RELEASE-NOTES.md
 LICENSE
 THIRD-PARTY-NOTICES.txt
@@ -180,7 +181,7 @@ SDK／资源和托管宿主中转检查。测试数量取自本次实际运行�
 
 为两个干净发布目录生成 ZIP 后，逐包完成以下检查：
 
-1. 内容符合第二节的清单、宿主差异及排除规则，第三方声明完整。
+1. 内容符合第二节的清单、宿主差异及排除规则，第三方声明完整。对两个解压目录分别运行 `scripts/verify-package-notices.ps1 -DistDir <解压目录>`，确认两个 README、双语免责声明、许可证和第三方声明与本次源码一致。风险文案维护见 [维护说明](LEGAL_MAINTENANCE.md)。
 2. ZIP CRC 检查通过；成员路径合法、无重复项。
 3. ZIP 内每个文件与本次发布目录的文件内容／SHA-256 一致。
 4. 解压到新的验证目录，再比对文件清单与内容；不能只检查原始安装目录。

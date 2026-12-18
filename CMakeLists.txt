@@ -214,7 +214,7 @@ install(CODE [[
     endif()
   endif()
 ]])
-install(FILES README.md DESTINATION .)
+install(FILES README.md README.zh-CN.md DISCLAIMER.md DESTINATION .)
 install(FILES LICENSE DESTINATION .)
 install(FILES docs/THIRD-PARTY-NOTICES.txt DESTINATION .)
 install(FILES third_party/hde64/LICENSE.txt DESTINATION licenses/hde64)

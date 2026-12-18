@@ -33,6 +33,7 @@ if (-not (Test-Path -LiteralPath $build -PathType Container)) {
 Assert-File (Join-Path $build 'Release\TouchUILaunch.exe') 'Built launcher'
 Assert-File (Join-Path $dist 'TouchUILaunch.exe') 'Packaged launcher'
 Assert-File (Join-Path $dist 'TouchUILaunch.dll') 'Packaged payload DLL'
+& (Join-Path $PSScriptRoot 'verify-package-notices.ps1') -DistDir $dist
 if (Test-Path -LiteralPath (Join-Path $dist 'TouchUILaunch.NTE.dll')) {
     throw 'Legacy separate NTE payload remains in package; rebuild with scripts\build.ps1.'
 }

@@ -74,6 +74,9 @@ and [Chinese README](../README.zh-CN.md). Distribution notices remain in
 
 ## Evidence and maintenance
 
+Legal/risk documentation: [user notice](../DISCLAIMER.md),
+[maintainer guidance](LEGAL_MAINTENANCE.md), and [EF provenance review](EF_PROVENANCE.md).
+
 Technical claims in this handbook link to checked-in code and tests. Follow
 those links when changing behavior: the handbook is a guide to the source,
 not a replacement for reading it. Comments, historical evidence, current
