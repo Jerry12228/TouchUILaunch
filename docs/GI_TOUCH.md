@@ -23,6 +23,10 @@ Current discovery follows the retained
 instruction candidates plus decoded relationships.
 It does not call the old GI initializer or install its stubs.
 
+Current structural matching details and validation are in
+[Cross-version relationship discovery](#cross-version-relationship-discovery).
+The version sections below preserve the input differences and release history.
+
 Production has no GI file hash allowlist, build-specific RVA table, or fixed
 object field offsets. It scans executable, nonwritable PE sections and requires
 one validated match for every required instruction window: eleven in the
@@ -88,7 +92,7 @@ includes the calculator's validated canvas-selection target. A same-field leaf
 outside that connected interval is ignored; duplicates inside it are rejected.
 This still depends on the observed per-type method clustering.
 
-The refreshing UI setter and input transition now compare `[rcx+mode]` with
+In the supplied international 7.3 shape, the refreshing UI setter and input transition compare `[rcx+mode]` with
 `edx` before saving arguments. Each six-byte comparison becomes a range-checked
 CALL plus NOP. Its leaf helper zeroes `edx`, reproduces the original comparison,
 and returns. Equality exits, comparison flags, object contents, the independent
@@ -134,7 +138,8 @@ The subsequently supplied CN 7.3 `YuanShen.exe` fails release 0.6.2 discovery:
 `refreshing UI setter: expected one validated match, got 0`. Its UI initializer
 selects the revised family, but its refreshing setter captures notification in
 EBX and mode in R8D before the guard, rather than comparing EDX first. Current
-source accepts exactly one validated refreshing setter across both shapes.
+source requires exactly one refreshing setter connected to the initializer's layout
+calculator and fields. Its shared tail and decoded argument flow select the shape.
 The captured shape replaces its `mov r8d,edx` with `xor r8d,r8d`, leaving the
 original CMP, equality branch, notification capture and refresh chain intact.
 Only the input transition needs a comparison helper in this shape.
@@ -149,13 +154,15 @@ Only the input transition needs a comparison helper in this shape.
 | DPI / joystick width copy | `0x0ec554f3` / `0x0f5bcb1e`; retain 360 DPI and width factor 1.0 |
 | Two settings captions | `0x0d7f15e2` / `0x07df4f41`; shared predicate `0x0b3a36a0`, localizer `0x0b185d80`, adjacent slots `0x059cac88` / `0x059cac90` |
 
-The coordinator input call has two inspected instruction offsets, three bytes
-apart; both require the exact RCX/EDX/notification setup and the discovered
-transition target. A changed field-access encoding accounts for this shift.
+The coordinator now decodes instruction boundaries from its discovered entry
+within a 0x400-byte evidence budget. It requires exactly one UI argument window
+calling the refreshing setter and exactly one input argument window calling the
+transition, in that order. Their offsets are not enumerated. The supplied builds
+place the input call three bytes apart. A changed field-access encoding accounts for this shift.
 The second caption's fallback starts at window `+0xdf`, versus `+0x188` in the
-other supplied 7.3 build. Discovery now follows that conditional branch,
-checks the adjacent fallback slot and requires its jump to rejoin the literal
-load. It does not choose a caption by its fixed fallback distance.
+other supplied 7.3 build. Both captions follow their actual conditional branch
+and decode the fallback operations, retries, adjacent keyboard slot and rejoin.
+Their fallback offsets and instruction distances are not enumerated.
 
 The sample hash and RVAs appear only in test/research evidence. Production
 still selects instruction shapes and decoded relationships, without a region
@@ -306,3 +313,66 @@ stationary fingers; taps, menus and simultaneous movement/camera interaction.
 Check several frame rates and resolution/aspect-ratio combinations. This path
 does not calibrate camera or zoom speed, or change upstream streaming input
 transformations.
+
+### Cross-version relationship discovery
+
+Both compiler families use the shared notification/layout instruction tail to
+find the refreshing UI setter. The tail must call the initializer's layout
+calculator and write its result field. Discovery searches backward by at most
+0x180 bytes for a supported stack frame, then decodes the argument flow forward.
+It checks the initialization guard, UI comparison/store fields and registers,
+notification capture, canvas call and common tail. Supported NOP padding may
+move these operations. The saved-mode patch or six-byte comparison helper is
+selected from the actual argument flow, with its offset decoded dynamically.
+Two fully connected candidates are rejected, including different supported
+argument flows. A copied tail with unrelated operands does not become a match.
+The former long refreshing-setter signatures and separate CN signature have
+been replaced with short stack-frame anchors and this common validator.
+
+The revised input initializer decodes a 0x160-byte prefix to locate its unique
+stack-restoring setter tail and the unique zero-mode block that jumps to it.
+It follows the inspected platform comparisons for EAX=0 and requires that path
+to reach the discovered zero block. Block and tail offsets are decoded, while
+the known platform decision semantics and argument ABI remain required.
+
+The coordinator finds its two connected argument/call windows within a
+0x400-byte decoded prefix. Duplicate connected windows, changed arguments,
+wrong targets and reversed call order are rejected.
+
+Both revised captions decode their actual fallback branch and the following
+semantic sequence. The initialization check precedes a fallback predicate,
+then two conditional retries return to the touchscreen literal. The terminal
+keyboard literal must be the adjacent preceding slot and rejoin the same load.
+Both contexts must agree on predicate, localizer, touchscreen slot and fallback
+predicate. NOPs and different branch encodings may change the internal
+distances. Fallback entry and sequence budgets are 0x1000 and 0x300 bytes.
+The original platform-query caption in the older family retains its own rules.
+
+The UI property setter still requires the validated UI component interval and
+decoded field. Padding after RET is decoded separately, supporting single-byte
+NOP/INT3 and supported multi-byte NOPs beginning with 66 or 0F. Discovery retains
+at least eight fixed bytes for its dynamically field-bound candidate search.
+It captures the complete padding instruction so the existing eight-byte patch
+never extends beyond the validated window. This does not establish type
+ownership for a leaf moved outside the component interval.
+
+All budgets bound work and evidence and may reject a future build with larger
+or differently encoded code. Linear decoding of the coordinator/input prefix
+remains limited to the observed compiler shape. Unknown register assignments,
+unsupported instructions, stack frames and ambiguous evidence are rejected.
+No exception-directory, version/hash gate or fixed-RVA fallback is introduced.
+File and loaded discovery independently run the same validation.
+
+Regression on 2026-12-16 rebuilt GITouchTests and TouchUILaunch. The GITouch case
+covers refresh padding and dynamic patch offsets in all three argument shapes,
+moved coordinator calls and zero-mode blocks, duplicated connected calls,
+incorrect platform branches, moved/padded caption fallback blocks, retry/slot/
+rejoin failures and different leaf padding. Transformed fixtures also compare
+file and simulated-loaded plans, including patch offsets, replacements and
+helper kinds. Existing CPU/helper and owned suspended-child installation checks
+remain in the same test case. All four supplied sample oracles pass
+(11/11/12/12). The full suite passes 20/20 CTest cases, the generated-schema
+check, 320 CLI checks and the memory-discovery boundary check. The local
+package is under `dist/gi-matching-20261216`. External ZZZ/SR sample checks
+and the optional NTE SDK host were skipped. No new real-game or streaming
+acceptance was performed.

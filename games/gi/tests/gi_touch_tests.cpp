@@ -95,6 +95,87 @@ struct MemoryFixture {
     }
 };
 
+void pad_site(ImageFixture& fixture,const Site& site,uint32_t offset,uint32_t count) {
+    const auto start=site.rva;
+    const auto finish=start+static_cast<uint32_t>(site.expected.size());
+    const auto insertion=start+offset;
+    const auto image=fixture.image();
+    const auto mapped=[&](uintptr_t address) {
+        return address>=insertion && address<finish?address+count:address;
+    };
+    auto bytes=site.expected;
+    bytes.insert(bytes.begin()+offset,count,0x90);
+    bool boundary=false;
+    for(auto pc=uintptr_t{start};pc<finish;) {
+        const auto ins=discovery::x64::decode(image,pc);
+        if(pc==insertion) boundary=true;
+        const auto next=mapped(ins.at)+ins.h.len;
+        if(ins.call() || ins.jump() || ins.conditional()) {
+            const auto delta=static_cast<int64_t>(mapped(ins.relative(image)))-static_cast<int64_t>(next);
+            const auto where=next-start-ins.immediate_size();
+            if(ins.immediate_size()==1) {
+                require(delta>=-128 && delta<=127,"padding exceeds fixture short branch");
+                bytes[where]=static_cast<uint8_t>(delta);
+            } else {
+                const auto value=static_cast<int32_t>(delta);
+                std::memcpy(bytes.data()+where,&value,4);
+            }
+        }
+        if(ins.base()==discovery::x64::rip) {
+            const auto value=static_cast<int32_t>(ins.storage(image)-next);
+            std::memcpy(bytes.data()+next-start-ins.immediate_size()-4,&value,4);
+        }
+        pc=ins.next();
+    }
+    require(boundary,"padding is not at instruction boundary");
+    std::copy(bytes.begin(),bytes.end(),fixture.bytes.begin()+start);
+}
+
+void require_loaded_plan(const ImageFixture& fixture,const Plan& plan) {
+    discovery::Image loaded(std::span(fixture.bytes.data(),0x1000),[&](uintptr_t rva,std::span<uint8_t> out) {
+        require(rva+out.size()<=fixture.bytes.size(),"transformed fixture snapshot outside image");
+        std::copy_n(fixture.bytes.data()+rva,out.size(),out.data());
+    });
+    const auto actual=resolve(loaded);
+    require(actual.size()==plan.size(),"transformed loaded plan count differs");
+    for(size_t i=0;i<plan.size();++i)
+        require(actual[i].rva==plan[i].rva && actual[i].offset==plan[i].offset &&
+                actual[i].expected==plan[i].expected && actual[i].replacement==plan[i].replacement &&
+                actual[i].hook==plan[i].hook,"transformed loaded plan differs");
+}
+
+// Construct the observed fallback relationships independently of discovery.
+void seed_caption_fallback(ImageFixture& f,uint32_t window,bool secondary,uint32_t start,
+                           uint32_t padding=0) {
+    auto pc=start;
+    const auto emit=[&](std::initializer_list<uint8_t> data) {
+        std::copy(data.begin(),data.end(),f.bytes.begin()+pc);
+        pc+=static_cast<uint32_t>(data.size());
+    };
+    const auto relative=[&](std::initializer_list<uint8_t> op,uint32_t target) {
+        emit(op);f.put<int32_t>(pc,static_cast<int32_t>(target-pc-4));pc+=4;
+    };
+    const auto literal=window+(secondary?13u:9u);
+    if(secondary) f.put<int32_t>(window+9,static_cast<int32_t>(start-window-13));
+    else {
+        require(start-window-9<128,"primary fixture branch out of range");
+        f.bytes[window+8]=static_cast<uint8_t>(start-window-9);
+    }
+    relative({0x48,0x8b,0x0d},0x7208);
+    emit({0x80,0xb9,0xc7,0,0,0,0});
+    relative({0x0f,0x84},0x1100);
+    relative({0xe8},0x1300);
+    emit({0x84,0xc0});
+    relative({0x0f,0x85},literal);
+    emit({0x48,0x89,0xf1});
+    relative({0xe8},0x1400);
+    emit({0x84,0xc0});
+    relative({0x0f,0x85},literal);
+    for(uint32_t i=0;i<padding;++i) emit({0x90});
+    relative({0x48,0x8d,0x05},0x7200);
+    relative({0xe9},window+(secondary?20u:16u));
+}
+
 struct RevisedFixture : ImageFixture {
     explicit RevisedFixture(uint32_t slide=0,uint32_t shift=0,bool captured=false) {
         std::fill(bytes.begin()+0x1000,bytes.begin()+0x7000,uint8_t{0xcc});
@@ -134,7 +215,19 @@ struct RevisedFixture : ImageFixture {
         const auto transfer=[&](uint32_t at,uint32_t target) {
             bytes[at]=0xe9;put<int32_t>(at+1,static_cast<int32_t>(target-at-5));
         };
+        const std::array<uint8_t,5> tail{0x48,0x83,0xc4,0x20,0x5e};
+        std::copy(tail.begin(),tail.end(),bytes.begin()+locations[4]+116);
         transfer(locations[4]+121,locations[5]);
+        // Original zero-platform decision tree, with separately movable blocks.
+        const auto decision=[&](uint32_t offset,uint8_t value,uint32_t destination) {
+            const auto at=locations[4]+offset;
+            bytes[at]=0x83;bytes[at+1]=0xf8;bytes[at+2]=value;
+            bytes[at+3]=0x0f;bytes[at+4]=0x85;
+            put<int32_t>(at+5,static_cast<int32_t>(locations[4]+destination-at-9));
+        };
+        decision(31,2,0x90);
+        decision(0x90,7,0xa0);
+        decision(0xa0,11,0x12d);
         const std::array<uint8_t,5> touch{0x48,0x89,0xf1,0x31,0xd2};
         std::copy(touch.begin(),touch.end(),bytes.begin()+locations[4]+0x12d);
         transfer(locations[4]+0x132,locations[4]+116);
@@ -145,13 +238,9 @@ struct RevisedFixture : ImageFixture {
         const auto input_call=locations[7]+(captured?0x2a4:0x2a1);
         std::copy(input_args.begin(),input_args.end(),bytes.begin()+input_call-9);
         transfer(input_call,locations[6]);bytes[input_call]=0xe8;
-        const auto secondary_fallback=locations[11]+(captured?0x110:0x1b9);
-        for (const auto at:{locations[9]+116,secondary_fallback}) {
-            const std::array<uint8_t,3> lea{0x48,0x8d,0x05};
-            std::copy(lea.begin(),lea.end(),bytes.begin()+at);
-            put<int32_t>(at+3,static_cast<int32_t>(0x7200-at-7));
-        }
-        transfer(secondary_fallback+7,locations[11]+20);
+        seed_caption_fallback(*this,locations[9],false,locations[9]+75);
+        seed_caption_fallback(*this,locations[11],true,locations[11]+(captured?0xdf:0x188));
+
     }
 };
 
@@ -182,9 +271,30 @@ void revised_discovery_tests() {
             rejects([&]{resolve(missing.image());},"incomplete revised family accepted");
             auto duplicate=f;
             std::copy(plan[i].expected.begin(),plan[i].expected.end(),duplicate.bytes.begin()+0x6000);
-            if (i!=3 && i!=9 && i!=11)
+            if (i!=2 && i!=3 && i!=9 && i!=11)
                 rejects([&]{resolve(duplicate.image());},"ambiguous revised site accepted");
             else require(resolve(duplicate.image())[i].rva==f.locations[i],"unconnected revised candidate selected");
+        }
+        for(const uint32_t offset:captured?std::array<uint32_t,10>{20,23,26,29,36,42,49,55,62,65}:
+                                                std::array<uint32_t,10>{20,27,33,39,41,45,49,55,58,61}) {
+            auto broken=f;broken.bytes[f.locations[2]+offset]^=1;
+            rejects([&]{resolve(broken.image());},"unsupported refresh argument or branch semantics accepted");
+        }
+        for(const uint32_t offset:captured?std::array<uint32_t,3>{20,42,70}:
+                                               std::array<uint32_t,3>{20,33,66}) {
+            auto padded=f;
+            pad_site(padded,plan[2],offset,7);
+            const auto moved_plan=resolve(padded.image());
+            require(moved_plan[2].expected.size()==plan[2].expected.size()+7,"refresh tail stayed at fixed offset");
+            require(moved_plan[2].offset==plan[2].offset+(offset<=plan[2].offset?7:0),
+                    "refresh patch offset was not decoded");
+            require_loaded_plan(padded,moved_plan);
+        }
+        for(const uint8_t padding:{uint8_t{0x90},uint8_t{0xcc}}) {
+            auto changed=f;changed.bytes[f.locations[3]+7]=padding;
+            const auto compact=resolve(changed.image());
+            require(compact[3].expected.size()==8,"UI leaf requires a fixed padding encoding");
+            require_loaded_plan(changed,compact);
         }
         // The UI leaf precedes the layout calculator in this compiler shape.
         // The connected canvas selector establishes its lower bound.
@@ -204,18 +314,11 @@ void revised_discovery_tests() {
         for (const size_t i:{size_t{9},size_t{11}}) {
             auto captions=f;const uint32_t at=0x6000;
             std::copy(plan[i].expected.begin(),plan[i].expected.end(),captions.bytes.begin()+at);
-            const uint32_t lea=i==9?9:13,localizer=i==9?24:32,fallback=i==9?116:(captured?0x110:0x1b9);
+            const uint32_t lea=i==9?9:13,localizer=i==9?24:32;
             captions.put<int32_t>(at+1,static_cast<int32_t>(0x1100-at-5));
             captions.put<int32_t>(at+lea+3,static_cast<int32_t>(0x7208-at-lea-7));
             captions.put<int32_t>(at+localizer+1,static_cast<int32_t>(0x1200-at-localizer-5));
-            if (i==11) captions.put<int32_t>(at+9,(captured?0xdf:0x188)-13);
-            const std::array<uint8_t,3> opcode{0x48,0x8d,0x05};
-            std::copy(opcode.begin(),opcode.end(),captions.bytes.begin()+at+fallback);
-            captions.put<int32_t>(at+fallback+3,static_cast<int32_t>(0x7200-at-fallback-7));
-            if (i==11) {
-                captions.bytes[at+fallback+7]=0xe9;
-                captions.put<int32_t>(at+fallback+8,static_cast<int32_t>(at+20-(at+fallback+12)));
-            }
+            seed_caption_fallback(captions,at,i==11,at+(i==11?(captured?0xdf:0x188):75));
             rejects([&]{resolve(captions.image());},"ambiguous connected caption accepted");
         }
         for (const auto [site,offset]:{std::pair{2u,captured?45u:35u},std::pair{2u,captured?58u:51u},std::pair{5u,22u},
@@ -226,20 +329,55 @@ void revised_discovery_tests() {
             auto changed=f;changed.bytes[changed.locations[site]+offset]^=1;
             rejects([&]{resolve(changed.image());},"broken revised relationship accepted");
         }
-        // The secondary fallback is reached by its branch, independently of
-        // where the rest of the builder has been laid out.
-        auto moved=f;
-        const auto old_fallback=moved.locations[11]+(captured?0x110:0x1b9);
-        const auto new_fallback=old_fallback+0x20;
-        const std::array<uint8_t,3> lea{0x48,0x8d,0x05};
-        std::copy(lea.begin(),lea.end(),moved.bytes.begin()+new_fallback);
-        moved.put<int32_t>(new_fallback+3,static_cast<int32_t>(0x7200-new_fallback-7));
-        moved.bytes[new_fallback+7]=0xe9;
-        moved.put<int32_t>(new_fallback+8,static_cast<int32_t>(moved.locations[11]+20-new_fallback-12));
-        moved.put<int32_t>(moved.locations[11]+9,static_cast<int32_t>(new_fallback-0x31-moved.locations[11]-13));
-        require(resolve(moved.image())[11].rva==f.locations[11],"secondary caption fallback used a fixed offset");
-        moved.bytes[new_fallback+8]^=1;
-        rejects([&]{resolve(moved.image());},"secondary caption fallback failed to rejoin its literal load");
+        for (const auto delta:{16u,32u}) {
+            auto shifted=f;
+            for (const auto pair:{std::pair{0x246u,11u},
+                                  std::pair{captured?0x29bu:0x298u,14u}}) {
+                const auto from=f.locations[7]+pair.first;
+                const auto to=from+delta;
+                std::fill_n(shifted.bytes.begin()+from,pair.second,uint8_t{0xcc});
+                std::copy_n(f.bytes.begin()+from,pair.second,shifted.bytes.begin()+to);
+                const auto call=to+pair.second-5;
+                const auto goal=pair.first==0x246?f.locations[2]:f.locations[6];
+                shifted.put<int32_t>(call+1,static_cast<int32_t>(goal-call-5));
+            }
+            require(resolve(shifted.image())[7].rva==f.locations[7],"coordinator call distance fixed");
+            const auto duplicate_call=f.locations[7]+0x350;
+            std::copy_n(shifted.bytes.begin()+f.locations[7]+0x246+delta,11,shifted.bytes.begin()+duplicate_call);
+            shifted.put<int32_t>(duplicate_call+7,static_cast<int32_t>(f.locations[2]-duplicate_call-11));
+            rejects([&]{resolve(shifted.image());},"duplicate connected UI call accepted");
+        }
+        {
+            auto moved_zero=f;
+            const auto from=f.locations[4]+0x12d;
+            const auto to=f.locations[4]+0x140;
+            std::fill_n(moved_zero.bytes.begin()+from,10,uint8_t{0xcc});
+            std::copy_n(f.bytes.begin()+from,10,moved_zero.bytes.begin()+to);
+            moved_zero.put<int32_t>(to+6,static_cast<int32_t>(f.locations[4]+116-to-10));
+            moved_zero.put<int32_t>(f.locations[4]+0xa5,static_cast<int32_t>(to-f.locations[4]-0xa9));
+            require(resolve(moved_zero.image())[4].rva==f.locations[4],"zero input block position fixed");
+            moved_zero.bytes[f.locations[4]+0xa5]^=1;
+            rejects([&]{resolve(moved_zero.image());},"zero platform redirected inside instruction accepted");
+        }
+        for(const auto role:{9u,11u}) {
+            const auto start=f.locations[role]+(role==9?75u:(captured?0xdfu:0x188u));
+            for(const auto delta:{21u,29u,42u,53u,57u}) {
+                auto broken=f;broken.bytes[start+delta]^=1;
+                rejects([&]{resolve(broken.image());},"broken caption fallback relationship accepted");
+            }
+        }
+        for(const auto padding:{0u,7u,25u}) {
+            auto moved=f;
+            seed_caption_fallback(moved,moved.locations[9],false,moved.locations[9]+91,padding);
+            seed_caption_fallback(moved,moved.locations[11],true,moved.locations[11]+0x230,padding);
+            const auto moved_plan=resolve(moved.image());
+            require_loaded_plan(moved,moved_plan);
+            require(moved_plan[9].rva==f.locations[9] && moved_plan[11].rva==f.locations[11],
+                    "caption fallback retained a fixed distance");
+            const auto keyboard=moved.locations[11]+0x230+0x31+padding;
+            moved.bytes[keyboard+8]^=1;
+            rejects([&]{resolve(moved.image());},"secondary caption fallback failed to rejoin its literal load");
+        }
         auto ambiguous=f;
         const RevisedFixture other(slide,shift,!captured);
         const auto other_site=resolve(other.image())[2];
@@ -261,6 +399,11 @@ void revised_discovery_tests() {
         const auto ui_mode=field(f.image(),f.locations[0]+30);
         for (const size_t offset:captured?std::array<size_t,2>{35,51}:std::array<size_t,2>{45,58})
             std::memcpy(window.data()+offset,&ui_mode,4);
+        const uint32_t layout_call=captured?83u:87u;
+        const int32_t layout_delta=static_cast<int32_t>(f.locations[12]-0x6000-layout_call-5);
+        std::memcpy(window.data()+layout_call+1,&layout_delta,4);
+        const auto result_field=field(f.image(),f.locations[0]+44);
+        std::memcpy(window.data()+layout_call+7,&result_field,4);
         std::copy(window.begin(),window.end(),ambiguous.bytes.begin()+0x6000);
         rejects([&]{resolve(ambiguous.image());},"two validated refreshing setter shapes were accepted");
     }
@@ -288,6 +431,20 @@ void discovery_tests() {
                     "file/loaded discovery disagreed");
         for (auto& site:plan) if (site.hook!=Hook::none)
             site.replacement=call_patch(site.rva+site.offset,0x6800,site.replacement.size());
+        for(const uint8_t padding:{uint8_t{0x90},uint8_t{0xcc}}) {
+            auto changed=fixture;changed.bytes[fixture.locations[3]+7]=padding;
+            const auto compact=resolve(changed.image());
+            require(compact[3].expected.size()==8,"legacy UI leaf requires a fixed padding encoding");
+            require_loaded_plan(changed,compact);
+        }
+        for(const uint32_t offset:{21u,43u,71u}) {
+            auto padded=fixture;
+            pad_site(padded,plan[2],offset,5);
+            const auto moved_plan=resolve(padded.image());
+            require(moved_plan[2].offset==plan[2].offset+(offset<=plan[2].offset?5:0),
+                    "legacy refresh patch offset was not decoded");
+            require_loaded_plan(padded,moved_plan);
+        }
         MemoryFixture memory(plan);apply_plan(memory,plan);
         require(memory.writes==11,"not all discovered sites applied");
         for (const auto& site:plan) {

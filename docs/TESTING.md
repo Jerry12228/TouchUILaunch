@@ -215,7 +215,9 @@ the separate CN 7.3 oracle uses `--sample-7.3-cn` with `YuanShen.exe`.
 `--discover` accepts a supplied EXE without an address oracle. These modes only
 read files and compare discovery with a simulated loaded image; they do not
 create or execute a game process. The 7.3 oracle covers twelve sites, including
-both local touchscreen captions. See [7.3 evidence](GI_TOUCH.md#73-revised-instruction-shape).
+both local touchscreen captions. GITouch also tests dynamically located refresh
+patches, moved coordinator/zero-mode/caption blocks, padding changes, unrelated
+and ambiguous candidates, plus transformed file/loaded plan equality. See [7.3 evidence](GI_TOUCH.md#73-revised-instruction-shape).
 
 Direct read-only checks on a built tree are also available:
 
