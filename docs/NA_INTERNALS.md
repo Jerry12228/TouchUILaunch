@@ -6,6 +6,12 @@ movement, camera control, multitouch and streaming have not received live
 acceptance. Ready means only that the original UI setter returned normally
 and its platform key read back as `1` on the game window thread.
 
+For the 0.7 experimental release, the developer has no closed-beta eligibility
+and therefore cannot conduct live-game tests. Offline fixtures and static
+sample matching do not establish that the UI or gameplay input works. The
+sample is user-labeled 0.75.0 CN; its installed runtime version was not
+independently verified.
+
 ## Scope and evidence
 
 The supplied GameAssembly sample has SHA-256
