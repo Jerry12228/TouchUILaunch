@@ -165,6 +165,20 @@ the member/event offsets and eight explicit input-slot ABI assumptions. The
 callbacks retain original arguments and FReply buffers, and compare/exchange
 only verified previous slot values. Partial rollback preserves later writers.
 
+Construction discovery accepts the earlier combined allocation/constructor
+and the separately emitted widget constructor observed in CN 1.6.6. The latter
+requires a bounded ECX allocation size, strong/weak shared-header initialization,
+the same allocation adjusted by 16 for the constructor argument, and a readonly
+control-table store. The unwind-confirmed widget constructor must publish its
+primary readonly vtable through the saved `this` pointer; only bounded member
+initializers may separate the table address from that store. The same complete
+touch/capture/member contracts are then required. No client RVA or size table
+selects this path. The CN 1.6.6 capture, a preserved CN capture and the Global
+1.5.5 capture pass read-only discovery; gesture behavior requires a fresh live session.
+The subsequent CN 1.6.6 game PID 166036 recorded successful paging and list
+installation at runtime, then UI Ready. ESC gesture acceptance for that new
+session is separate from installation and the earlier basic-touch acceptance.
+
 The inherited pre-drag path checks capture across pointers, while established
 drags query the actual event user/pointer. A pinned MinHook callback changes only
 that verified pre-drag query during this pager's native touch movement, before

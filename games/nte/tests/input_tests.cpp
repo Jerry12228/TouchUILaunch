@@ -89,6 +89,26 @@ struct PagerFixture:InputFixture {
         functions.emplace_back(0x4a00,0x4a13);finish();
     }
 };
+struct SeparatePagerFixture:PagerFixture {
+    static constexpr uintptr_t control_table=0x7b80;
+    SeparatePagerFixture() {
+        // Different allocation size/member offsets from the real client, with
+        // a shared header and a separate widget constructor rather than inlining.
+        emit(0x4100,{0xb9,0x10,0x02,0,0,0xe8,0,0,0,0,0x49,0x89,0xc6,
+            0xc7,0x40,8,1,0,0,0,0x49,0x8d,0x4e,0x10,0xc7,0x40,12,1,0,0,0,
+            0x48,0x8d,0x05,0,0,0,0,0x49,0x89,0x06,0xe8,0,0,0,0,0xc3});
+        rel(0x4106,0x410a,0x4e80);rel(0x4122,0x4126,control_table);rel(0x412a,0x412e,0x4200);
+        put<uintptr_t>(control_table,base+0x4e80);put<uintptr_t>(control_table+8,base+0x4e80);
+        emit(0x4200,{0x48,0x89,0xcb,0xe8,0,0,0,0,0x48,0x8d,0x05,0,0,0,0,
+            0x66,0xc7,0x83,0x68,1,0,0,0,0,0x48,0x89,0x03,0xc3});
+        rel(0x4204,0x4208,0x4e80);rel(0x420b,0x420f,table);
+        for(auto& function:functions) {
+            if(function.first==0x4100)function.second=0x412f;
+            if(function.first==0x4200)function.second=0x421c;
+        }
+        finish();
+    }
+};
 struct ListFixture:PagerFixture {
     static constexpr uintptr_t list_table=0x7e00,list_name=0x7d00;
     ListFixture() {
@@ -131,6 +151,23 @@ void pager_tests() {
     std::string reason="old failure";
     const auto optional=pager::discover_optional(module,reason);
     check(optional&&optional->vtable==plan.vtable&&reason.empty(),"supported pager retains its validated correction plan");
+    {
+        SeparatePagerFixture separate;auto image=separate.snapshot();const auto selected=pager::discover(image);
+        check(selected.size==plan.size&&selected.vtable==plan.vtable&&selected.originals==plan.originals&&
+            selected.base_constructor==plan.base_constructor,"separate shared allocation and primary constructor retain the same validated pager ABI");
+    }
+    for(const auto corrupted:{0x4110,0x411b,0x4117,0x4128,0x421a}) {
+        SeparatePagerFixture bad;
+        bad.put<uint8_t>(corrupted,corrupted==0x421a?7:0);bad.finish();auto image=bad.snapshot();
+        rejects([&]{pager::discover(image);},"invalid shared header, widget adjustment, control vtable or primary owner rejected");
+    }
+    {
+        SeparatePagerFixture bad;
+        bad.emit(0x4129,{0xb9,0,0,0,0,0xe8,0,0,0,0,0xc3});bad.rel(0x412f,0x4133,0x4200);
+        for(auto& function:bad.functions)if(function.first==0x4100)function.second=0x4134;
+        bad.finish();auto image=bad.snapshot();
+        rejects([&]{pager::discover(image);},"constructor argument clobber is rejected even with valid shared headers and control table");
+    }
     check(plan.vtable==PagerFixture::table&&plan.size==0x200&&plan.enabled==PagerFixture::enabled&&plan.active==PagerFixture::armed&&
         plan.pressed==PagerFixture::pressed&&plan.touch==PagerFixture::touch&&plan.pointer==PagerFixture::pointer&&
         plan.delta==16&&plan.drag_flags==0x132&&plan.capture_query==0x4a00&&plan.capture_return==0x451f&&

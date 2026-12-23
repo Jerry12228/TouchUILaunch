@@ -105,6 +105,9 @@ the selected content's working directory, and ambiguous/outside-layout rejection
 Pager fixtures cover an unsupported allocation contract returning no correction
 plan while retaining the original callback slots. Installation errors remain
 outside this optional-discovery boundary.
+Separate-constructor pager fixtures use a different synthetic allocation and
+reject invalid shared counts, object adjustment, control-table write and primary
+vtable owner. Captured-module sample checks still perform no hook installation.
 The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
 game fixture, checks pre-main DLL mapping, verifies outside-installation
 rejection for the new roles, and checks that qualified/excluded child paths
