@@ -1,5 +1,6 @@
 #pragma once
 #include "nte_hooks.hpp"
+#include "nte_city_diagnostics.hpp"
 #include <atomic>
 
 namespace touchui::nte {
@@ -8,11 +9,23 @@ inline std::atomic<Navigation> original_navigation{};
 template<size_t Index> void mobile_exec(void* context,void* frame,void* result) {
     // Preserve FFrame consumption and any original wrapper bookkeeping.
     original_exec[Index].load(std::memory_order_acquire)(context,frame,result);
-    if(result)*static_cast<uint8_t*>(result)=1;
+    if(result) {
+        city_diagnostics::observe_mobile(Index,*static_cast<uint8_t*>(result));
+        *static_cast<uint8_t*>(result)=1;
+    }
 }
 inline void navigation(void* context,uint8_t type) {
-    (void)type;
+    const bool observing=city_diagnostics::active.load(std::memory_order_acquire)!=nullptr;uint8_t before{},after{};
+    const auto prior_error=GetLastError();
+    const bool before_ok=observing&&read_value(reinterpret_cast<uintptr_t>(context)+0x14b,before);
+    SetLastError(prior_error);
     original_navigation.load(std::memory_order_acquire)(context,touch_input);
+    const auto result_error=GetLastError();
+    if(observing) {
+        const bool after_ok=read_value(reinterpret_cast<uintptr_t>(context)+0x14b,after);
+        city_diagnostics::observe_navigation(type,before_ok?before:256,after_ok?after:256);
+    }
+    SetLastError(result_error);
 }
 inline Callbacks prepare_callbacks(uintptr_t base,const Plan& plan) {
     const std::array<const Function*,3> functions={&plan.cloud,&plan.util_mobile,&plan.navigation_mobile};

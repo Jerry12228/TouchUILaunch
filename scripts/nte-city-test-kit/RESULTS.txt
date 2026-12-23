@@ -1,0 +1,20 @@
+Build ID (copy from BUILD-ID.txt):
+Server / game version / HD or UHD:
+Touch source (physical touchscreen, Moonlight, or other):
+Resolution / Windows display scaling:
+Local time of each attempt:
+
+Startup and mobile HUD:
+Nitsa selected, outside combat, swing condition/icon ready:
+Button location and displayed key/icon:
+Touching the existing evade/skill button starts swinging:
+Keyboard Left Shift starts swinging:
+Releasing touch/key stops or transitions normally:
+Repeated press/release:
+Nitsa movement and swing steering with touch joystick and W:
+Landing / switching character / reopening HUD:
+Other character movement, evade and skills:
+New errors or crashes:
+
+Please return the log ZIP even when the test succeeds or startup fails.
+The first swipe after reopening the ESC menu is a known, deferred issue.

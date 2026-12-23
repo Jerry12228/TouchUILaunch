@@ -6,6 +6,9 @@
 #include "nte_pager.hpp"
 #include "payload_entry.hpp"
 #include <fstream>
+#ifndef TOUCHUI_NTE_CITY_PRESERVE_KEYS
+#define TOUCHUI_NTE_CITY_PRESERVE_KEYS 1
+#endif
 
 namespace {
 HMODULE self{};
@@ -31,6 +34,8 @@ DWORD WINAPI initialize(void*) {
             std::filesystem::create_directories(folder);
             log.open(folder/(L"nte-"+std::to_wstring(pid)+L".log"),std::ios::app);
             require(log.good(),"cannot create diagnostic log");
+            log<<"Build: "<<touchui::diagnostic_build_id<<"; game PID="<<pid
+                <<"; preserve_native_swing="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS<<"\n"<<std::flush;
             log<<"Early nearby hook buffer="<<(early_buffer.slot()?"reserved":"unavailable")<<"\n"<<std::flush;
         }
         if(activation.configured) {
@@ -44,6 +49,10 @@ DWORD WINAPI initialize(void*) {
         if(log.is_open())log<<"Experimental NTE mobile UI initialization; capturing loaded module once\n"<<std::flush;
         const auto module=capture_main_module();
         auto plan=discover_static(*module);
+        std::string city_reason;
+        city_skill::DiscoveryTrace city_trace;
+        const auto city=city_skill::discover_optional(*module,plan,city_reason,log.is_open()?&city_trace:nullptr);
+        if(log.is_open())for(const auto& row:city_trace.rows)log<<"City discovery: "<<row<<"\n"<<std::flush;
         if(log.is_open())log<<"Static discovery passed; waiting for reflection caches\n"<<std::flush;
         bool bound{};
         for(unsigned attempt=0;attempt<300;++attempt) {
@@ -56,7 +65,7 @@ DWORD WINAPI initialize(void*) {
         require(bound,"reflection initialization did not complete within 30 s");
         if(log.is_open())log<<"Resolved native predicate RVA=0x"<<std::hex<<plan.mobile_predicate
             <<"; navigation slot RVA=0x"<<plan.navigation_slot
-            <<"; native installation="<<(plan.native_patch==NativePatch::SavedRegisterDetour?"saved-register detour":"atomic stack entry")<<"\n"<<std::flush;
+            <<"; native installation="<<((plan.native_patch==NativePatch::SavedRegisterDetour||city)?"complete-instruction detour":"atomic stack entry")<<"\n"<<std::flush;
         // A callback can run as soon as its slot changes. Publish originals and
         // pin this DLL before any pointer/code becomes visible to the game.
         const auto callbacks=prepare_callbacks(module->base,plan);
@@ -64,7 +73,18 @@ DWORD WINAPI initialize(void*) {
         require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize),&pinned)!=FALSE,"cannot pin callback DLL");
         Hooks hooks;
-        hooks.install(*module,plan,callbacks);
+        hooks.install(*module,plan,callbacks,city?&*city:nullptr,TOUCHUI_NTE_CITY_PRESERVE_KEYS!=0);
+        if(log.is_open()) {
+            if(city)log<<"Native swing caller scope installed; preserve="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS<<"; character/UI retest required.\n";
+            else log<<"Native swing key preservation unavailable; existing mobile behavior retained: "<<city_reason<<"\n";
+            log<<std::flush;
+            try {
+                const auto path=std::filesystem::path(module_path(self)).parent_path()/L"logs"/(L"nte-city-"+std::to_wstring(pid)+L".log");
+                const auto* diagnostic=city_diagnostics::start(*module,city?&*city:nullptr,path);
+                log<<"City-skill diagnostics enabled; native input observer="<<diagnostic->observer<<"\n"<<std::flush;
+            }catch(const city_diagnostics::PublicationError&){throw;}
+            catch(const std::exception& error){log<<"City-skill diagnostics unavailable: "<<error.what()<<"\n"<<std::flush;}
+        }
         // Input fixes are part of ordinary NTE startup. Logging only controls
         // observers; it must not select a different touch implementation.
         const auto input_plan=input::discover(*module);
@@ -74,7 +94,8 @@ DWORD WINAPI initialize(void*) {
             <<"; thread="<<std::dec<<result.thread<<"\n"<<std::flush;
         if(log.is_open()) {
             try {
-                const auto trace_path=std::filesystem::path(module_path(self)).parent_path()/L"logs"/(L"nte-input-"+std::to_wstring(pid)+L".csv");
+                const auto trace_path=std::filesystem::path(module_path(self)).parent_path()/L"logs"/
+                    (L"nte-input-"+std::to_wstring(pid)+L"-"+std::to_wstring(GetTickCount64())+L".csv");
                 input_trace::start(game_window(pid),trace_path);
                 log<<"Passive own-window input trace enabled (bounded; no input replacement).\n"<<std::flush;
             }catch(const std::exception& error){log<<"Input trace unavailable: "<<error.what()<<"\n"<<std::flush;}

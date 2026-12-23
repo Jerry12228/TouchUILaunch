@@ -1,6 +1,7 @@
 #pragma once
-#include "nte_discovery.hpp"
+#include "nte_city_skill.hpp"
 #include "MinHook.h"
+#include <intrin.h>
 #include <sstream>
 extern "C" {
 #include "third_party/minhook/src/buffer.h"
@@ -11,7 +12,9 @@ using Exec=void(*)(void*,void*,void*);
 using Navigation=void(*)(void*,uint8_t);
 inline constexpr uint8_t touch_input=2;
 inline constexpr uint32_t return_true=0x90c301b0; // mov al,1; ret; nop
-inline bool native_mobile()noexcept {return true;}
+__declspec(noinline) inline bool native_mobile()noexcept {
+    return city_skill::native_mobile_result(reinterpret_cast<uintptr_t>(_ReturnAddress()));
+}
 // One worker owns this pinned MinHook v1.3.4 pool before the game main thread
 // resumes. Holding a single unused slot keeps a normal nearby page available
 // for later hook preparation; no game address or instruction is patched here.
@@ -108,9 +111,10 @@ public:
         }
         return ok;
     }
-    void install(const ModuleImage& module,const Plan& plan,const Callbacks& callbacks) {
+    void install(const ModuleImage& module,const Plan& plan,const Callbacks& callbacks,const city_skill::Plan* city=nullptr,bool preserve_city=true) {
         require(!attempted_,"hook installation may only be attempted once");attempted_=true;
         const auto base=module.base;
+        const bool detour=plan.native_patch==NativePatch::SavedRegisterDetour||city;
         const std::array<const Function*,3> functions={&plan.cloud,&plan.util_mobile,&plan.navigation_mobile};
         const auto unchanged=[&](uintptr_t rva,size_t size) {
             std::vector<uint8_t> now(size);
@@ -136,7 +140,7 @@ public:
         auto* at=reinterpret_cast<void*>(base+plan.mobile_predicate);
         bool detour_prepared{},detour_attempted{};MEMORY_BASIC_INFORMATION native_page{};
         try {
-            if(plan.native_patch==NativePatch::SavedRegisterDetour) {
+            if(detour) {
                 require(VirtualQuery(at,&native_page,sizeof(native_page))==sizeof(native_page),"cannot query native bool page");
                 const auto initialized=MH_Initialize();
                 require(initialized==MH_OK||initialized==MH_ERROR_ALREADY_INITIALIZED,"cannot initialize native predicate detour");
@@ -147,8 +151,9 @@ public:
                 detour_prepared=true;
             }
             for(auto& p:pointers_)exchange(p,false);
-            if(plan.native_patch==NativePatch::SavedRegisterDetour) {
+            if(detour) {
                 unchanged(plan.mobile_predicate,16);
+                if(city)city_skill::publish(base,*city,preserve_city);
                 // MinHook relocates complete instructions and adjusts suspended
                 // callers' RIPs. A two-byte PUSH cannot use our four-byte CAS.
                 detour_attempted=true;

@@ -132,6 +132,52 @@ the five-minute timeout alone does not prove that no game ran elsewhere.
 
 ## Native touch and mouse fallback
 
+### Character city-skill native key preservation
+
+[nte_city_skill.hpp](../games/nte/include/nte_city_skill.hpp) optionally locates
+`HTCharacterSwingState.K2_InputSwing` through its owner registration, follows
+the native bool/controller forwarding bridge, and validates two callers of the
+controller's input function. Both must contain the desktop true leaf, the core
+mobile-predicate test that skips the input call, the same native key comparison,
+and distinct constant press/release arguments with preserved this pointers.
+Missing or ambiguous discovery retains the existing mobile behavior.
+
+The native mobile callback returns false only at those two exact return
+addresses. All other native and reflection callers remain mobile; navigation
+still forwards Touch through the original setter. This preserves the game's
+existing input checks, role eligibility and request/release implementation.
+It neither calls a gameplay method from the worker nor supplies a character or
+replaces HUD assets. Native key mappings can also receive existing mobile
+skill-button forwarding. The actual Nitsa button/layout and gameplay still need
+a player with that character to test them.
+
+Caller bytes are rechecked before publishing immutable process-lifetime state.
+Clients with the atomic stack entry use the complete-instruction detour when a
+city scope is available. Unknown city contracts keep the previous publication
+path. The control build installs the same scope/diagnostics but retains true at
+both callers. `TOUCHUI_NTE_CITY_PRESERVE_KEYS` selects that developer A/B policy;
+logging does not select the functional implementation.
+
+With `--log`, [city diagnostics](../games/nte/include/nte_city_diagnostics.hpp)
+can observe the validated controller input entry. It forwards the original
+context and bool once, preserving last-error state. Preparation verifies live
+entry bytes; failure is logged without claiming the observer is installed.
+An attempted enable retains its trampoline even on failure. This optional
+observer never reports gameplay success from an input request alone.
+Cache/protection verification failure after publication rejects startup through
+the owned-child failure path; it is not treated as an unavailable observer.
+
+`nte-city-<pid>.log` records the build ID, UTC/tick origin, module size, policy,
+resolved RVAs, native key-check and input enter/return counters, original bool
+exec results, and navigation request/before/after values. Unobserved values use
+256. A pinned writer samples changed counters at a 250 ms polling interval and
+otherwise emits a two-second heartbeat, bounded to one hour/8192 snapshots.
+Concurrent snapshots are observations rather than atomic gameplay-state frames.
+No keyboard text, account credentials or SDK frames are recorded. Diagnostic
+state and any published callbacks remain pinned until process exit.
+
+### Slate configuration
+
 NTE 0.3.1 enables its touch corrections during ordinary startup, with or without
 `--log`. No experimental environment variables or extra game arguments are
 required. The UI Ready result includes validated input configuration. Phone

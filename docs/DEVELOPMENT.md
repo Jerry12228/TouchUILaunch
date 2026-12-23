@@ -262,3 +262,19 @@ host for read-only installed SDK/config checks. This does not test authenticatio
 The public `--nte-region CN|Global` selects the independent SDK host region;
 CN and Global have separate login protocols. See NTE_INTERNALS.md for live
 acceptance status and ownership details.
+
+## Labelled NTE city-skill test kit
+
+From a clean, committed checkout, run
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id>`. It creates new build
+and dist directories, verifies both variants, records source/artifact identities
+and packages a ZIP. Existing kit outputs are rejected. Its verification uses
+owned fixtures; it does not start a real game or perform account authentication.
+
+`TOUCHUI_DIAGNOSTIC_BUILD_ID` is a CMake cache string restricted to letters,
+digits, dots, underscores and hyphens. It is embedded in the launcher and DLL
+and written to opt-in logs. `TOUCHUI_NTE_CITY_PRESERVE_KEYS` defaults ON;
+the kit configures it OFF for A-control and ON for B-native-key. Both variants
+include the same diagnostics and original-input observer. Testers use the
+official relay through the included Run-Test.cmd, then return each variant's
+own log ZIP and result notes. The optional independent SDK host is not included.

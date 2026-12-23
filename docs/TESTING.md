@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are twenty default CTest registrations in
+There are twenty-one default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -68,6 +68,7 @@ There are twenty default CTest registrations in
 | `MemoryReader` | `MemoryReaderTests` | Raw offsets versus RVAs, cross-page reads, BSS slots, owned snapshots, module retention, invalid headers/protection rejection |
 | `NTE` | `NteTests` | Synthetic UE registrations, owner and bool ABI validation, pending/ambiguous metadata, chained unwind, actual atomic and saved-register detours with concurrent callers, early buffer reuse and trampoline lifetime, ownership CAS, allocation/protection/cache failures; real payload worker failure handshake in the owned test process |
 | `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
+| `NTECitySkill` | `NteCitySkillTests` | Swing exec ownership, bool/controller forwarding, exact press/release caller scope, shared native key and ambiguity rejection; actual MinHook callbacks for both native prologues, labelled control behavior, live-byte conflict rollback, passive input forwarding/last-error preservation and bounded diagnostic writer |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
 | `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/PP/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK/PP process rejection and incomplete activation rejection, including quiet activation |
@@ -108,6 +109,11 @@ outside this optional-discovery boundary.
 Separate-constructor pager fixtures use a different synthetic allocation and
 reject invalid shared counts, object adjustment, control-table write and primary
 vtable owner. Captured-module sample checks still perform no hook installation.
+`NteCitySkillTests --sample <RVA-layout module>` separately resolves only the
+native city-skill caller scope. A preserved sample may already have its core
+predicate detoured; this read-only check recovers that predicate's identity from
+the unchanged owner/exec registration and does not validate patched bytes as an
+original entry. Missing swing metadata is explicitly reported as SKIP.
 The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
 game fixture, checks pre-main DLL mapping, verifies outside-installation
 rejection for the new roles, and checks that qualified/excluded child paths
@@ -129,6 +135,14 @@ Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp
 [elevation](../common/windows/tests/elevation_tests.cpp),
 [logging](../launcher/tests/launcher_log_tests.cpp), and
 [memory reader](../games/zzz/tests/memory_tests.cpp).
+
+The NTE city-skill A/B kit is built with
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id>` from a clean committed
+checkout. Both variants run the standard verification suite. They have identical
+diagnostics; A retains the mobile predicate result at the two native key callers,
+while B preserves native swing press/release. Build IDs appear in every NTE log
+and the launcher. The kit's scripts collect selected-file identity and archive
+only its own logs/results. No game is launched by kit construction or its tests.
 
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,

@@ -1,5 +1,6 @@
 #pragma once
 #include "win_util.hpp"
+#include "build_identity.hpp"
 #include <algorithm>
 #include <atomic>
 #include <fstream>
@@ -103,8 +104,9 @@ inline HWND replacement_window() {
 inline DWORD WINAPI write_trace(void* parameter) {
     auto& state=*static_cast<State*>(parameter);
     try {
-        std::ofstream file(state.path,std::ios::trunc);
-        file<<"# Passive own-window input trace. Q=removed from queue; D=call-window hook. Channels can observe the same message.\n"
+        std::ofstream file(state.path,std::ios::binary|std::ios::app);
+        file<<"# Build: "<<touchui::diagnostic_build_id<<"\n"
+            <<"# Passive own-window input trace. Q=removed from queue; D=call-window hook. Channels can observe the same message.\n"
             <<"# T coordinates are Windows hundredths of screen pixels; P coordinates screen pixels; M coordinates message client pixels (wheel uses screen pixels).\n"
             <<"# S=Slate pager callback; B/A=before/after; message=vtable byte slot; id=pointer; flags bytes=enabled,active,state,isTouch (state bits=pressed,dragging,handled); x/y=float delta bits; extra=widget; window=thread ID.\n"
             <<"# L=list move with the S column contract; G=list metric with x=geometry scale float bits, y=scroll-offset float bits.\n"

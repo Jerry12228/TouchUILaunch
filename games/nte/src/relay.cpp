@@ -1,4 +1,5 @@
 #include "nte_relay.hpp"
+#include "build_identity.hpp"
 #include "MinHook.h"
 #include <fstream>
 #include <mutex>
@@ -12,7 +13,7 @@ std::ofstream log;
 std::mutex log_mutex;
 void record(const std::string& message) {
     std::lock_guard lock(log_mutex);
-    if(log.is_open())log<<message<<"\n"<<std::flush;
+    if(log.is_open())log<<"tick="<<GetTickCount64()<<" "<<message<<"\n"<<std::flush;
 }
 BOOL WINAPI create_process(LPCWSTR application,LPWSTR command,LPSECURITY_ATTRIBUTES process_attributes,
     LPSECURITY_ATTRIBUTES thread_attributes,BOOL inherit,DWORD flags,LPVOID environment,LPCWSTR directory,
@@ -68,6 +69,7 @@ void install(HMODULE self,std::unique_ptr<Session> context) {
         std::filesystem::create_directories(folder);
         log.open(folder/(L"nte-relay-"+std::to_wstring(GetCurrentProcessId())+L".log"),std::ios::app);
         loader::require(log.good(),"Cannot create NTE relay log");
+        record(std::string("Build: ")+touchui::diagnostic_build_id+"; relay PID="+std::to_string(GetCurrentProcessId()));
     }
     HMODULE pinned{};
     loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
