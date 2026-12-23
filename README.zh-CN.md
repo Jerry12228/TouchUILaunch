@@ -120,6 +120,12 @@
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
+HD 安装选择 `path_to_root\hd\Client\...\HTGame.exe`，地区 SDK 可位于
+`path_to_root\NTELauncher`，启动时保留所选客户端。SDK 版本兼容性单独校验；
+遇到尚未验证的 SDK，可用 `--nte-official` 走官方登录，此时不带 `--nte-region`。
+手机翻页定位不受支持时，记录原因并保留游戏原生翻页，继续初始化移动 UI。
+实际界面及角色技能仍需进入游戏验证。
+
 ### 明日方舟：终末地
 
 | 参数名 | 必要性 | 功能 | 值 |

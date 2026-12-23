@@ -15,6 +15,7 @@ internal static class IntegrationVerification
         {
             try { action(); } catch (InvalidDataException) { checks++; return; }
             catch (NteGlobalLaunchException) { checks++; return; }
+            catch (FileNotFoundException) { checks++; return; }
             catch (ArgumentException) { checks++; return; }
             throw new InvalidOperationException("Invalid contract accepted.");
         }
@@ -41,7 +42,8 @@ internal static class IntegrationVerification
         var options = new NteHostLaunchOptions(@"D:\测试 Client", "-example=\"two words\"", Region: NteHostRegion.Global);
         Check(NteHostLaunchOptions.Parse(options.ToArguments()) == options);
         Reject(() => NteHostLaunchOptions.Parse(["--game-root", options.GameRoot, "--region", "bad"]));
-        var plan = new NteOverseasLaunchPlan(options.GameRoot, @"D:\测试 Client\HTGame.exe", options.GameArguments, options.Region);
+        var plan = new NteOverseasLaunchPlan(options.GameRoot,
+            Path.Combine(options.GameRoot, NteRegionDefinition.GameExecutableRelativePath), options.GameArguments, options.Region);
         Dictionary<string, string> environment = new()
         {
             ["ArcGameAppId"] = "3000001", ["ArcProcessId"] = "1234", ["ArcMoblieNotify"] = "1234",
@@ -51,6 +53,33 @@ internal static class IntegrationVerification
         Check(!start.UseShellExecute && start.RedirectStandardOutput && start.RedirectStandardError);
         Check(start.Environment["ArcGameMobileSdkType"] == "2" && start.Environment["ArcGameAppId"] == "3000001");
         Check(start.WorkingDirectory == Path.Combine(options.GameRoot, "Client"));
+        string fixtureRoot = Path.Combine(Path.GetTempPath(), "TouchUILaunch.NTE.Layout." + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string legacy = Path.Combine(fixtureRoot, NteRegionDefinition.GameExecutableRelativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(legacy)!); File.WriteAllBytes(legacy, []);
+            Check(NteGameLayout.Resolve(fixtureRoot).GameExecutable == legacy);
+            foreach (string edition in new[] { "hd", "uhd" })
+            {
+                string executable = Path.Combine(fixtureRoot, edition, NteRegionDefinition.GameExecutableRelativePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(executable)!); File.WriteAllBytes(executable, []);
+                var selectedOptions = options with { GameRoot = fixtureRoot, GameExecutable = executable };
+                Check(NteHostLaunchOptions.Parse(selectedOptions.ToArguments()) == selectedOptions);
+                var layout = NteGameLayout.Resolve(fixtureRoot, selectedOptions.GameExecutable);
+                Check(layout.GameExecutable == executable && layout.ClientDirectory == Path.Combine(fixtureRoot, edition, "Client"));
+                var selectedPlan = new NteOverseasLaunchPlan(fixtureRoot, executable, options.GameArguments, options.Region);
+                var selectedStart = selectedPlan.CreateStartInfo("TouchUILaunch.Fixture", "00112233445566778899aabbccddeeff", environment);
+                Check(selectedStart.FileName == executable && selectedStart.WorkingDirectory == layout.ClientDirectory);
+                Check(selectedStart.Environment["GamePlatformPath"] == Path.Combine(fixtureRoot, "NTEGlobal"));
+                Reject(() => NteGameLayout.Resolve(fixtureRoot));
+            }
+            Reject(() => NteGameLayout.Resolve(fixtureRoot, Path.Combine(fixtureRoot, "outside", NteRegionDefinition.GameExecutableRelativePath)));
+            Reject(() => NteGameLayout.Resolve(fixtureRoot, Path.Combine(fixtureRoot, "hd", "HTGame.exe")));
+            Reject(() => NteHostLaunchOptions.Parse(["--game-root", fixtureRoot, "--game-executable", "relative.exe"]));
+            File.Delete(legacy);
+            Reject(() => NteGameLayout.Resolve(fixtureRoot, legacy));
+        }
+        finally { Directory.Delete(fixtureRoot, true); }
         environment.Remove("anchor_w");
         Reject(() => plan.CreateStartInfo("TouchUILaunch.Fixture", "00112233445566778899aabbccddeeff", environment));
         Check(!NteLoginPreferences.DefaultPath.Contains("Collapse", StringComparison.OrdinalIgnoreCase));
@@ -65,8 +94,16 @@ internal static class IntegrationVerification
         var options = new NteHostLaunchOptions(root, Region: region);
         if (region == NteHostRegion.CN)
         {
-            var selected = NteCnSdkCompatibility.LoadAsync(root).GetAwaiter().GetResult();
-            Console.WriteLine("PASS: installed CN SDK profile " + selected.Profile.ProtocolVersion);
+            try
+            {
+                var selected = NteCnSdkCompatibility.LoadAsync(root).GetAwaiter().GetResult();
+                Console.WriteLine("PASS: installed CN SDK profile " + selected.Profile.ProtocolVersion);
+            }
+            catch (NteCnLaunchException error)
+            {
+                Console.Error.WriteLine("FAIL: installed CN SDK profile: " + error.Key + "; no vendor code or authentication executed.");
+                return 1;
+            }
         }
         else
         {

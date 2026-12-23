@@ -100,6 +100,19 @@ interactive Windows error dialogs. This is local to the synthetic test process
 tree; production launcher/game error modes are not changed. Each expected
 failure is printed before execution to identify a stalled step.
 
+NTE layout fixtures cover legacy, HD and UHD paths, exact executable forwarding,
+the selected content's working directory, and ambiguous/outside-layout rejection.
+Pager fixtures cover an unsupported allocation contract returning no correction
+plan while retaining the original callback slots. Installation errors remain
+outside this optional-discovery boundary.
+
+To inspect an installed login plan without starting vendor software, run
+`NteRelayTests --plan <HTGame.exe> <package directory> CN` from the build's
+Release directory. The package must include the login host. The host's
+`--verify-installation <installation root> CN` separately checks SDK profiles
+as file data; an unknown pair returns `CnUnsupportedSdk`. Neither check proves
+real-game UI or authentication support.
+
 Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp),
 [process tests](../common/process/mobile_tests.cpp),
 [touch state](../games/zzz/tests/touch_state_tests.cpp),

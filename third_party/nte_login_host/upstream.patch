@@ -19,13 +19,23 @@
 -            }
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/GameLoginHost.cs
 +++ b/src/Hi3Helper.Plugin.NTE.LoginHost/GameLoginHost.cs
-@@ -41 +41 @@
+@@ -29 +29,2 @@
+-        string executable = Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath);
++        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
++        string executable = layout.GameExecutable;
+@@ -37 +38 @@
+-        var validated = await NteCnSdkCompatibility.LoadAsync(root);
++        var validated = await NteCnSdkCompatibility.LoadAsync(root, executable);
+@@ -41 +42 @@
 -        using Mutex instance = new(false, @"Local\Collapse.NTE.LoginHost." + NteRegionDefinition.CnAppId, out bool created);
 +        using Mutex instance = new(false, @"Local\TouchUILaunch.NTE.LoginHost." + NteRegionDefinition.CnAppId, out bool created);
-@@ -47 +47 @@
+@@ -47 +48 @@
 -        string pipeName = "Collapse.NTE.Login." + Guid.NewGuid().ToString("N");
 +        string pipeName = "TouchUILaunch.NTE.Login." + Guid.NewGuid().ToString("N");
-@@ -67 +67 @@
+@@ -51 +52 @@
+-            WorkingDirectory = Path.Combine(root, "Client"), UseShellExecute = false,
++            WorkingDirectory = layout.ClientDirectory, UseShellExecute = false,
+@@ -67 +68 @@
 -        string logRoot = Path.Combine(Path.GetTempPath(), "Collapse.NTE.LoginHost", Guid.NewGuid().ToString("N"));
 +        string logRoot = Path.Combine(Path.GetTempPath(), "TouchUILaunch.NTE.LoginHost", Guid.NewGuid().ToString("N"));
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/Hi3Helper.Plugin.NTE.LoginHost.csproj
@@ -529,6 +539,12 @@
 +        => PlanAsync(options, progress, token);
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteCnSdkCompatibility.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteCnSdkCompatibility.cs
+@@ -30 +30 @@
+-    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot)
++    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot, string? gameExecutable = null)
+@@ -32 +32 @@
+-        string executable = Path.Combine(gameRoot, NteRegionDefinition.GameExecutableRelativePath);
++        string executable = NteGameLayout.Resolve(gameRoot, gameExecutable).GameExecutable;
 @@ -34,2 +34,2 @@
 -        string pointer = Path.Combine(Path.GetDirectoryName(executable)!, "GameLauncher.config");
 -        foreach (string file in new[] { executable, launcher, pointer })
@@ -632,3 +648,87 @@
 +        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
 +    }
 +
+--- /dev/null
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteGameLayout.cs
+@@ -0,0 +1,46 @@
++using System;
++using System.IO;
++
++namespace Nte.Login;
++
++// The regional SDK belongs to GameRoot; the selected content may live under HD.
++// Keep that exact executable rather than substituting another installed edition.
++internal sealed record NteGameLayout(string ContentRoot, string GameExecutable)
++{
++    internal string ClientDirectory => Path.Combine(ContentRoot, "Client");
++
++    internal static NteGameLayout ForExecutable(string gameRoot, string gameExecutable)
++    {
++        string root = Path.GetFullPath(gameRoot), selected = Path.GetFullPath(gameExecutable);
++        foreach (string edition in new[] { "", "hd", "uhd" })
++        {
++            string content = Path.Combine(root, edition);
++            string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
++            if (executable.Equals(selected, StringComparison.OrdinalIgnoreCase)) return new(content, executable);
++        }
++
++        throw new ArgumentException("Selected NTE client is outside the installed Client layout.");
++    }
++
++    internal static NteGameLayout Resolve(string gameRoot, string? selectedExecutable = null)
++    {
++        string root = Path.GetFullPath(gameRoot);
++        if (selectedExecutable != null)
++        {
++            var layout = ForExecutable(root, selectedExecutable);
++            if (!File.Exists(layout.GameExecutable)) throw new FileNotFoundException("Selected NTE client is missing.", layout.GameExecutable);
++            return layout;
++        }
++        NteGameLayout? found = null;
++        foreach (string edition in new[] { "", "hd", "uhd" })
++        {
++            string content = Path.Combine(root, edition);
++            string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
++            if (!File.Exists(executable)) continue;
++            if (found != null) throw new ArgumentException("Multiple NTE clients installed; specify --game-executable.");
++            found = new(content, executable);
++        }
++
++        return found ?? throw new FileNotFoundException("Installed NTE client is missing.");
++    }
++}
+--- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteGlobalLaunchPlan.cs
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteGlobalLaunchPlan.cs
+@@ -17,0 +18 @@
++        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
+@@ -25,2 +26,2 @@
+-                     Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath),
+-                     Path.Combine(root, Path.GetDirectoryName(NteRegionDefinition.GameExecutableRelativePath)!, "WPGlobalSDK_64.dll")
++                     layout.GameExecutable,
++                     Path.Combine(Path.GetDirectoryName(layout.GameExecutable)!, "WPGlobalSDK_64.dll")
+@@ -41 +42 @@
+-            Path.GetFullPath(Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath)),
++            layout.GameExecutable,
+@@ -81 +82 @@
+-            WorkingDirectory = Path.Combine(GameRoot, "Client"), UseShellExecute = false, RedirectStandardOutput = true,
++            WorkingDirectory = NteGameLayout.ForExecutable(GameRoot, GameExecutable).ClientDirectory, UseShellExecute = false, RedirectStandardOutput = true,
+--- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostLaunchOptions.cs
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostLaunchOptions.cs
+@@ -12 +12 @@
+-    NteHostRegion Region = NteHostRegion.CN, string Language = "zh-CN")
++    NteHostRegion Region = NteHostRegion.CN, string Language = "zh-CN", string? GameExecutable = null)
+@@ -20 +20 @@
+-        return ["--game-root", Path.GetFullPath(GameRoot), "--game-arguments", AdditionalArguments ?? "",
++        List<string> arguments = ["--game-root", Path.GetFullPath(GameRoot), "--game-arguments", AdditionalArguments ?? "",
+@@ -21,0 +22,2 @@
++        if (GameExecutable != null) arguments.AddRange(["--game-executable", Path.GetFullPath(GameExecutable)]);
++        return arguments.ToArray();
+@@ -30 +32 @@
+-            if (arguments[i] is not ("--game-root" or "--game-arguments" or "--priority" or "--priority-boost" or "--region" or "--language") || !fields.TryAdd(arguments[i], arguments[i + 1]))
++            if (arguments[i] is not ("--game-root" or "--game-executable" or "--game-arguments" or "--priority" or "--priority-boost" or "--region" or "--language") || !fields.TryAdd(arguments[i], arguments[i + 1]))
+@@ -43 +45,2 @@
+-        NteHostLaunchOptions options = new(root, fields.GetValueOrDefault("--game-arguments"), boost, priority, region, fields.GetValueOrDefault("--language") ?? "zh-CN");
++        NteHostLaunchOptions options = new(root, fields.GetValueOrDefault("--game-arguments"), boost, priority, region,
++            fields.GetValueOrDefault("--language") ?? "zh-CN", fields.GetValueOrDefault("--game-executable"));
+@@ -49,0 +53 @@
++            GameExecutable != null && (string.IsNullOrWhiteSpace(GameExecutable) || !Path.IsPathFullyQualified(GameExecutable) || GameExecutable.Contains('\0')) ||

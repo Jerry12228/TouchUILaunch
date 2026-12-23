@@ -79,20 +79,23 @@ DWORD WINAPI initialize(void*) {
                 log<<"Passive own-window input trace enabled (bounded; no input replacement).\n"<<std::flush;
             }catch(const std::exception& error){log<<"Input trace unavailable: "<<error.what()<<"\n"<<std::flush;}
         }
-        const auto pager_plan=pager::discover(*module);
-        auto* pager_state=pager::install(module->base,pager_plan);
-        pager::enable_capture_guard(*pager_state);
-        pager_state->initialize_start.store(true,std::memory_order_release);
-        if(log.is_open()) {
-            log<<"Phone paging input installed; table RVA=0x"<<std::hex<<pager_plan.vtable
-                <<"; native capture/release retained. First swipe after opening remains a known limitation.\n"<<std::flush;
-            try {
-                const auto list=pager::discover_list(*module,pager_plan);
-                pager::install_list(module->base,list);
-                log<<"Passive list movement metrics installed; table RVA=0x"<<std::hex<<list.input.vtable
-                    <<"; scroll offset=0x"<<list.scroll_offset<<"; geometry scale=0x"<<list.geometry_scale<<".\n"<<std::flush;
-            }catch(const std::exception& error){log<<"List metrics unavailable: "<<error.what()<<"\n"<<std::flush;}
-        }
+        std::string pager_reason;
+        if(const auto optional_pager=pager::discover_optional(*module,pager_reason)) {
+            const auto& pager_plan=*optional_pager;
+            auto* pager_state=pager::install(module->base,pager_plan);
+            pager::enable_capture_guard(*pager_state);
+            pager_state->initialize_start.store(true,std::memory_order_release);
+            if(log.is_open()) {
+                log<<"Phone paging input installed; table RVA=0x"<<std::hex<<pager_plan.vtable
+                    <<"; native capture/release retained. First swipe after opening remains a known limitation.\n"<<std::flush;
+                try {
+                    const auto list=pager::discover_list(*module,pager_plan);
+                    pager::install_list(module->base,list);
+                    log<<"Passive list movement metrics installed; table RVA=0x"<<std::hex<<list.input.vtable
+                        <<"; scroll offset=0x"<<list.scroll_offset<<"; geometry scale=0x"<<list.geometry_scale<<".\n"<<std::flush;
+                }catch(const std::exception& error){log<<"List metrics unavailable: "<<error.what()<<"\n"<<std::flush;}
+            }
+        } else if(log.is_open())log<<"Phone paging correction unavailable; native paging retained: "<<pager_reason<<"\n"<<std::flush;
         if(log.is_open())log<<"Installed mobile predicates and Touch navigation request. Actual UI/input behavior requires in-game verification.\n"<<std::flush;
         require(SetEvent(ready)!=FALSE,"cannot signal successful installation");
         if(activation.session) {

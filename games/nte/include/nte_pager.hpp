@@ -3,6 +3,7 @@
 #include "nte_input_trace.hpp"
 #include "MinHook.h"
 #include <intrin.h>
+#include <optional>
 
 namespace touchui::nte::pager {
 // Preserve native event arguments and reply buffers. The paging correction
@@ -140,6 +141,10 @@ inline Plan discover(const ModuleImage& module) {
     require(plan.enabled!=plan.active&&plan.pressed>plan.enabled&&plan.pressed>plan.active,
         "pager touch members overlap");
     return plan;
+}
+inline std::optional<Plan> discover_optional(const ModuleImage& module,std::string& reason) {
+    try {auto plan=pager::discover(module);reason.clear();return plan;}
+    catch(const std::exception& error){reason=error.what();return std::nullopt;}
 }
 struct State {
     uintptr_t base{};Plan plan;std::array<bool,8> installed{};

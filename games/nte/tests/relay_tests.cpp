@@ -133,6 +133,7 @@ void run(const fs::path& managed_host={}) {
         fs::copy_file(own,package/L"nte-login-host/Nte.LoginHost.exe");
         const auto plan=login_host_for(client,package);
         check(plan.region==L"Global"&&relay::same_path(plan.root,folder),"global installed layout auto-detected");
+        check(relay::same_path(plan.game,client),"legacy client path is retained by the login plan");
         check(plan.arguments(L"-example=\"a b\"").find(L"--game-arguments")!=std::wstring::npos,"SDK host receives safely quoted game extras");
         fs::create_directory(folder/L"NTELauncher");fs::copy_file(own,folder/L"NTELauncher/NTEGame.exe");
         fs::copy_file(directory/L"LoaderSuccessFixture.dll",folder/L"NTELauncher/WPGameClientSDK_64.dll");
@@ -141,6 +142,23 @@ void run(const fs::path& managed_host={}) {
         check(login_host_for(client,package,L"CN").region==L"CN","CN explicitly selected without starting vendor software");
         rejected=false;try{login_host_for(client,package,L"invalid");}catch(const std::exception&){rejected=true;}
         check(rejected,"unknown direct login region rejected");
+        for(const auto edition:{L"hd",L"uhd"}) {
+            const auto selected=folder/edition/L"Client/WindowsNoEditor/HT/Binaries/Win64/HTGame.exe";
+            fs::create_directories(selected.parent_path());fs::copy_file(own,selected);
+            const auto nested=login_host_for(selected,package,L"CN");
+            check(relay::same_path(nested.root,folder)&&relay::same_path(nested.game,selected),
+                "nested content uses the parent SDK without changing the selected edition");
+            check(nested.arguments(L"").find(elevation::parameters({L"--game-executable",selected.wstring()}))!=std::wstring::npos,
+                "exact selected client path is safely forwarded to the managed host");
+            check(relay::same_path(launcher_for(selected),folder/L"NTEGlobalLauncher.exe"),
+                "official ancestor discovery accepts nested content");
+            rejected=false;try{login_host_for(selected,package);}catch(const std::exception&){rejected=true;}
+            check(rejected,"nested content preserves ambiguous region rejection");
+        }
+        const auto other=folder/L"unrelated/Client/WindowsNoEditor/HT/Binaries/Win64/HTGame.exe";
+        fs::create_directories(other.parent_path());fs::copy_file(own,other);
+        rejected=false;try{login_host_for(other,package,L"CN");}catch(const std::exception&){rejected=true;}
+        check(rejected,"unrecognized content directory does not borrow an ancestor SDK");
     }
     if(!managed_host.empty()) {
         relay::Session session(L"Local\\NteRelayTests.Managed."+std::to_wstring(GetCurrentProcessId()),true);
@@ -199,6 +217,11 @@ void run(const fs::path& managed_host={}) {
 }
 int wmain(int argc,wchar_t** argv) {
     try {
+        if(argc==5&&std::wstring_view(argv[1])==L"--plan") {
+            const auto plan=login_host_for(fs::absolute(argv[2]),fs::absolute(argv[3]),argv[4]);
+            std::wcout<<L"PASS: read-only login plan; SDK root="<<plan.root<<L"; selected game="<<plan.game
+                <<L"; region="<<plan.region<<L"\n";return 0;
+        }
         for(int i=1;i<argc;++i)if(std::wstring_view(argv[i])==L"--fixture") {
             if(i!=1) {
                 check(i==4&&std::wstring_view(argv[1])==L"/Game/LoginAndCreate/Map/Updater/Updater_P"&&

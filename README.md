@@ -122,6 +122,13 @@ Examples:
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
+For an HD installation, select `path_to_root\hd\Client\...\HTGame.exe`.
+The regional SDK can remain in `path_to_root\NTELauncher`; the selected client
+is preserved. SDK version compatibility is checked separately. Use
+`--nte-official` with an unverified SDK; omit `--nte-region` in that mode.
+If phone paging discovery is unsupported, startup retains native paging and
+logs the reason. Visible UI and character skills still require in-game testing.
+
 ### Arknights: Endfield
 
 | Option | Required | Description | Value |

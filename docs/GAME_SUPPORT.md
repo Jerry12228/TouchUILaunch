@@ -251,6 +251,11 @@ for profile coverage and current live results. `--nte-direct` remains an alias
 for the default. An explicit `--nte-launcher` also selects the official route;
 its mode conflicts with `--nte-region` and `--nte-direct`.
 
+HD content may live under `hd/Client` with the regional SDK one level above
+`hd`. Independent login preserves the exact `--game` executable and uses its
+own `Client` working directory. SDK profile checks remain separate from this
+layout detection. Unknown SDK pairs require the explicit official route.
+
 The payload captures the main module once, resolves UE registrations and code
 relationships, waits up to 30 seconds for live reflection caches, and installs
 mobile bool and navigation callbacks. The supplied Global entry uses aligned

@@ -128,11 +128,22 @@ void fixture_leave(uintptr_t widget,uintptr_t event) {
 }
 void pager_tests() {
     PagerFixture f;auto module=f.snapshot();auto plan=pager::discover(module);
+    std::string reason="old failure";
+    const auto optional=pager::discover_optional(module,reason);
+    check(optional&&optional->vtable==plan.vtable&&reason.empty(),"supported pager retains its validated correction plan");
     check(plan.vtable==PagerFixture::table&&plan.size==0x200&&plan.enabled==PagerFixture::enabled&&plan.active==PagerFixture::armed&&
         plan.pressed==PagerFixture::pressed&&plan.touch==PagerFixture::touch&&plan.pointer==PagerFixture::pointer&&
         plan.delta==16&&plan.drag_flags==0x132&&plan.capture_query==0x4a00&&plan.capture_return==0x451f&&
         plan.weak_offset==0x144&&plan.start_delegate==0x30&&plan.weak_valid==0x4c00&&plan.weak_resolve==0x4c10&&plan.broadcast_start==0x4c20,
         "pager fields and table are derived from construction and touch handlers");
+    {
+        PagerFixture bad;bad.put<uint32_t>(0x4201,0);bad.finish();auto image=bad.snapshot();
+        const auto before=bad.live<uintptr_t>(PagerFixture::table+0xe8);
+        check(!pager::discover_optional(image,reason)&&reason=="NTE: pager allocation size was not validated",
+            "unsupported pager allocation degrades with the exact discovery reason");
+        check(bad.live<uintptr_t>(PagerFixture::table+0xe8)==before,
+            "skipped pager discovery leaves native callbacks unchanged");
+    }
     {
         PagerFixture bad;bad.text(PagerFixture::type_name,"OtherPagerType");bad.finish();auto image=bad.snapshot();
         rejects([&]{pager::discover(image);},"missing pager type rejected");

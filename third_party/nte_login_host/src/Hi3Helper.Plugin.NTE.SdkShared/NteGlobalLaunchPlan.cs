@@ -15,6 +15,7 @@ internal sealed record NteOverseasLaunchPlan(string GameRoot, string GameExecuta
     {
         NteOverseasRegion region = NteOverseasRegion.From(options.Region);
         string root = Path.GetFullPath(options.GameRoot);
+        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
         string platform = Path.Combine(root, region.LauncherDirectory);
         string config = Path.Combine(platform, "Config", "Config.ini");
         foreach (string file in new[]
@@ -22,8 +23,8 @@ internal sealed record NteOverseasLaunchPlan(string GameRoot, string GameExecuta
                      config, Path.Combine(platform, region.Installation.LauncherExecutable),
                      Path.Combine(platform, "WPGameClientSDK_64.dll"),
                      Path.Combine(platform, "ResData", region.AppId + ".dat"),
-                     Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath),
-                     Path.Combine(root, Path.GetDirectoryName(NteRegionDefinition.GameExecutableRelativePath)!, "WPGlobalSDK_64.dll")
+                     layout.GameExecutable,
+                     Path.Combine(Path.GetDirectoryName(layout.GameExecutable)!, "WPGlobalSDK_64.dll")
                  })
             if (!File.Exists(file))
                 throw new NteGlobalLaunchException("GlobalFilesMissing");
@@ -38,7 +39,7 @@ internal sealed record NteOverseasLaunchPlan(string GameRoot, string GameExecuta
         }
 
         return new(root,
-            Path.GetFullPath(Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath)),
+            layout.GameExecutable,
             CreateGameArguments(options), options.Region);
     }
 
@@ -78,7 +79,7 @@ internal sealed record NteOverseasLaunchPlan(string GameRoot, string GameExecuta
         string platform = Path.Combine(GameRoot, region.LauncherDirectory);
         ProcessStartInfo start = new(GameExecutable, GameArguments)
         {
-            WorkingDirectory = Path.Combine(GameRoot, "Client"), UseShellExecute = false, RedirectStandardOutput = true,
+            WorkingDirectory = NteGameLayout.ForExecutable(GameRoot, GameExecutable).ClientDirectory, UseShellExecute = false, RedirectStandardOutput = true,
             RedirectStandardError = true
         };
         foreach (string key in new[]

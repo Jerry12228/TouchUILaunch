@@ -125,10 +125,12 @@ propagating to further children.
 
 NTE 0.3.1 enables its touch corrections during ordinary startup, with or without
 `--log`. No experimental environment variables or extra game arguments are
-required. The UI Ready result includes validated input configuration and phone
-paging installation. Failure of required discovery/installation uses the
-coordinator's existing owned-child cleanup. Optional recording does not select
-another touch implementation.
+required. The UI Ready result includes validated input configuration. Phone
+paging discovery is optional: an unsupported static contract is logged and
+leaves native paging unchanged. Installation runs only after complete discovery;
+installation failure still uses the coordinator's owned-child cleanup rather
+than continuing with partially published hooks. Optional recording does not
+select another touch implementation.
 
 [input configuration](../games/nte/include/nte_input.hpp) uses the same immutable
 main-module capture as UI discovery. It locates the UTF-16 configuration names,
@@ -236,6 +238,12 @@ CN runs, but does not prove every intermittent `MH_ERROR_MEMORY_ALLOC` is fixed.
 starts the bundled self-contained `nte-login-host/Nte.LoginHost.exe`, rather
 than bare HTGame. `nte_login_host.hpp` resolves the exact installed Client
 layout and region before elevation; ambiguous installations require a region.
+The legacy `Client/.../HTGame.exe` layout and nested `hd/Client/...` or
+`uhd/Client/...` content share the regional SDK in the installation root. The
+native plan passes that root and the exact selected executable separately;
+the managed host uses the selected edition's `Client` working directory.
+It never substitutes another installed edition. Without an explicit executable,
+multiple installed editions are rejected. Nested UHD has fixture coverage only.
 The optional component is built with `scripts/build.ps1 -NteLoginHost` and
 verified with `scripts/test.ps1 -NteLoginHost`.
 
@@ -274,6 +282,9 @@ the runtime still rejects any mismatched pair or registration version. This is
 an SDK compatibility table and is not used by the touch UI memory resolver.
 CN retains upstream's separately verified 2.0.8/2.0.9 pairs. The CN backend is
 resolved from NTELauncher rather than a potentially stale GameLauncher.config.
+The installed CN 1.6.6 pair inspected on 2026-12-23 matches neither supported
+profile. Correcting the HD path does not establish independent SDK support;
+use the explicit official relay for live testing until a profile is verified.
 
 ### Verification and live acceptance
 

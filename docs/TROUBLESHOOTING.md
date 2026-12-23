@@ -154,6 +154,20 @@ phase and failure keys, not account files. `sdk-environment-acknowledged`,
 Use `--nte-official` for the official relay while an SDK profile is unverified
 or unsupported. There is no automatic fallback to a different login route.
 
+`Selected NTE region's installed SDK files are missing` at argument validation
+precedes game creation. Older builds incorrectly looked under `hd/NTELauncher`
+for `hd/Client` installations. The current layout plan keeps the SDK root and
+selected client executable separate. A later `CnUnsupportedSdk` is a distinct
+SDK profile rejection; the inspected CN 1.6.6 pair is unverified. Use
+`--NTE --nte-official --game <selected HTGame.exe> --log`, omitting
+`--nte-region`, to test the official login route.
+
+`pager allocation size was not validated` means the static phone-paging
+contract was not accepted, as reported in issue #8 for Global 1.6.4. Discovery
+failure now logs `Phone paging correction unavailable; native paging retained`
+and permits mobile UI initialization to finish. No pager hooks are installed
+in that case. A failure during actual pager installation remains fatal.
+
 `native bool prologue is unsupported` occurs after DLL mapping, during UI
 discovery. Its RVA and bounded `entry` bytes identify an unrecognized native
 entry, not an injection failure. Current support handles the observed Global

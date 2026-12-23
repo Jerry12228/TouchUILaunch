@@ -26,7 +26,8 @@ internal sealed class GameLoginHost(NteHostLaunchOptions options, LoginWindow wi
 
     internal async Task<bool> RunAsync()
     {
-        string executable = Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath);
+        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
+        string executable = layout.GameExecutable;
         if (!File.Exists(executable)) throw new NteCnLaunchException("CnFilesMissing");
         foreach (string name in new[] { "HTGame", "NTEGame", "NTEBrowser", "NTEUpdate", "NTELauncher" })
         {
@@ -34,7 +35,7 @@ internal sealed class GameLoginHost(NteHostLaunchOptions options, LoginWindow wi
             try { if (running.Length != 0) throw new NteCnLaunchException("CnClientRunning"); }
             finally { foreach (Process process in running) process.Dispose(); }
         }
-        var validated = await NteCnSdkCompatibility.LoadAsync(root);
+        var validated = await NteCnSdkCompatibility.LoadAsync(root, executable);
         compatibility = validated.Profile;
         NteHostStartupDiagnostics.Phase("compatibility-accepted");
         string sdkPath = validated.BridgePath;
@@ -48,7 +49,7 @@ internal sealed class GameLoginHost(NteHostLaunchOptions options, LoginWindow wi
         using NamedPipeServerStream pipe = new(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         ProcessStartInfo start = new(executable, options.GameArguments)
         {
-            WorkingDirectory = Path.Combine(root, "Client"), UseShellExecute = false,
+            WorkingDirectory = layout.ClientDirectory, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
         start.Environment["ArcGameP"] = pipeName;

@@ -12,6 +12,9 @@ The original refs clone is unchanged.
   Runtime registration still checks the selected version/application/owned PID.
   Static configuration/profile checks are not live authentication acceptance.
 - Resolves CN SDK under NTELauncher instead of a stale GameLauncher.config path.
+- Separates the regional SDK root from the exact selected game executable for
+  nested HD/UHD content. Uses that edition's Client working directory; rejects
+  ambiguous or outside-layout selections. SDK profile checks remain strict.
 - Isolates storage, object names and DPAPI/Hello identifiers to TouchUILaunch.
   No existing official or Collapse account storage is imported.
 - Disables official-launch preference, region file switching and native NTE.dll

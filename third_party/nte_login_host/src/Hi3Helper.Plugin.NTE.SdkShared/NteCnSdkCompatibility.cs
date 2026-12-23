@@ -27,9 +27,9 @@ internal sealed record NteCnSdkCompatibility(string LauncherSha256, string Bridg
         => Profiles.SingleOrDefault(p => p.LauncherSha256.Equals(launcherSha256, StringComparison.OrdinalIgnoreCase) &&
             p.BridgeSha256.Equals(bridgeSha256, StringComparison.OrdinalIgnoreCase)) ?? throw new NteCnLaunchException("CnUnsupportedSdk");
 
-    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot)
+    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot, string? gameExecutable = null)
     {
-        string executable = Path.Combine(gameRoot, NteRegionDefinition.GameExecutableRelativePath);
+        string executable = NteGameLayout.Resolve(gameRoot, gameExecutable).GameExecutable;
         string launcher = Path.Combine(gameRoot, NteRegionDefinition.CN.LauncherDirectory, NteRegionDefinition.CN.LauncherExecutable);
         string bridge = Path.Combine(gameRoot, NteRegionDefinition.CN.LauncherDirectory, "WPGameClientSDK_64.dll");
         foreach (string file in new[] { executable, launcher, bridge })
