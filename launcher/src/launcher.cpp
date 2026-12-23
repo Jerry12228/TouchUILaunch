@@ -175,6 +175,7 @@ int wmain(int argc,wchar_t** argv) {
         if(*selected==game::Kind::NTE&&nte_use_official) {
             nte_launcher=touchui::nte::launcher_for(game,nte_launcher);
             touchui::nte::installation_root(game,nte_launcher);
+            if(log_enabled)std::wcout<<L"NTE official launcher: "<<nte_launcher<<L"\n";
             touchui::nte::require_launcher_stopped();
         }
         if(*selected==game::Kind::NTE&&!nte_use_official) {

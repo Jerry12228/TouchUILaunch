@@ -229,6 +229,9 @@ launcher children and loads the game DLL before its main thread resumes.
 `--nte-launcher <exe>` selects an explicit x64 official launcher if ancestor
 search cannot find it. It is accepted with `--NTE` only. NTE's `--extra` is
 passed to that official launcher; its internal game arguments are preserved.
+CN auto-discovery prefers the installed `NTELauncher.exe` bootstrap. The relay
+also follows known regional updater executables inside this installation,
+covering bootstrap/update/game-launcher handoffs before the exact selected game.
 
 The game worker then waits for `UnrealWindow` (120 seconds) and live reflection
 initialization (30 seconds). Only UI Ready releases the newly created tree.
@@ -255,6 +258,11 @@ HD content may live under `hd/Client` with the regional SDK one level above
 `hd`. Independent login preserves the exact `--game` executable and uses its
 own `Client` working directory. SDK profile checks remain separate from this
 layout detection. Unknown SDK pairs require the explicit official route.
+
+CN 1.6.6 HD official-relay startup, mobile UI selection and basic touch were
+user-confirmed on 2026-12-23. This session retained native paging after optional
+discovery failed. The issue #8 character-specific city skill/button remains
+unresolved; see [the acceptance record](NTE_INTERNALS.md#cn-166-hd-official-relay-acceptance--2026-12-23).
 
 The payload captures the main module once, resolves UE registrations and code
 relationships, waits up to 30 seconds for live reflection caches, and installs

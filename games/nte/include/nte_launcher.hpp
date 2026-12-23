@@ -11,15 +11,15 @@ inline std::filesystem::path launcher_for(const std::filesystem::path& game,cons
     auto launcher=requested;
     if(launcher.empty()) {
         for(auto folder=game.parent_path();folder!=folder.root_path();folder=folder.parent_path()) {
-            for(const auto name:{L"NTEGlobalLauncher.exe",L"NTEGlobalGame.exe",L"NTEGame.exe",
-                L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTEGame.exe"}) {
+            for(const auto name:{L"NTEGlobalLauncher.exe",L"NTELauncher.exe",L"NTEGlobalGame.exe",L"NTEGame.exe",
+                L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTELauncher.exe",L"NTELauncher/NTEGame.exe"}) {
                 if(std::filesystem::is_regular_file(folder/name)){launcher=folder/name;break;}
             }
             if(!launcher.empty())break;
         }
     }
     loader::require(!launcher.empty()&&std::filesystem::is_regular_file(launcher)&&relay::launcher_name(launcher),
-        "Official NTE launcher not found; specify --nte-launcher <NTEGlobalLauncher.exe or NTEGlobalGame.exe>");
+        "Official NTE launcher not found; specify --nte-launcher <NTELauncher.exe, NTEGlobalLauncher.exe or regional game launcher>");
     // Validate before UAC. No executing the file to discover its architecture.
     std::ifstream file(launcher,std::ios::binary);IMAGE_DOS_HEADER dos{};IMAGE_NT_HEADERS64 nt{};
     file.read(reinterpret_cast<char*>(&dos),sizeof(dos));

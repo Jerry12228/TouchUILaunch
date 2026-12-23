@@ -162,6 +162,15 @@ SDK profile rejection; the inspected CN 1.6.6 pair is unverified. Use
 `--NTE --nte-official --game <selected HTGame.exe> --log`, omitting
 `--nte-region`, to test the official login route.
 
+`No game launch observed from owned NTE launcher within 5 min` means the relay
+never transferred the selected game's creation handle; it does not establish
+that no game ran outside the instrumented chain. Compare the controller's
+`NTE official launcher` path and the bridge's own image with each new child's
+path/classification. CN starts from its installed `NTELauncher.exe` when present
+and follows regional updater handoffs. Old builds started `NTEGame.exe`
+directly and did not cover the bootstrap/update roles. Existing processes
+remain outside this ownership scope.
+
 `pager allocation size was not validated` means the static phone-paging
 contract was not accepted, as reported in issue #8 for Global 1.6.4. Discovery
 failure now logs `Phone paging correction unavailable; native paging retained`

@@ -105,6 +105,10 @@ the selected content's working directory, and ambiguous/outside-layout rejection
 Pager fixtures cover an unsupported allocation contract returning no correction
 plan while retaining the original callback slots. Installation errors remain
 outside this optional-discovery boundary.
+The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
+game fixture, checks pre-main DLL mapping, verifies outside-installation
+rejection for the new roles, and checks that qualified/excluded child paths
+are logged without command-line arguments.
 
 To inspect an installed login plan without starting vendor software, run
 `NteRelayTests --plan <HTGame.exe> <package directory> CN` from the build's
@@ -112,6 +116,8 @@ Release directory. The package must include the login host. The host's
 `--verify-installation <installation root> CN` separately checks SDK profiles
 as file data; an unknown pair returns `CnUnsupportedSdk`. Neither check proves
 real-game UI or authentication support.
+`NteRelayTests --official-plan <HTGame.exe>` separately checks the installed
+official executable and common installation root without creating a process.
 
 Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp),
 [process tests](../common/process/mobile_tests.cpp),

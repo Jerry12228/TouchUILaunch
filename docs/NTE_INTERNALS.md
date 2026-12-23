@@ -54,7 +54,9 @@ mapped, a normal `RtlExitUserThread` bootstrap initializes the process loader.
 No executable remote stub is used by this relay path.
 
 The same DLL has a bridge role in `NTEGlobalLauncher.exe`, `NTEGlobalGame.exe`,
-and `NTEGame.exe`, restricted to the configured installation directory. A pinned
+`NTEGame.exe`, `NTELauncher.exe`, `NTEUpdate.exe` and `NTEGlobalUpdate.exe`,
+restricted to the configured installation directory. CN discovery prefers its
+installed `NTELauncher.exe` bootstrap to starting `NTEGame.exe` directly. A pinned
 MinHook v1.3.4 trampoline intercepts `kernel32!CreateProcessW`. It calls the
 original with `CREATE_SUSPENDED`, classifies the actual new child's full path,
 and propagates the DLL to qualifying launcher children or the exact configured
@@ -120,6 +122,13 @@ failure is reported without live code restoration. The controller retains failur
 cleanup until UI Ready. The DLL remains pinned
 in launcher processes; after coordination ends its hook forwards calls without
 propagating to further children.
+
+With logging enabled, the controller reports the selected official executable.
+Each bridge records its own image and every newly created child's PID, full
+image path and launcher/game/excluded classification. Child command lines and
+SDK frames are not logged. Excluded children still receive no DLL. This
+distinguishes an unrecognized intermediate process from no observed creation;
+the five-minute timeout alone does not prove that no game ran elsewhere.
 
 ## Native touch and mouse fallback
 
@@ -298,6 +307,38 @@ handle transfer. Synthetic entry-hook tests cover both atomic Global publication
 and saved-register detours with concurrent callers, competing hook ownership,
 pre-enable rollback and post-publication failure lifetime. The full optional
 host suite also checks embedded resources without authenticating.
+
+### CN 1.6.6 HD official-relay acceptance — 2026-12-23
+
+After the first retest timed out with no relayed game handle, the CN path was
+changed to prefer the installed `NTELauncher.exe` bootstrap and to include the
+known regional bootstrap/updater roles. The next owned session recorded:
+
+```text
+TouchUILaunch.exe (elevated controller PID 142540)
+  -> NTELauncher.exe (PID 11088, bridge Ready)
+     -> NTEGame.exe (PID 145404, bridge Ready)
+        -> NTEUpdate.exe (PID 171092, bridge Ready)
+        -> hd/Client/.../HTGame.exe (PID 53244, UI Ready)
+```
+
+The game worker resolved its native predicate at RVA `0x91E3570` and navigation
+slot at `0xF1DCA18`, installed the saved-register detour and enabled duplicate-
+mouse filtering on window thread 52804 while preserving fallback `1`. Pager
+discovery rejected the allocation contract; the optional path retained native
+paging and reached Ready. These RVAs are evidence for this run, not production
+lookup values.
+
+After resource verification, the user confirmed: “正常启动了，UI切换成功，触控正常”.
+This accepts startup, mobile UI selection and basic touch for this CN HD
+official-relay session. It does not establish independent login SDK support,
+UHD/Global compatibility, paging correction or a detailed gesture checklist.
+The issue #8 character-specific city skill/button remains unresolved; no
+character HUD or skill input mapping was changed.
+
+The local test package is `dist/nte-cn-1.6.6-relay-testing/`; its own launcher,
+relay and game logs record this chain. The earlier
+`dist/nte-cn-1.6.6-testing/` timeout is a separate failed attempt.
 
 ### Accepted live scenarios — 2026-11-27
 

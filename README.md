@@ -126,8 +126,12 @@ For an HD installation, select `path_to_root\hd\Client\...\HTGame.exe`.
 The regional SDK can remain in `path_to_root\NTELauncher`; the selected client
 is preserved. SDK version compatibility is checked separately. Use
 `--nte-official` with an unverified SDK; omit `--nte-region` in that mode.
+CN official mode selects the installed `NTELauncher.exe` bootstrap when present
+and keeps the bridge through its regional updater and game launcher.
 If phone paging discovery is unsupported, startup retains native paging and
 logs the reason. Visible UI and character skills still require in-game testing.
+CN 1.6.6 HD official-relay startup, mobile UI and basic touch were user-confirmed
+on 2026-12-23. The character-specific city skill reported in issue #8 remains unresolved.
 
 ### Arknights: Endfield
 
