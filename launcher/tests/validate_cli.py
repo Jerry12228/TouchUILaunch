@@ -55,8 +55,10 @@ def main():
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout'):
             assert removed not in result.stdout
+        assert b'--PBZ' not in result.stdout and b'--pbz-' not in result.stdout
 
-    for options in (['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
+    for options in (['--PBZ'], ['--ZZZ', '--pbz-ui-platform'],
+                    ['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
                     ['--SR', '--zzz-button-layout'], ['--WW', '--zzz-button-layout'],
                     ['--ZZZ', '--zzz-button-layout', '--zzz-button-layout'],
                     ['--status'], ['--disable'], ['--enable'], ['--pid', '12345'],

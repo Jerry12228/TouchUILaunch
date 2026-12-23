@@ -1,7 +1,7 @@
 # Nexus Anima experimental UI selection
 
 `--NA --game <NexusAnima.exe> --log` requests the candidate mobile UI layout.
-This is a sample-bound experiment on `codex/na-touch-ui`. Visible mobile HUD,
+This is a sample-bound experiment released from `master`. Visible mobile HUD,
 movement, camera control, multitouch and streaming have not received live
 acceptance. Ready means only that the original UI setter returned normally
 and its platform key read back as `1` on the game window thread.
@@ -122,14 +122,13 @@ An optional explicitly supplied external sample is checked read-only:
 It compares PE identity and all three anchors without loading/executing the
 sample. This does not establish successful live injection or UI switching.
 
-On 2026-12-23 the Release build/package completed, all 22 default CTest cases
-passed, the CLI suite passed 394 checks, and the memory-boundary check passed.
-NA's owned test executable passed 69 checks, and the supplied sample passed
-14 read-only checks. The first full run exposed a missing NA include root in
-the boundary-check tool; that root was added and the remaining check rerun
-successfully. Optional ZZZ/SR/GI samples and the NTE SDK host were not tested.
-No real game was launched; the supplied NA directory contained the module
-and IDA files rather than a runnable client executable.
+The 0.7 release is assembled from the existing master baseline plus NA;
+the unrelated Silver Palace development code and commit are excluded.
+Actual release verification counts and archive checks are recorded in
+the release notes and release.json. NA's development fixtures passed 69
+checks and the supplied sample passed 14 read-only checks; these do not
+constitute live acceptance. No real game was launched because the developer
+does not have closed-beta access.
 
 For manual acceptance, exit the game, run `--NA --game <installed
 NexusAnima.exe> --log`, and retain both launcher and `na-<pid>.log` logs. Record
