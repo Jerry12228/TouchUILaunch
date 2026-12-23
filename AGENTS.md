@@ -19,6 +19,9 @@ a stale description.
 - `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP worker dispatch.
 - `games/{gi,sr,ww,zzz,nte,ef,ak,pp}/` owns game behavior; ZZZ includes discovery and the DLL
   touch bridge. Keep game signatures out of the launcher.
+- `games/na/` owns the sample-bound NA UI experiment. Preserve window-thread
+  native calls, real setter readback and the distinction from visible HUD success;
+  see [NA internals](docs/NA_INTERNALS.md).
 - `common/` contains Windows, binary, process, and test helpers. Keep new shared
   utilities independent of game modules; existing process-layer coupling is
   documented in [Architecture](docs/ARCHITECTURE.md#current-dependencies-and-maintenance-direction).

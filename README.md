@@ -169,6 +169,20 @@ Example:
 .\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 ```
 
+### Nexus Anima (experimental)
+
+```powershell
+.\TouchUILaunch.exe --NA --game "path_to_root\NexusAnima.exe" --log
+```
+
+Exit the game first and keep the shared DLL beside the launcher. This preview
+tests candidate UI platform key `1` through the game's original setter on its
+window thread. It accepts only the preserved sample's module layout. Ready
+confirms setter return and key readback; visible mobile HUD and touch input
+remain unverified. Input control mode and native touch routing are preserved.
+Run normally without the tool after exiting for comparison. See
+[NA implementation and acceptance](docs/NA_INTERNALS.md).
+
 ### Notes
 
 1. Exit the selected game before launching; for NTE, also exit the official launcher.

@@ -36,7 +36,8 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/nte/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ef/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/na/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
 target_compile_options(Hde64 PRIVATE /W0)
@@ -69,7 +70,7 @@ target_link_libraries(TouchUIWW INTERFACE TouchUIHeaders)
 
 add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
-  games/ak/src/payload.cpp games/pp/src/payload.cpp)
+  games/ak/src/payload.cpp games/pp/src/payload.cpp games/na/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
 target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
@@ -145,6 +146,9 @@ add_dependencies(PetitPlanetTests PPApiFixture)
 add_executable(PetitPlanetPointerTests games/pp/tests/pp_pointer_tests.cpp)
 target_link_libraries(PetitPlanetPointerTests PRIVATE TouchUIHeaders MinHook user32)
 
+add_executable(NexusAnimaTests games/na/tests/na_tests.cpp)
+target_link_libraries(NexusAnimaTests PRIVATE TouchUIHeaders MinHook user32)
+
 foreach(fixture IN ITEMS Success Reject Slow)
   add_library(Loader${fixture}Fixture SHARED common/process/tests/loader_test_dll.cpp)
   target_link_libraries(Loader${fixture}Fixture PRIVATE TouchUIHeaders)
@@ -156,6 +160,8 @@ target_link_libraries(LoaderTests PRIVATE TouchUIHeaders RemoteLoaderStubs psapi
 add_dependencies(LoaderTests LoaderSuccessFixture LoaderRejectFixture LoaderSlowFixture)
 
 enable_testing()
+add_test(NAME NexusAnima COMMAND NexusAnimaTests)
+set_tests_properties(NexusAnima PROPERTIES TIMEOUT 30)
 add_test(NAME ButtonLayout COMMAND ButtonLayoutTests)
 add_test(NAME GITouch COMMAND GITouchTests)
 set_tests_properties(GITouch PROPERTIES TIMEOUT 30)
