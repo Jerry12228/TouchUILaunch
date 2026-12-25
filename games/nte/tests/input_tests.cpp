@@ -393,6 +393,23 @@ void window_thread_test() {
     check(records.find("# initial_window=")!=std::string::npos&&records.find("# rebind_window=")!=std::string::npos&&
         records.find("# stopped=requested")!=std::string::npos,"trace records window rebinding and an explicit termination reason");
 }
+void key_trace_tests() {
+    input_trace::State state;
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_SHIFT,0x002a0001);
+    input_trace::inspect(state,'D',nullptr,WM_KEYUP,VK_LSHIFT,static_cast<LPARAM>(0xc02a0001u));
+    input_trace::inspect(state,'Q',nullptr,WM_SYSKEYDOWN,0x57,0x00110001);
+    input_trace::inspect(state,'D',nullptr,WM_SYSKEYUP,0x57,static_cast<LPARAM>(0xc0110001u));
+    check(state.count==4&&state.records[0].kind=='K'&&state.records[0].id==VK_LSHIFT&&
+        state.records[1].flags==0xc02a0001u&&state.records[2].id==0x57&&state.records[3].channel=='D',
+        "only Left Shift/W keyboard edges retain raw transition bits and Q/D provenance");
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_SHIFT,0x00360001);
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_RSHIFT,0x00360001);
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,0x41,0x001e0001);
+    input_trace::inspect(state,'Q',nullptr,WM_CHAR,0x57,0);
+    check(state.count==4,"Right Shift, other keys and WM_CHAR never enter the diagnostic trace");
+    state.stop=true;input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,0x57,0x00110001);
+    check(state.count==4,"keyboard observer respects the existing stop limit");
+}
 void sample(const std::filesystem::path& path) {
     std::ifstream file(path,std::ios::binary|std::ios::ate);require(file.good(),"cannot open captured module");
     const auto length=file.tellg();require(length>=4096&&length<=0x40000000,"invalid captured module size");
@@ -412,7 +429,7 @@ void sample(const std::filesystem::path& path) {
 int wmain(int argc,wchar_t** argv) {
     try {
         if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2]);return 0;}
-        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();pager_tests();list_tests();window_thread_test();
+        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();pager_tests();list_tests();key_trace_tests();window_thread_test();
         std::cout<<"PASS: "<<checks<<" NTE input configuration checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}
 }

@@ -59,6 +59,8 @@ add_library(GIMobileStubs STATIC games/gi/src/gi_stubs.asm)
 target_link_libraries(GIMobileStubs PUBLIC TouchUIHeaders)
 add_library(SRMobileStubs STATIC games/sr/src/sr_stubs.asm)
 target_link_libraries(SRMobileStubs PUBLIC TouchUIHeaders)
+add_library(NteCityStubs STATIC games/nte/src/city_probe.asm games/nte/src/city_probe_dispatch.cpp)
+target_link_libraries(NteCityStubs PUBLIC TouchUIHeaders)
 
 add_library(TouchUIZZZDiscovery INTERFACE)
 target_link_libraries(TouchUIZZZDiscovery INTERFACE TouchUIHeaders Hde64)
@@ -77,11 +79,11 @@ add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
   games/ak/src/payload.cpp games/pp/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
-target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
+target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs NteCityStubs user32 psapi comctl32)
 target_compile_definitions(TouchUILaunchPayload PRIVATE TOUCHUI_NTE_CITY_PRESERVE_KEYS=$<BOOL:${TOUCHUI_NTE_CITY_PRESERVE_KEYS}>)
 
 add_library(TouchUINTE INTERFACE)
-target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64)
+target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64 NteCityStubs)
 
 add_executable(TouchUILaunch launcher/src/launcher.cpp)
 target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW user32 bcrypt shell32 advapi32 ole32 wintrust version)

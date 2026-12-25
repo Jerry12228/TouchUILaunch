@@ -9,6 +9,9 @@ namespace touchui::nte::city_skill {
 // verified predicate callers. Character/state eligibility stays in the game.
 struct Site {
     uintptr_t call{},return_site{};std::array<uint8_t,16> bytes{};
+    int key_base{dx::none};int32_t key_displacement{};uintptr_t compare{};
+    std::array<uint8_t,16> compare_bytes{};
+    uintptr_t eligibility{},eligibility_return{};
 };
 struct Plan {
     uintptr_t bridge{},input{},key{};std::array<Site,2> sites{};
@@ -97,14 +100,41 @@ inline Plan discover(const ModuleImage& module,const touchui::nte::Plan& core,Di
         const auto desktop=instructions(module,body[i-3].relative(image),16);
         require(desktop.size()==2&&desktop[0].h.opcode==0xb0&&desktop[0].imm()==1&&desktop[1].ret(),
             "city-skill desktop gate is not the observed true leaf");
-        std::vector<uintptr_t> key;
+        std::vector<uintptr_t> key;Site site;
         for(size_t n=i+3;n+2<body.size();++n)if(body[n].mov_load()&&body[n].reg()==1&&body[n].base()==dx::rip) {
             const auto& compare=body[n+1];const auto& branch=body[n+2];
             if(compare.h.opcode==0x39&&compare.h.rex_w&&compare.reg()==1&&compare.base()>=0&&
-                branch.condition(5)&&branch.relative(image)==skip.relative(image))key.push_back(body[n].storage(image));
+                branch.condition(5)&&branch.relative(image)==skip.relative(image)) {
+                key.push_back(body[n].storage(image));
+                // Only nonvolatile bases survive the predicate call. Nothing
+                // may change the base between that call and the comparison.
+                const auto base=compare.base();
+                bool stable=compare.index()==dx::none&&(base==3||base==5||base==6||base==7||base>=12);
+                for(size_t j=i+3;j<n;++j)stable=stable&&body[j].nop();
+                if(stable) {
+                    site.key_base=base;site.key_displacement=compare.disp();site.compare=compare.at;
+                    const auto bytes=image.view(compare.at,site.compare_bytes.size());
+                    std::copy(bytes.begin(),bytes.end(),site.compare_bytes.begin());
+                }
+                // This optional observer is a single-argument bool gate. Keep
+                // it unavailable unless the whole path to InputSwing matches.
+                if(pressed&&n+9==body.size()-1&&body[n+3].mov(1,body[n+3].rm(),true)&&
+                    body[n+4].call()&&body[n+5].test(0,true)&&body[n+6].condition(4)&&
+                    body[n+6].relative(image)==skip.relative(image)) {
+                    const auto target=body[n+4].relative(image);
+                    try {if(module.function_start(target)==target) {
+                        const auto prefix=linear_until(module,target,target+12);
+                        if(prefix.size()==4&&prefix[0].push()&&prefix[0].stack_reg()==3&&
+                            prefix[1].stack_adjust(true)&&prefix[1].imm()==0x20&&prefix[2].mov(3,1,true)&&
+                            prefix[3].test(1)&&prefix[3].h.rex_w) {
+                            site.eligibility=target;site.eligibility_return=body[n+4].next();
+                        }
+                    }}catch(const std::exception&){} // Diagnostics never selects the city behavior.
+                }
+            }
         }
         require(key.size()==1&&key[0]%8==0&&module.data(key[0],8,true),"city-skill native key comparison is unsupported");
-        keys.insert(key[0]);Site site;site.call=body[i].at;site.return_site=body[i].next();
+        keys.insert(key[0]);site.call=body[i].at;site.return_site=body[i].next();
         const auto bytes=image.view(site.call,site.bytes.size());std::copy(bytes.begin(),bytes.end(),site.bytes.begin());
         candidates[pressed?0:1].push_back(site);
         trace_note(trace,[&]{return std::string(pressed?"press":"release")+" caller RVA="+address(start)+
@@ -125,7 +155,13 @@ inline std::optional<Plan> discover_optional(const ModuleImage& module,const tou
 }
 struct State {
     std::array<uintptr_t,2> returns{};bool preserve{true};std::array<std::atomic<uint64_t>,2> calls{};
+    uintptr_t key{};std::array<Site,2> sites{};std::atomic<bool> observe_keys{};
+    std::array<std::atomic<uint64_t>,2> match{},mismatch{},unreadable{};
+    std::array<std::atomic<uint64_t>,2> expected_zero{};
 };
+// Shared with city_probe.asm. Only the eight nonvolatile GPR slots are read.
+struct NativeRegisters {uintptr_t caller{};std::array<uintptr_t,16> reg{};};
+static_assert(offsetof(NativeRegisters,reg)==8&&sizeof(NativeRegisters)==136);
 inline std::atomic<State*> active{};
 inline bool native_key_caller(uintptr_t caller)noexcept {
     const auto* state=active.load(std::memory_order_acquire);
@@ -137,9 +173,27 @@ inline bool native_mobile_result(uintptr_t caller)noexcept {
     }
     return true;
 }
+inline bool native_mobile_probe(const NativeRegisters& registers)noexcept {
+    auto* state=active.load(std::memory_order_acquire);
+    if(state&&state->observe_keys.load(std::memory_order_acquire))for(size_t i=0;i<2;++i)if(registers.caller==state->returns[i]) {
+        const auto error=GetLastError();const auto& site=state->sites[i];uint64_t actual{},expected{};
+        bool readable=false;
+        if(site.key_base>=0&&site.key_base<16) {
+            const auto base=registers.reg[site.key_base];
+            const auto displacement=static_cast<int64_t>(site.key_displacement);
+            if((displacement>=0&&base<=UINTPTR_MAX-displacement)||(displacement<0&&base>=uintptr_t(-displacement)))
+                readable=read_memory(base+displacement,{reinterpret_cast<uint8_t*>(&actual),sizeof(actual)})&&
+                    read_memory(state->key,{reinterpret_cast<uint8_t*>(&expected),sizeof(expected)});
+        }
+        if(!readable)++state->unreadable[i];
+        else {if(!expected)++state->expected_zero[i];if(actual==expected)++state->match[i];else ++state->mismatch[i];}
+        SetLastError(error);break;
+    }
+    return native_mobile_result(registers.caller);
+}
 inline void publish(uintptr_t base,const Plan& plan,bool preserve=true) {
     auto state=std::make_unique<State>();
-    state->preserve=preserve;
+    state->preserve=preserve;state->key=base+plan.key;state->sites=plan.sites;
     for(size_t i=0;i<plan.sites.size();++i) {
         const auto& site=plan.sites[i];std::array<uint8_t,16> bytes{};
         require(site.return_site==site.call+5&&read_memory(base+site.call,bytes)&&bytes==site.bytes,

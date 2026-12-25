@@ -21,6 +21,11 @@ inline void record(State& state,const Record& event) {
     ++state.seen;std::lock_guard lock(state.mutex);
     if(state.count<state.records.size())state.records[state.count++]=event;else ++state.dropped;
 }
+inline DWORD diagnostic_key(UINT key,UINT scan)noexcept {
+    if(key==0x57)return 0x57;
+    if(key==VK_LSHIFT||(key==VK_SHIFT&&scan==0x2a))return VK_LSHIFT;
+    return 0;
+}
 // Read only. In particular, the game retains ownership of HTOUCHINPUT; this
 // observer never closes it, modifies a message or generates replacement input.
 inline void inspect(State& state,char channel,HWND window,UINT message,WPARAM wparam,LPARAM lparam) {
@@ -31,7 +36,19 @@ inline void inspect(State& state,char channel,HWND window,UINT message,WPARAM wp
     }
     const auto now=GetTickCount64();
     Record event{now,message,0,0,0,0,static_cast<uintptr_t>(GetMessageExtraInfo()),window,channel,0};
-    if(message==WM_TOUCH) {
+    if(message==WM_KEYDOWN||message==WM_KEYUP||message==WM_SYSKEYDOWN||message==WM_SYSKEYUP) {
+        const auto scan=(static_cast<uintptr_t>(lparam)>>16)&0xff;
+        const auto key=diagnostic_key(static_cast<UINT>(wparam),static_cast<UINT>(scan));if(!key)return;
+        event.kind='K';event.id=key;event.flags=static_cast<DWORD>(lparam);
+        record(state,event); // No WM_CHAR, key names, text, other keys or global hooks.
+    } else if(message==WM_INPUT) {
+        RAWINPUT raw{};UINT size=sizeof(raw);
+        if(GetRawInputData(reinterpret_cast<HRAWINPUT>(lparam),RID_INPUT,&raw,&size,sizeof(RAWINPUTHEADER))==UINT(-1)||
+            raw.header.dwType!=RIM_TYPEKEYBOARD)return;
+        const auto& keyboard=raw.data.keyboard;const auto key=diagnostic_key(keyboard.VKey,keyboard.MakeCode);if(!key)return;
+        event.kind='R';event.id=key;event.flags=keyboard.Flags;event.x=keyboard.Message;event.y=keyboard.MakeCode;
+        event.extra=0;record(state,event); // Observe only; raw-input cleanup still belongs to the game.
+    } else if(message==WM_TOUCH) {
         state.last_touch=now;const UINT count=LOWORD(wparam);std::array<TOUCHINPUT,256> contacts{};
         if(count&&count<=contacts.size()&&GetTouchInputInfo(reinterpret_cast<HTOUCHINPUT>(lparam),count,contacts.data(),sizeof(TOUCHINPUT))) {
             for(UINT i=0;i<count;++i) {
@@ -58,22 +75,24 @@ inline void inspect(State& state,char channel,HWND window,UINT message,WPARAM wp
     }
 }
 inline LRESULT CALLBACK queued_hook(int code,WPARAM wparam,LPARAM lparam) {
+    const auto error=GetLastError();
     try {
         if(code>=0&&wparam==PM_REMOVE)if(auto* state=active.load(std::memory_order_acquire)) {
             const auto* message=reinterpret_cast<const MSG*>(lparam);
             inspect(*state,'Q',message->hwnd,message->message,message->wParam,message->lParam);
         }
     }catch(...){}
-    return CallNextHookEx(nullptr,code,wparam,lparam);
+    SetLastError(error);return CallNextHookEx(nullptr,code,wparam,lparam);
 }
 inline LRESULT CALLBACK dispatch_hook(int code,WPARAM wparam,LPARAM lparam) {
+    const auto error=GetLastError();
     try {
         if(code>=0)if(auto* state=active.load(std::memory_order_acquire)) {
             const auto* message=reinterpret_cast<const CWPSTRUCT*>(lparam);
             inspect(*state,'D',message->hwnd,message->message,message->wParam,message->lParam);
         }
     }catch(...){}
-    return CallNextHookEx(nullptr,code,wparam,lparam);
+    SetLastError(error);return CallNextHookEx(nullptr,code,wparam,lparam);
 }
 inline void remove_hooks(State& state) {
     state.bound=false;
@@ -110,6 +129,8 @@ inline DWORD WINAPI write_trace(void* parameter) {
             <<"# T coordinates are Windows hundredths of screen pixels; P coordinates screen pixels; M coordinates message client pixels (wheel uses screen pixels).\n"
             <<"# S=Slate pager callback; B/A=before/after; message=vtable byte slot; id=pointer; flags bytes=enabled,active,state,isTouch (state bits=pressed,dragging,handled); x/y=float delta bits; extra=widget; window=thread ID.\n"
             <<"# L=list move with the S column contract; G=list metric with x=geometry scale float bits, y=scroll-offset float bits.\n"
+            <<"# K=Left Shift(id=160) or W(id=87) only; message=WM_KEY/SYSKEY DOWN/UP; flags=raw lParam (repeat, scan, previous/up bits). Q/D may duplicate an event. No text or other keys.\n"
+            <<"# R=the same whitelist via WM_INPUT; flags=RAWKEYBOARD.Flags; x=keyboard WM_KEY message; y=make code; no device identifier.\n"
             <<"# initial_window=0x"<<std::hex<<reinterpret_cast<uintptr_t>(state.window.load())
             <<"; thread="<<std::dec<<state.thread.load()<<"\n"
             <<"ms,channel,kind,message,id,flags,x,y,extra,window\n"<<std::flush;

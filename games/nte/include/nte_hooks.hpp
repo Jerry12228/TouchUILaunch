@@ -12,9 +12,7 @@ using Exec=void(*)(void*,void*,void*);
 using Navigation=void(*)(void*,uint8_t);
 inline constexpr uint8_t touch_input=2;
 inline constexpr uint32_t return_true=0x90c301b0; // mov al,1; ret; nop
-__declspec(noinline) inline bool native_mobile()noexcept {
-    return city_skill::native_mobile_result(reinterpret_cast<uintptr_t>(_ReturnAddress()));
-}
+extern "C" bool native_mobile()noexcept;
 // One worker owns this pinned MinHook v1.3.4 pool before the game main thread
 // resumes. Holding a single unused slot keeps a normal nearby page available
 // for later hook preparation; no game address or instruction is patched here.

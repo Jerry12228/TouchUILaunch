@@ -167,14 +167,45 @@ observer never reports gameplay success from an input request alone.
 Cache/protection verification failure after publication rejects startup through
 the owned-child failure path; it is not treated as an unavailable observer.
 
+The native predicate uses a small unwind-described MASM adapter to capture the
+caller's eight nonvolatile integer registers before C++ reuses them. With
+logging enabled, an exact scoped caller can sample the two 64-bit operands of
+the immediately following native key comparison. Discovery decodes its base
+register and displacement, rejects indexed/volatile/changed layouts for this
+probe, and rechecks comparison bytes before enabling reads. ReadProcessMemory
+failure is counted separately from mismatch, and a readable zero expected key
+is explicit. These samples precede the actual comparison; A-control still
+samples even though its mobile gate skips that comparison. No FName lookup,
+key remapping, worker-thread UE call or branch result is substituted.
+
+When the press path also has the validated single-context bool-gate form, a
+second optional observer forwards that native eligibility function exactly
+once and counts true/false returns only for the exact press caller. Other
+callers are forwarded and counted separately. Unsupported gate ABI or changed
+entry bytes leave this observer unavailable without changing city discovery.
+The observer does not bypass role/state checks or interpret a true result as
+successful gameplay. Both observer availability statuses are written explicitly.
+
 `nte-city-<pid>.log` records the build ID, UTC/tick origin, module size, policy,
 resolved RVAs, native key-check and input enter/return counters, original bool
-exec results, and navigation request/before/after values. Unobserved values use
+exec results, operand match/mismatch/unreadable counts, native eligibility
+enter/pass/fail counts, and navigation request/before/after values. Unobserved values use
 256. A pinned writer samples changed counters at a 250 ms polling interval and
 otherwise emits a two-second heartbeat, bounded to one hour/8192 snapshots.
 Concurrent snapshots are observations rather than atomic gameplay-state frames.
 No keyboard text, account credentials or SDK frames are recorded. Diagnostic
 state and any published callbacks remain pinned until process exit.
+Each snapshot also compares both native observer entries to bytes sampled
+immediately after enabling: 1=unchanged, 0=changed, 256=no reference,
+257=unreadable. This is a bounded byte-integrity observation, not continuous
+hook-ownership monitoring or proof that an entry was executed.
+
+The own-window input CSV also observes only Left Shift and W key down/up
+messages (including SYSKEY) and the same whitelist in WM_INPUT keyboard
+records. It preserves Q/D provenance, scan/repeat/up bits, and timestamps;
+these channels can observe the same event. No WM_CHAR, other keys, device
+identifiers or global keyboard hook are collected. Absence of these messages
+alone does not prove that every possible game input source was silent.
 
 ### Slate configuration
 

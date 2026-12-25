@@ -74,6 +74,7 @@ editing a guide or adding a small fix.
 | `Hde64` | Bundled static x64 decoder |
 | `MinHook` | Pinned v1.3.4 static hooks for NTE, EF input-switch/UI-pointer guards and AK UI/input; separate decoder symbols |
 | `RemoteLoaderStubs`, `GIMobileStubs`, `SRMobileStubs` | Separate static MASM blocks |
+| `NteCityStubs` | Unwind-described native predicate register capture and C++ dispatch for scoped city-key diagnostics |
 | `TouchUIProcess` | Header implementation plus decoder, stubs, `user32`, and `psapi` |
 | `TouchUIGI`, `TouchUISR`, `TouchUIWW` | Interface targets connecting game adapters to their dependencies |
 | `TouchUIZZZDiscovery` | Header discovery implementation and HDE64 |

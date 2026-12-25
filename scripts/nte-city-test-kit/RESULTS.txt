@@ -3,6 +3,11 @@ Server / game version / HD or UHD:
 Touch source (physical touchscreen, Moonlight, or other):
 Resolution / Windows display scaling:
 Local time of each attempt:
+Three Left Shift-only presses/releases (time and result):
+Three W-only presses/releases (time and result):
+Touch icon/button attempts (time and result; 'not found' is valid):
+Game focused, chat/input fields closed:
+Normal-character W/Left Shift control (time and result, if available):
 
 Startup and mobile HUD:
 Nitsa selected, outside combat, swing condition/icon ready:
