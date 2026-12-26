@@ -92,6 +92,17 @@ the original calling thread. It does not call UE from the worker or write the
 input enum field directly. A setter call must occur before this can change
 the current navigation category.
 
+The developer-only `TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=OFF` build experiment
+keeps the same callback ownership but forwards the game's requested byte
+unchanged to that original setter. It does not force keyboard/mouse, remove
+the mobile predicates, call a setter from the worker, or write the enum field.
+The default remains ON. Launcher, worker, city log and package manifest identify
+the selected policy; diagnostics record requested and actually forwarded
+arguments plus setter before/after readback and category counters. A natural
+Touch request can therefore still select Touch in the preserve-request build.
+Keyboard hints and Nitsa's independent button must be accepted visually;
+successful argument forwarding alone does not establish either result.
+
 The native C++ predicate also has direct callers that bypass reflection.
 Discovery selects the installation method from its validated entry instructions,
 not a region/version RVA table. The previously verified Global entry is a
@@ -199,6 +210,10 @@ Each snapshot also compares both native observer entries to bytes sampled
 immediately after enabling: 1=unchanged, 0=changed, 256=no reference,
 257=unreadable. This is a bounded byte-integrity observation, not continuous
 hook-ownership monitoring or proof that an entry was executed.
+Navigation also includes `nav_forwarded` and requested/forwarded histogram
+counts (0=keyboard/mouse, 1=gamepad, 2=Touch, 3=other requested byte). The
+histograms retain events that may occur between sampled last-value snapshots;
+the separate atomic counters are still not an atomic gameplay-state frame.
 
 The own-window input CSV also observes only Left Shift and W key down/up
 messages (including SYSKEY) and the same whitelist in WM_INPUT keyboard

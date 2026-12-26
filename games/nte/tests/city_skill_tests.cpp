@@ -225,13 +225,15 @@ void diagnostic_tests() {
     invoke(reinterpret_cast<uintptr_t>(&context),false);check(GetLastError()==5678,"observer preserves the original release last-error value");
     check(input_calls==2&&!input_pressed&&input_context==&context&&state->entered[0]==1&&state->entered[1]==1&&
         state->returned[0]==1&&state->returned[1]==1,"observer preserves original context and both input edges exactly once");
-    city_diagnostics::observe_mobile(0,0);city_diagnostics::observe_navigation(1,0,2);
+    city_diagnostics::observe_mobile(0,0);city_diagnostics::observe_navigation(1,0,2,2);
     state->stop=true;check(WaitForSingleObject(state->writer,5000)==WAIT_OBJECT_0,"bounded diagnostic writer stops after its final snapshot");
     std::ifstream file(path,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(file)),{});
     check(text.find(std::string("Build: ")+touchui::diagnostic_build_id)!=std::string::npos&&text.find("input_press=1 input_release=1")!=std::string::npos&&
         text.find("nav_requested=1 nav_before=0 nav_after=2")!=std::string::npos&&text.find("mobile0_calls=1 mobile0_original=0")!=std::string::npos&&
         text.find("press_key_probe=available")!=std::string::npos&&text.find("press_key_match=2")!=std::string::npos&&
         text.find("eligibility_entered=2 eligibility_passed=1 eligibility_failed=1")!=std::string::npos&&
+        text.find("nav_forwarded=2")!=std::string::npos&&text.find("nav_requested1_count=1")!=std::string::npos&&
+        text.find("nav_forwarded2_count=1")!=std::string::npos&&
         text.find("stopped=requested")!=std::string::npos,"diagnostic log distinguishes build, forwarded requests, navigation and original mobile result");
 }
 void sample(const std::filesystem::path& path) {

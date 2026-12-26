@@ -147,6 +147,18 @@ Both variants include operand match/mismatch/unreadable and optional native
 eligibility counters, plus a Left Shift/W own-window message whitelist.
 The NTE input fixtures check filtering of Right Shift, unrelated keys and text.
 
+For the navigation-only comparison use
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison Navigation`.
+This selects `A-forced-touch` / `B-native-navigation`, holding native swing-key
+preservation ON in both and changing only navigation argument policy. The second
+variant sets `TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=OFF`; all mobile predicates,
+touch/pager handling and r2 observers remain the same. Both variants run the
+full standard suite and carry the comparison, policy and independent build ID
+in their manifest. The navigation fixtures exercise both policies over every
+input byte, context/last-error forwarding, the installed setter and its lock.
+The package has a separate protocol for keyboard-only then physical-touch
+phases, independent swing-button visibility, hint changes and regressions.
+
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,
 snapshot consistency, cancellation, native fallback, UI notifications and

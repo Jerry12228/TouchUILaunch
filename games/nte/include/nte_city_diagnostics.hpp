@@ -1,6 +1,7 @@
 #pragma once
 #include "nte_city_skill.hpp"
 #include "build_identity.hpp"
+#include "nte_navigation_policy.hpp"
 #include "MinHook.h"
 #include <fstream>
 #include <intrin.h>
@@ -24,7 +25,8 @@ struct State {
     std::array<std::atomic<uint64_t>,2> entered{},returned{};
     std::array<std::atomic<uint64_t>,3> mobile_calls{};
     std::array<std::atomic<unsigned>,3> mobile_original{};
-    std::atomic<uint64_t> navigation_calls{};std::atomic<unsigned> requested{256},before{256},after{256};
+    std::atomic<uint64_t> navigation_calls{};std::atomic<unsigned> requested{256},forwarded{256},before{256},after{256};
+    std::array<std::atomic<uint64_t>,4> navigation_requested_counts{},navigation_forwarded_counts{};
     std::atomic<uintptr_t> context{},caller{};
     std::atomic<bool> stop{};HANDLE writer{};std::ofstream file;std::string observer;
     std::string eligibility_observer{"unavailable: city discovery did not supply a press gate"};
@@ -36,10 +38,12 @@ inline void observe_mobile(size_t index,uint8_t original)noexcept {
         state->mobile_original[index].store(original,std::memory_order_relaxed);
     }
 }
-inline void observe_navigation(uint8_t requested,unsigned before,unsigned after)noexcept {
+inline void observe_navigation(uint8_t requested,unsigned before,unsigned after,uint8_t forwarded)noexcept {
     if(auto* state=active.load(std::memory_order_acquire)) {
         state->navigation_calls.fetch_add(1,std::memory_order_relaxed);
-        state->requested=requested;state->before=before;state->after=after;
+        state->requested=requested;state->forwarded=forwarded;state->before=before;state->after=after;
+        ++state->navigation_requested_counts[requested<3?requested:3];
+        ++state->navigation_forwarded_counts[forwarded<3?forwarded:3];
     }
 }
 __declspec(noinline) inline void input_observer(uintptr_t context,bool pressed) {
@@ -96,6 +100,9 @@ inline void snapshot(State& state) {
         <<" input_hook_integrity="<<entry_integrity(state.input_entry)<<" eligibility_hook_integrity="<<entry_integrity(state.eligibility_entry)
         <<" nav_calls="<<state.navigation_calls.load()<<" nav_requested="<<state.requested.load()
         <<" nav_before="<<state.before.load()<<" nav_after="<<state.after.load();
+    state.file<<" nav_forwarded="<<state.forwarded.load();
+    for(size_t i=0;i<4;++i)state.file<<" nav_requested"<<i<<"_count="<<state.navigation_requested_counts[i].load()
+        <<" nav_forwarded"<<i<<"_count="<<state.navigation_forwarded_counts[i].load();
     for(size_t i=0;i<3;++i)state.file<<" mobile"<<i<<"_calls="<<state.mobile_calls[i].load()
         <<" mobile"<<i<<"_original="<<state.mobile_original[i].load();
     for(size_t i=0;i<2;++i)state.file<<(i?" release":" press")<<"_key_match="<<(scope?scope->match[i].load():0)
@@ -133,9 +140,11 @@ inline State* start(const ModuleImage& module,const city_skill::Plan* city,const
         <<"Counts prove observed callers and forwarding, not successful gameplay. nav=256/original=256 means unobserved or unreadable.\n"
         <<"mobile0=SDK mobile operation; mobile1=HTUtil mobile platform; mobile2=navigation mobile platform.\n";
     state->file<<"key probe reads both 64-bit comparison operands immediately before the native mobile predicate returns; it does not alter them.\n"
-        <<"A-control probes even though its mobile gate skips the comparison; key_match is an operand sample, not proof the branch ran.\n"
+        <<"With preserve_native_swing=0 the mobile gate skips the comparison even though operands are sampled; key_match is not proof the branch ran.\n"
         <<"unreadable includes unsupported register layouts; expected_zero counts a readable zero expected operand. eligibility counts only the validated press caller.\n";
     state->file<<"hook_integrity: 1=entry bytes unchanged since post-enable sample, 0=changed, 256=no reference, 257=unreadable; not proof of gameplay or hook ownership.\n";
+    state->file<<"navigation_policy="<<navigation_policy_name(build_navigation_policy)
+        <<"; nav_forwarded is the actual argument passed to the original setter; histogram 0=keyboard/mouse, 1=gamepad, 2=Touch, 3=other requested byte.\n";
     if(const auto* scope=city_skill::active.load())state->file<<"preserve_native_swing="<<scope->preserve<<"\n";
     else state->file<<"preserve_native_swing=unavailable\n";
     State* expected{};require(active.compare_exchange_strong(expected,state.get(),std::memory_order_release,std::memory_order_relaxed),

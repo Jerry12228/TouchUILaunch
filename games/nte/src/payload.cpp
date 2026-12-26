@@ -35,7 +35,8 @@ DWORD WINAPI initialize(void*) {
             log.open(folder/(L"nte-"+std::to_wstring(pid)+L".log"),std::ios::app);
             require(log.good(),"cannot create diagnostic log");
             log<<"Build: "<<touchui::diagnostic_build_id<<"; game PID="<<pid
-                <<"; preserve_native_swing="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS<<"\n"<<std::flush;
+                <<"; preserve_native_swing="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS
+                <<"; navigation_policy="<<navigation_policy_name(build_navigation_policy)<<"\n"<<std::flush;
             log<<"Early nearby hook buffer="<<(early_buffer.slot()?"reserved":"unavailable")<<"\n"<<std::flush;
         }
         if(activation.configured) {

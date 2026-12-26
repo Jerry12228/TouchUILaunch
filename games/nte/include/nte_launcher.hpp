@@ -1,4 +1,5 @@
 #pragma once
+#include "nte_navigation_policy.hpp"
 #include "nte_relay.hpp"
 #include "game.hpp"
 #include "nte_startup.hpp"
@@ -105,7 +106,9 @@ inline void launch_mobile(const std::filesystem::path& game_path,const std::file
             limits.BasicLimitInformation.LimitFlags=0;
             loader::require(SetInformationJobObject(job.handle,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=FALSE,
                 "Cannot release owned NTE launch cleanup after successful initialization");
-            stage("NTE: mobile predicates installed; navigation requests Touch (experimental)");
+            stage(build_navigation_policy==NavigationPolicy::ForceTouch?
+                "NTE: mobile predicates installed; navigation requests Touch (experimental)":
+                "NTE: mobile predicates installed; navigation preserves game requests (experimental)");
             if(host)stage("NTE: SDK login host remains active; UI Ready does not confirm login or world entry");
             job.released=true;child.release();return;
         }
