@@ -18,7 +18,7 @@ runtime contract, evidence and [manual retest cases](#manual-retest).
 | Capability | Implementation | Success boundary |
 | --- | --- | --- |
 | New-game startup | [Registry/child ownership](../launcher/include/game.hpp), [launcher](../launcher/src/launcher.cpp) | Creates only a new Endfield process; rejects an already-running game |
-| Official parent | [ef_parent.hpp](../games/ef/include/ef_parent.hpp) | Verifies and retains an owned installed GRYPHLINK process |
+| Official parent | [ef_parent.hpp](../games/ef/include/ef_parent.hpp) | Verifies and retains an owned installed international or CN official-launcher process |
 | Early payload load | [load_library_diagnostic.hpp](../common/process/include/load_library_diagnostic.hpp), [shared dispatcher](../payload/src/payload.cpp) | Expected DLL path is mapped before the game's main thread resumes |
 | Touch UI selection | [ef_runtime.hpp](../games/ef/include/ef_runtime.hpp), [ef_hook.hpp](../games/ef/include/ef_hook.hpp), [window-thread pump](../games/ef/src/payload.cpp) | Reads the actual DeviceInfo input state as Touch and publishes Ready |
 | Independent UI pointers | [ef_pointer.hpp](../games/ef/include/ef_pointer.hpp) | Hooks are enabled and the current callback instance's field is independently checked |
@@ -38,13 +38,15 @@ native touch, rather than only mouse emulation, to use this path.
 
 The registry accepts `Endfield.exe` case-insensitively and requires an explicit
 path. The launcher preserves the usual stopped-game guard, elevation, launch
-mutex, raw extra arguments and owned-child cleanup. It detects the newest
-installed `ProgramFiles/GRYPHLINK/<version>/Games.exe`; `--ef-launcher <Games.exe>`
-selects a custom installation. The image must be x64, have a trusted offline
-Authenticode signature, and identify its signed product as GRYPHLINK. The
+mutex, raw extra arguments and owned-child cleanup. It checks installed
+`ProgramFiles/GRYPHLINK` first, then `ProgramFiles/Hypergryph Launcher`;
+`--ef-launcher <Games.exe>` selects a custom installation or the intended region
+when both are installed. The image must be x64, have a trusted offline
+Authenticode signature, and identify its signed product as `GRYPHLINK` or
+`鹰角启动器`. Certificate fingerprints and file hashes are not pinned. The
 actual creation repeats verification with a replacement-denying file handle.
-Automatic discovery checks the root `Games.exe` and immediate numeric-version
-subdirectories, ordering the latter numerically rather than alphabetically.
+Automatic discovery checks each installation's root `Games.exe` and immediate
+numeric-version subdirectories, ordering the latter numerically rather than alphabetically.
 It is not a recursive search of all drives. Verification uses cached trust
 information without online revocation checks. An explicit `--ef-launcher`
 path is verified by the same rules.
@@ -62,7 +64,7 @@ There is no late injection fallback or manual mapping.
 
 ```mermaid
 flowchart TD
-    A[Validate CLI, stopped game and installed GRYPHLINK] --> B[Create owned suspended official parent and game]
+    A[Validate CLI, stopped game and installed official launcher] --> B[Create owned suspended official parent and game]
     B --> C[Map shared DLL before resuming game main thread]
     C --> D[Wait for GameAssembly and attached Unity window thread]
     D --> E[Resolve DeviceInfo and install pass-through input hook]
