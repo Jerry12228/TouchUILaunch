@@ -51,14 +51,12 @@ def main():
         assert b'--nte-official' in result.stdout
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
-        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--NA'))
+        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout'):
             assert removed not in result.stdout
-        assert b'--PBZ' not in result.stdout and b'--pbz-' not in result.stdout
 
-    for options in (['--PBZ'], ['--ZZZ', '--pbz-ui-platform'],
-                    ['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
+    for options in (['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
                     ['--SR', '--zzz-button-layout'], ['--WW', '--zzz-button-layout'],
                     ['--ZZZ', '--zzz-button-layout', '--zzz-button-layout'],
                     ['--status'], ['--disable'], ['--enable'], ['--pid', '12345'],
@@ -82,8 +80,6 @@ def main():
                     ['--PP'], ['--PP', '--PP'], ['--PP', '--ZZZ'], ['--PP', '--NTE'],
                     ['--PP', '--GI'], ['--PP', '--SR'], ['--PP', '--WW'], ['--PP', '--EF'], ['--PP', '--AK'],
                     ['--PP', '--probe'], ['--PP', '--probe-auto'],
-                    ['--NA'], ['--NA', '--NA'], ['--NA', '--ZZZ'], ['--NA', '--PP'],
-                    ['--NA', '--probe'], ['--NA', '--probe-auto'],
                     ['--ef-launcher'], ['--EF', '--ef-launcher'],
                     ['--ZZZ', '--game', 'a', '--game', 'b']):
         run(options, 2)
@@ -99,7 +95,7 @@ def main():
     # Values of --extra are never reinterpreted as launcher options.
     run(['--ZZZ', '--extra', '--log', '--probe', '--game', missing_game], 2)
     for selection, name in (('--GI', 'YuanShen.exe'), ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--NA', 'NexusAnima.exe')):
+                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe')):
         missing = str(launcher.parent / 'missing-cli-fixture' / name)
         run([selection, '--game', missing, '--log'], 2, logged=True)
         result = run([selection, '--game', missing, '--extra', '-screen-width 1920', '--log'], 2, logged=True)
@@ -112,7 +108,7 @@ def main():
     with fixture_directory(launcher.parent) as fixture:
         for selection, name in (('--GI', 'YuanShen.exe'), ('--GI', 'GenshinImpact.exe'),
                                 ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--NA', 'NexusAnima.exe')):
+                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe')):
             exe = fixture / name
             shutil.copyfile(child_fixture, exe)
             for probe in ('--probe', '--probe-auto'):

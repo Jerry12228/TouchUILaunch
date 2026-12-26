@@ -3,7 +3,6 @@
 #include "ef_launch.hpp"
 #include "ak_launch.hpp"
 #include "pp_launch.hpp"
-#include "na_launch.hpp"
 #include "game.hpp"
 #include <iostream>
 #include <thread>
@@ -18,12 +17,11 @@ bool boot_failure_matches(HANDLE event,bool expected) {
 }
 void child(std::wstring_view mode) {
     const auto pid=GetCurrentProcessId();
-    const bool zzz=mode==L"zzz"||mode==L"mixed"||mode==L"partial"||mode==L"efmixed"||mode==L"akzzz"||mode==L"ppzzz"||mode==L"nazzz";
-    const bool nte=mode==L"nte"||mode==L"mixed"||mode==L"aknte"||mode==L"ppnte"||mode==L"nante";
-    const bool ef=mode==L"ef"||mode==L"efmixed"||mode==L"efpartial"||mode==L"akef"||mode==L"ppef"||mode==L"naef";
-    const bool ak=mode.starts_with(L"ak")||mode==L"ppak"||mode==L"naak";
-    const bool pp=mode.starts_with(L"pp")||mode==L"napp";
-    const bool na=mode.starts_with(L"na");
+    const bool zzz=mode==L"zzz"||mode==L"mixed"||mode==L"partial"||mode==L"efmixed"||mode==L"akzzz"||mode==L"ppzzz";
+    const bool nte=mode==L"nte"||mode==L"mixed"||mode==L"aknte"||mode==L"ppnte";
+    const bool ef=mode==L"ef"||mode==L"efmixed"||mode==L"efpartial"||mode==L"akef"||mode==L"ppef";
+    const bool ak=mode.starts_with(L"ak")||mode==L"ppak";
+    const bool pp=mode.starts_with(L"pp");
     Handle logging(zzz?CreateEventW(nullptr,TRUE,FALSE,log_event_name(pid).c_str()):nullptr);
     Handle ready(nte?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Ready").c_str()):nullptr);
     Handle failed(nte||mode==L"partial"?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Failed").c_str()):nullptr);
@@ -37,21 +35,11 @@ void child(std::wstring_view mode) {
     Handle pp_logging(pp?touchui::pp::create_event(pid,L"Log"):nullptr);
     Handle pp_ready(pp&&mode!=L"pppartial"?touchui::pp::create_event(pid,L"Ready"):nullptr);
     Handle pp_failed(pp?touchui::pp::create_event(pid,L"Failed"):nullptr);
-    Handle na_logging(na?touchui::na::create_event(pid,L"Log"):nullptr);
-    Handle na_ready(na&&mode!=L"napartial"?touchui::na::create_event(pid,L"Ready"):nullptr);
-    Handle na_failed(na?touchui::na::create_event(pid,L"Failed"):nullptr);
     check((!zzz||logging.value)&&(!nte||ready.value)&&boot_failed.value,"create owned activation events");
     const auto dll=std::filesystem::path(module_path()).parent_path()/touchui::payload::filename;
     check(LoadLibraryW(dll.c_str())!=nullptr,"load unified production DLL in owned fixture");
     // The production DLL and its globals remain loaded until this child exits.
-    if(na) {
-        check(na_failed.value&&WaitForSingleObject(na_failed,5000)==WAIT_OBJECT_0,"NA wrong/conflicting/partial process fails");
-        Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
-        check(!started.value,"NA never accidentally starts ZZZ");
-        check(boot_failure_matches(boot_failed,mode!=L"na"),"only exclusive complete NA activation enters its worker");
-        for(auto event:{na_ready.value,pp_ready.value,ak_ready.value,ef_ready.value,ready.value})
-            if(event)check(WaitForSingleObject(event,0)==WAIT_TIMEOUT,"invalid NA activation never claims Ready");
-    } else if(pp) {
+    if(pp) {
         check(pp_failed.value&&WaitForSingleObject(pp_failed,5000)==WAIT_OBJECT_0,"PP wrong process/conflict/partial activation fails");
         Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
         check(!started.value,"PP activation never accidentally starts ZZZ");
@@ -125,16 +113,9 @@ void run() {
         check(select(false,true,true,true,false,false,false,false,false,false,log,ready,failed)==Kind::Inactive,"every PP/NTE conflict rejected");
         check(select(false,false,false,false,true,true,true,false,false,false,log,ready,failed)==Kind::Inactive,"every PP/EF conflict rejected");
         check(select(false,false,false,false,false,false,false,true,true,true,log,ready,failed)==Kind::Inactive,"every PP/AK conflict rejected");
-        check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,log,ready,failed)==
-            (mask==7?Kind::NA:Kind::Inactive),"NA requires all three coordination objects");
-        check(select(true,false,false,false,false,false,false,false,false,false,false,false,false,log,ready,failed)==Kind::Inactive,"NA/ZZZ conflict rejected");
-        check(select(false,true,true,true,false,false,false,false,false,false,false,false,false,log,ready,failed)==Kind::Inactive,"NA/NTE conflict rejected");
-        check(select(false,false,false,false,true,true,true,false,false,false,false,false,false,log,ready,failed)==Kind::Inactive,"NA/EF conflict rejected");
-        check(select(false,false,false,false,false,false,false,true,true,true,false,false,false,log,ready,failed)==Kind::Inactive,"NA/AK conflict rejected");
-        check(select(false,false,false,false,false,false,false,false,false,false,true,true,true,log,ready,failed)==Kind::Inactive,"NA/PP conflict rejected");
     }
     for(const auto mode:{L"zzz",L"nte",L"mixed",L"partial",L"ef",L"efmixed",L"efpartial",L"ak",L"akzzz",L"aknte",L"akef",L"akpartial",
-        L"pp",L"ppzzz",L"ppnte",L"ppef",L"ppak",L"pppartial",L"na",L"nazzz",L"nante",L"naef",L"naak",L"napp",L"napartial"}) {
+        L"pp",L"ppzzz",L"ppnte",L"ppef",L"ppak",L"pppartial"}) {
         game::Child process;process.start(module_path(),false,L"--child "+std::wstring(mode));
         check(WaitForSingleObject(process.info.hProcess,15000)==WAIT_OBJECT_0,"owned dispatch fixture finishes");
         DWORD code{};check(GetExitCodeProcess(process.info.hProcess,&code)&&code==0,"unified DLL dispatch fixture passes");

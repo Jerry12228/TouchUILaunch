@@ -52,13 +52,12 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are twenty-one default CTest registrations in
+There are twenty default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
 | --- | --- | --- |
 | `ButtonLayout` | `ButtonLayoutTests` | Relocated equality-return and branched warm/cold gate fixtures, unchanged shortcut/device state and UI guards, stale/ambiguous rejection, full live evidence checks, partial-install rollback, injected protection/flush failures and competing-owner preservation |
-| `NexusAnima` | `NexusAnimaTests` | Sample-bound profile validation, real getter/recompute/setter detours, initialization/readback, thread and reentry guards, drift repair, exceptions, foreign-hook preservation and wait priority; no live HUD claim. See [NA internals](NA_INTERNALS.md) |
 | `GITouch` | `GITouchTests` | Relocated GI discovery/fields, rejected conflicts, x64 UI/joystick execution and unchanged gesture deltas, protection, helper lifetime and owned suspended child cleanup |
 | `MobileUI` | `MobileUITests` | Retained legacy GI/SR resolver variants, matching conflicts, assembly behavior on owned fixtures, suspended startup, remote loading, child ownership, extra-argument quoting, WW argument order/cwd |
 | `TouchState` | `TouchStateTests` | Contact phases, multitouch, stable frame snapshots, Y conversion, deltas, recycled IDs, quick taps, ten-contact limit |
