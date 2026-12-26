@@ -2,6 +2,7 @@
 #include "nte_city_skill.hpp"
 #include "build_identity.hpp"
 #include "nte_navigation_policy.hpp"
+#include "nte_nitsa_hud.hpp"
 #include "MinHook.h"
 #include <fstream>
 #include <intrin.h>
@@ -101,6 +102,9 @@ inline void snapshot(State& state) {
         <<" nav_calls="<<state.navigation_calls.load()<<" nav_requested="<<state.requested.load()
         <<" nav_before="<<state.before.load()<<" nav_after="<<state.after.load();
     state.file<<" nav_forwarded="<<state.forwarded.load();
+    const auto* hud=nitsa_hud::active.load(std::memory_order_acquire);
+    state.file<<" nitsa_panel_calls="<<(hud?hud->calls.load():0)<<" nitsa_panel_original_false="<<(hud?hud->original_false.load():0)
+        <<" cloud_other_calls="<<(hud?hud->other_calls.load():0);
     for(size_t i=0;i<4;++i)state.file<<" nav_requested"<<i<<"_count="<<state.navigation_requested_counts[i].load()
         <<" nav_forwarded"<<i<<"_count="<<state.navigation_forwarded_counts[i].load();
     for(size_t i=0;i<3;++i)state.file<<" mobile"<<i<<"_calls="<<state.mobile_calls[i].load()

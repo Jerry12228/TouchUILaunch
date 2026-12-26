@@ -1,0 +1,20 @@
+Build ID:
+Server / game version / HD or UHD / touch source:
+Resolution / Windows scaling / time zone / local test times:
+Startup / errors:
+Nitsa GSkillPanel display correction installed (from worker log):
+
+Independent circle below aiming icon, on the ground:
+Independent circle and icon after jumping:
+HP-side L Shift prompt (separate):
+Screenshot or video names and local times:
+Touch independent button: starts / holds / releases swing (three attempts):
+Left Shift: starts / holds / releases swing:
+Touch joystick and W movement / swing steering:
+Landing and retry:
+Switching characters and returning to Nitsa:
+Other characters' movement / evade / skills / camera / menu touch:
+New errors or crashes:
+
+Return Collect-Logs ZIP on success, no improvement, startup failure or crash.
+The first swipe after reopening ESC remains a known, deferred issue.

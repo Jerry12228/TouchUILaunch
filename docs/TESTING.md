@@ -159,6 +159,15 @@ input byte, context/last-error forwarding, the installed setter and its lock.
 The package has a separate protocol for keyboard-only then physical-touch
 phases, independent swing-button visibility, hint changes and regressions.
 
+`-Comparison NitsaButton` builds one `Nitsa-button-fix` candidate with
+`TOUCHUI_NTE_NITSA_PANEL_FIX=ON`, native swing-key preservation ON and the
+baseline forced Touch policy. This corrects the Nitsa-specific cloud-only
+GSkillPanel display gate while preserving other cloud callers and ability
+checks. It has a dedicated results template and visual/touch acceptance steps;
+it does not combine the navigation experiment. Default builds keep this
+candidate OFF. The city fixtures reproduce original hidden to corrected
+visible behavior and reject mismatched owner, role, property and control flow.
+
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,
 snapshot consistency, cancellation, native fallback, UI notifications and

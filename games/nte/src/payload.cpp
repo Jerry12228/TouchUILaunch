@@ -9,6 +9,9 @@
 #ifndef TOUCHUI_NTE_CITY_PRESERVE_KEYS
 #define TOUCHUI_NTE_CITY_PRESERVE_KEYS 1
 #endif
+#ifndef TOUCHUI_NTE_NITSA_PANEL_FIX
+#define TOUCHUI_NTE_NITSA_PANEL_FIX 0
+#endif
 
 namespace {
 HMODULE self{};
@@ -36,7 +39,8 @@ DWORD WINAPI initialize(void*) {
             require(log.good(),"cannot create diagnostic log");
             log<<"Build: "<<touchui::diagnostic_build_id<<"; game PID="<<pid
                 <<"; preserve_native_swing="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS
-                <<"; navigation_policy="<<navigation_policy_name(build_navigation_policy)<<"\n"<<std::flush;
+                <<"; navigation_policy="<<navigation_policy_name(build_navigation_policy)
+                <<"; nitsa_panel_fix="<<TOUCHUI_NTE_NITSA_PANEL_FIX<<"\n"<<std::flush;
             log<<"Early nearby hook buffer="<<(early_buffer.slot()?"reserved":"unavailable")<<"\n"<<std::flush;
         }
         if(activation.configured) {
@@ -75,6 +79,13 @@ DWORD WINAPI initialize(void*) {
             reinterpret_cast<LPCWSTR>(&initialize),&pinned)!=FALSE,"cannot pin callback DLL");
         Hooks hooks;
         hooks.install(*module,plan,callbacks,city?&*city:nullptr,TOUCHUI_NTE_CITY_PRESERVE_KEYS!=0);
+        if constexpr(TOUCHUI_NTE_NITSA_PANEL_FIX!=0) {
+            const auto hud=nitsa_hud::discover(*module,plan);
+            (void)nitsa_hud::install(*module,hud);
+            if(log.is_open())log<<"Nitsa GSkillPanel display correction installed; cloud predicate RVA=0x"<<std::hex<<hud.predicate
+                <<"; exact UI caller RVA=0x"<<hud.call<<"; panel offset=0x"<<hud.panel_offset
+                <<". Other cloud callers and original ability/state checks retained.\n"<<std::flush;
+        }
         if(log.is_open()) {
             if(city)log<<"Native swing caller scope installed; preserve="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS<<"; character/UI retest required.\n";
             else log<<"Native swing key preservation unavailable; existing mobile behavior retained: "<<city_reason<<"\n";

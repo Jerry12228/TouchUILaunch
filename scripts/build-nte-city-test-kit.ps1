@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$KitId,
-    [ValidateSet('NativeKeys','Navigation')][string]$Comparison='NativeKeys'
+    [ValidateSet('NativeKeys','Navigation','NitsaButton')][string]$Comparison='NativeKeys'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,7 +17,11 @@ try {
     if ((Test-Path -LiteralPath $kitDirectory) -or (Test-Path -LiteralPath $archivePath)) { throw 'Kit output already exists; choose a new KitId.' }
     $template = Join-Path $PSScriptRoot 'nte-city-test-kit'
     New-Item -ItemType Directory -Path $kitDirectory | Out-Null
-    if ($Comparison -eq 'Navigation') {
+    if ($Comparison -eq 'NitsaButton') {
+        $variants = @(@{ folder='Nitsa-button-fix'; policy='ON'; navigation='ON'; hud='ON' })
+        $instructions='TESTING-nitsa-button.zh-CN.md'
+        $resultsTemplate='RESULTS-nitsa-button.txt'
+    } elseif ($Comparison -eq 'Navigation') {
         $variants = @(
             @{ folder='A-forced-touch'; policy='ON'; navigation='ON' },
             @{ folder='B-native-navigation'; policy='ON'; navigation='OFF' }
@@ -32,7 +36,10 @@ try {
         $instructions='TESTING.zh-CN.md'
         $resultsTemplate='RESULTS.txt'
     }
-    foreach ($variant in $variants) { $variant.id="$KitId-$($variant.folder)-g$($sourceCommit.Substring(0,7))" }
+    foreach ($variant in $variants) {
+        $variant.id="$KitId-$($variant.folder)-g$($sourceCommit.Substring(0,7))"
+        if (-not $variant.ContainsKey('hud')) { $variant.hud='OFF' }
+    }
     $summaries = @()
     foreach ($variant in $variants) {
         $buildDirectory = Join-Path $nativeRoot "build/$KitId/$($variant.folder)"
@@ -41,7 +48,8 @@ try {
         & cmake -S $nativeRoot -B $buildDirectory -G 'Visual Studio 17 2022' -A x64 `
             -DTOUCHUI_ENABLE_EXTERNAL_SAMPLES=OFF "-DTOUCHUI_DIAGNOSTIC_BUILD_ID=$($variant.id)" `
             "-DTOUCHUI_NTE_CITY_PRESERVE_KEYS=$($variant.policy)" `
-            "-DTOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=$($variant.navigation)"
+            "-DTOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=$($variant.navigation)" `
+            "-DTOUCHUI_NTE_NITSA_PANEL_FIX=$($variant.hud)"
         if ($LASTEXITCODE) { throw "Configure failed for $($variant.folder)." }
         & cmake --build $buildDirectory --config Release -- /m:1 /v:minimal
         if ($LASTEXITCODE) { throw "Build failed for $($variant.folder)." }
@@ -63,7 +71,7 @@ try {
             [ordered]@{ name=$name; bytes=$artifactBytes.Length; sha256=(Get-FileHash -LiteralPath $artifactPath -Algorithm SHA256).Hash.ToLowerInvariant() }
         }
         $manifest = [ordered]@{ build_id=$variant.id; source_commit=$sourceCommit; preserve_native_swing=$variant.policy;
-            comparison=$Comparison; force_touch_navigation=$variant.navigation;
+            comparison=$Comparison; force_touch_navigation=$variant.navigation; nitsa_panel_fix=$variant.hud;
             navigation_policy=$(if ($variant.navigation -eq 'ON') {'force-touch'} else {'preserve-game-request'});
             route='--NTE --nte-official --game <selected HTGame.exe> --log'; verification='22 CTest cases plus standard CLI/package/boundary checks';
             live_acceptance='pending; no Nitsa gameplay test performed'; artifacts=@($artifacts) }
@@ -71,7 +79,7 @@ try {
         $summaries += $manifest
     }
     [IO.File]::Copy((Join-Path $template $instructions),(Join-Path $kitDirectory 'TESTING.zh-CN.md'),$false)
-    $summaries | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $kitDirectory 'test-kit.json') -Encoding utf8
+    ConvertTo-Json -InputObject @($summaries) -Depth 7 | Set-Content -LiteralPath (Join-Path $kitDirectory 'test-kit.json') -Encoding utf8
     $verifiedCommit = (& git rev-parse HEAD).Trim()
     $sourceChanges = & git status --porcelain
     if ($verifiedCommit -ne $sourceCommit -or $sourceChanges) { throw 'Source changed during kit construction; artifacts retained without publishing an archive.' }

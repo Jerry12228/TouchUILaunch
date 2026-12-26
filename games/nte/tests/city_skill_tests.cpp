@@ -1,4 +1,5 @@
 #include "nte_fixture.hpp"
+#include "nitsa_hud_tests.hpp"
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -261,12 +262,16 @@ void sample(const std::filesystem::path& path) {
     for(size_t i=0;i<2;++i)std::cout<<(i?"release":"press")<<" operand register="<<std::dec<<city->sites[i].key_base
         <<"; displacement="<<city->sites[i].key_displacement<<"; compare=0x"<<std::hex<<city->sites[i].compare
         <<"; eligibility=0x"<<city->sites[i].eligibility<<"; return=0x"<<city->sites[i].eligibility_return<<"\n";
+    const auto hud=nitsa_hud::discover(module,core);
+    std::cout<<"PASS: Nitsa panel visibility discovery; cloud=0x"<<std::hex<<hud.predicate<<"; caller=0x"<<hud.call
+        <<"; panel offset=0x"<<hud.panel_offset<<"; owner slot=0x"<<hud.owner_slot<<"\n";
 }
 }
 int wmain(int argc,wchar_t** argv) {
     try {
         if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2]);return 0;}
         require(argc==1,"usage: NteCitySkillTests [--sample <RVA-layout module>]");
-        discovery_tests();callback_tests();key_probe_tests();diagnostic_tests();std::cout<<"PASS: "<<checks<<" city-skill fixture checks\n";return 0;
+        discovery_tests();callback_tests();key_probe_tests();diagnostic_tests();checks+=nitsa_hud_tests::run();
+        std::cout<<"PASS: "<<checks<<" city-skill fixture checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}
 }

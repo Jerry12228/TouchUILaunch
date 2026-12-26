@@ -222,6 +222,33 @@ these channels can observe the same event. No WM_CHAR, other keys, device
 identifiers or global keyboard hook are collected. Absence of these messages
 alone does not prove that every possible game input source was silent.
 
+### Scoped Nitsa mobile panel correction (developer candidate)
+
+`TOUCHUI_NTE_NITSA_PANEL_FIX` is OFF by default and enabled by the dedicated
+NitsaButton test kit. The resolver follows IsCloudGame's HTOneSDKUtil owner and
+the HTUI_SkillController constructor/vtable, recovers the compact GSkillPanel
+property offset, and requires one owner method containing the NitsaLogicObj
+native class/IsA guard, GSkill input query, cloud/mobile branch and original
+ability-presence/visibility-setter path. No version RVAs or file fingerprints
+select this method. Missing or ambiguous contracts reject the requested fix.
+
+That original method hides Nitsa's existing GSkillPanel on non-cloud PC builds
+even when mobile operation is true. A forwarding native cloud predicate detour
+returns true only at this exact, Nitsa-guarded UI caller. All other callers get
+the original result, with original last-error behavior. This changes the proven
+display gate without globally changing cloud status, granting an ability,
+altering eligibility or synthesizing input. The original mobile condition,
+ability query and widget setter still run. The independent button/input binding
+and visible result require live character acceptance; the PC hint is not hidden
+by this candidate. State and original trampoline remain pinned until exit.
+
+Live caller bytes, owner slot and predicate entry are rechecked. Publication
+failure after an enable attempt uses owned-child cleanup without removing live
+code. Logs identify installation and count scoped visits, false original cloud
+results, and unchanged forwarding to other callers. Discovery, true/false
+forwarding, class/property/branch ambiguity rejection, original ability/mobile
+gates and changed-live-caller rejection are covered by owned fixtures.
+
 ### Slate configuration
 
 NTE 0.3.1 enables its touch corrections during ordinary startup, with or without
