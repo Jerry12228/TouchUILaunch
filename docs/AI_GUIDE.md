@@ -32,6 +32,52 @@ known defect does not also request a runtime fix. Inspect discoverable facts
 before asking the user for missing information; ask only when the intended
 behavior or necessary input remains unclear.
 
+## Branches, worktrees, and shared sessions
+
+Keep the primary checkout on a clean local `master`. Work on each independent
+game or topic in a dedicated branch and worktree. Use `codex/<game>-<topic>`;
+include the client version when it defines compatibility. One branch can have
+several dependent commits, but unrelated games and experiments need separate
+development lines.
+
+Before creating or resuming a line, inspect the repository root, branch, HEAD,
+upstream, status, and worktree list. Start from the approved local stable master,
+or record an explicit dependency and its acceptance limits. Check ancestry and
+the actual diff: a later branch can still carry an unrelated deferred experiment.
+Extract target changes onto a new line rather than merging that history back.
+
+Record the active entry, file ownership, source commits, evidence, and next
+condition in the task record. Refresh state after another session or side chat
+has made changes. Preserve other sessions' tracked and untracked work; split
+shared documentation or build configuration by relevant hunks. Use another
+worktree when the current checkout contains unrelated work. Do not reset, clean,
+overwrite, or move material aside merely to make status clean.
+
+In a containing research workspace, follow its documented source, build, and
+archive locations. A standalone clone needs only this repository's guides;
+keep additional worktrees and build outputs in explicitly chosen local paths.
+Use fresh build/dist directories for a different source line. Never treat an
+archived CMake or Visual Studio cache with old absolute paths as a new build.
+
+For an authorized archive, first preserve the original branch head on a durable
+`refs/archive/<batch>/<original-branch>` reference and record its name, commit,
+upstream, path, and restoration method. Preserve complete source/build/log/package
+groups and verify file manifests and hashes before and after moving. Repair
+linked-worktree metadata, verify the same commit and clean state, then detach
+the archived worktree at that commit. Keep tags, stashes, old archive refs, and
+unfinished task status. Remove a historical head from the everyday list only
+after its durable reference and recovery entry are verified.
+
+Build and fixture results remain distinct from real-client acceptance. Do not
+promote a candidate or a deferred game experiment into master as part of a
+workspace cleanup. A local/remote master difference may be intentional; follow
+the authorized integration task instead of automatically pulling or pushing.
+Commit, integration, and publication authorization still follow the rules below.
+
+At handoff, check the primary checkout, the task worktree, and relevant independent
+repositories. Record actual checks, skips, unfinished work, and recovery entries.
+Update the task record without rewriting historical logs or evidence.
+
 ## Trace before editing
 
 Use focused searches rather than loading generated data or all test evidence:
