@@ -28,6 +28,9 @@ tool automatically reads every linked document.
 
 ## Choose a task
 
+For branch isolation, concurrent sessions, or archival work, first read the
+[branch and worktree rules](AI_GUIDE.md#branches-worktrees-and-shared-sessions).
+
 | Task | Read next | Start tracing code here |
 | --- | --- | --- |
 | Set up, build, or package | [Development](DEVELOPMENT.md) | [Build script](../scripts/build.ps1), [CMake targets](../CMakeLists.txt) |
