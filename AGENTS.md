@@ -13,6 +13,11 @@ before editing. Source, build configuration, and tests establish current
 behavior. Report discrepancies instead of silently changing behavior to match
 a stale description.
 
+The primary checkout is a clean `master` entry. Use a dedicated branch and
+worktree for each independent game or topic, and follow the
+[branch and worktree rules](docs/AI_GUIDE.md#branches-worktrees-and-shared-sessions)
+before starting, resuming, or archiving work.
+
 ## Project boundaries
 
 - `launcher/` owns CLI selection, logging, elevation, and launch coordination.

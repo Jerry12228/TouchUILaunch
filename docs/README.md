@@ -31,6 +31,9 @@ tool automatically reads every linked document.
 For the Nexus Anima sample-bound UI experiment, read
 [NA internals](NA_INTERNALS.md); code and owned fixtures live in `games/na`.
 
+For branch isolation, concurrent sessions, or archival work, first read the
+[branch and worktree rules](AI_GUIDE.md#branches-worktrees-and-shared-sessions).
+
 | Task | Read next | Start tracing code here |
 | --- | --- | --- |
 | Set up, build, or package | [Development](DEVELOPMENT.md) | [Build script](../scripts/build.ps1), [CMake targets](../CMakeLists.txt) |
