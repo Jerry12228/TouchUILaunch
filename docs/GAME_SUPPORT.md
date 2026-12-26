@@ -44,7 +44,7 @@ commands and distribution instructions.
 | `--nte-direct` | Compatibility alias for default independent NTE login; conflicts with official relay options |
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
-| `--ef-launcher <Games.exe>` | EF only: select the installed signed GRYPHLINK launcher; otherwise detect under ProgramFiles |
+| `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
 | `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP payload log |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
@@ -170,7 +170,7 @@ User setup: [English](../README.md#notes) /
 shared EXE/DLL; no NTE login host is required. The installed official launcher
 must already exist; TouchUILaunch does not install/update the game.
 
-`--EF --game <Endfield.exe>` verifies the installed GRYPHLINK launcher and
+`--EF --game <Endfield.exe>` verifies the installed international or CN official launcher and
 creates an owned suspended official parent. A new suspended game uses that
 parent's Windows process attribute. The shared DLL loads before main resumes;
 its window-thread timer later resolves the Touch enum, real input field and
@@ -180,8 +180,11 @@ checks real state every 250 ms and guards later input-switch requests.
 Ready means state readback succeeded; the launcher allows 120 seconds for
 GameAssembly and a fresh 120 seconds for UI. The controller then remains
 running until game exit to retain the official parent. `--ef-launcher` selects
-Games.exe for a custom installation. The parent is x64, signed and verified
-as a GRYPHLINK product; existing launchers are not attached to or terminated.
+Games.exe for a custom installation or to choose a region when both are installed.
+Discovery checks `%ProgramFiles%/GRYPHLINK` first, then
+`%ProgramFiles%/Hypergryph Launcher`, with numeric version folders in each.
+The parent is x64, signed and verified as a `GRYPHLINK` or `鹰角启动器` product;
+existing launchers are not attached to or terminated.
 
 Native touch uses independent UI pointer records, without mouse emulation.
 Basic UI/movement/camera/team switching is user-accepted. The pointer policy

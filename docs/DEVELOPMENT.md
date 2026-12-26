@@ -127,7 +127,8 @@ Keep the shared `TouchUILaunch.dll` beside the EXE for ZZZ launch/probe, NTE,
 EF, AK and experimental PP launch. GI/SR/WW do not load this DLL. The standard package and
 verification suite expect one launcher EXE and one payload DLL; there is no
 separate EF payload or login host. EF additionally requires the user's installed
-signed GRYPHLINK `Games.exe` at runtime, not for building/default fixtures.
+signed international GRYPHLINK or CN Hypergryph Launcher `Games.exe` at runtime,
+not for building/default fixtures.
 Do not redistribute that official binary. See [Game support](GAME_SUPPORT.md)
 and [focused EF verification](TESTING.md#endfield-checks).
 

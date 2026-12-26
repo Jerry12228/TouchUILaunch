@@ -111,7 +111,7 @@ The common path in [wmain](../launcher/src/launcher.cpp) is:
 | WW | Normal process with cloud UI arguments | Immediately after process creation |
 | ZZZ | Normal process; wait for GameAssembly, inject adjacent DLL, observe startup event | After the payload worker publishes its startup event |
 | NTE | Bundled regional SDK/login host by default; --nte-official selects the suspended official launcher relay; bridge early-loads the newly created game DLL, then waits for UnrealWindow and installs UI hooks | After successful UI installation; failure/cancellation cleans the newly created launcher/game job |
-| EF | Verified owned GRYPHLINK parent and suspended game; map DLL before main, resume and resolve metadata on attached window thread | Release game ownership after Touch readback, then keep official parent/controller alive until game exit; initialization failure/timeout cleans only owned processes |
+| EF | Verified owned international/CN official-launcher parent and suspended game; map DLL before main, resume and resolve metadata on attached window thread | Release game ownership after Touch readback, then keep official parent/controller alive until game exit; initialization failure/timeout cleans only owned processes |
 | AK | Suspended game; map DLL before main, resume and resolve UI predicate plus Unity input on attached window thread | After mobile predicate readback, input hook installation and window-thread subclass setup; failure cleans only the newly created child |
 
 PP creates an owned suspended game, loads the shared DLL before main, and

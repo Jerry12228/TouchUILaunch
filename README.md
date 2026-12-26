@@ -128,7 +128,7 @@ Examples:
 | --- | --- | --- | --- |
 | `--EF` | Yes | Select Arknights: Endfield | None |
 | `--game '<path-to-Endfield-exe>'` | Yes | Specify the game executable path | String |
-| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path; detected automatically by default, but required if detection fails | String |
+| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path (Games.exe); detected automatically by default, but required if detection fails | String |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
 
@@ -175,7 +175,6 @@ Example:
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
-5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits.
 
 ### NTE known issues
 

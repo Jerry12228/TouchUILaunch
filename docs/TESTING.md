@@ -355,7 +355,19 @@ identity without starting it or the game. Replace the example path/version:
 
 ```powershell
 ./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/GRYPHLINK/1.6.0/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/Hypergryph Launcher/1.7.4/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent-auto
 ```
+
+Both regions require the same x64/offline Authenticode verification and an exact
+supported signed product name (`GRYPHLINK` or `鹰角启动器`). The default fixture
+also checks product-name rejection, newest-first discovery in both directory
+layouts, exclusion of non-version/deep subdirectories, and rejection of discovered
+unsigned images. `--parent-auto` uses production discovery without creating any
+process; when both regions are installed, GRYPHLINK retains priority.
+For an isolated copied installation layout, `EndfieldTests --parent-root <root>`
+calls the same discovery/verification function using `<root>` in place of
+ProgramFiles. This is a read-only fixture option, not a launcher CLI option.
 
 After supported games have exited normally, run the complete CLI verifier in
 [Diagnostics and boundary checks](#diagnostics-and-boundary-checks). It also

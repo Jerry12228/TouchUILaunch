@@ -91,7 +91,7 @@ void usage() {
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
         "  --AK                                  Arknights: mobile UI and Windows multitouch input\n"
         "  --PP                                  Petit Planet: experimental forced touch UI/control scheme\n"
-        "  --ef-launcher <Games.exe>              EF: installed GRYPHLINK launcher (otherwise auto-detect)\n"
+        "  --ef-launcher <Games.exe>              EF: installed official launcher, CN/global (otherwise auto-detect)\n"
         "  --NTE                                 NTE: independent SDK login host and touch UI by default\n"
         "  --nte-official                        NTE: use the official launcher relay instead\n"
         "  --nte-launcher <exe>                   NTE: select official relay with this launcher path\n"
@@ -222,7 +222,7 @@ int wmain(int argc,wchar_t** argv) {
         if(log_enabled&&!arguments.empty())std::cout<<"Game launch arguments: "<<launcher_log::utf8(arguments)<<std::endl;
         std::unique_ptr<touchui::ef::OfficialParent> ef_parent;
         if(*selected==game::Kind::EF) {
-            diagnostics.stage("EF: create verified official GRYPHLINK parent");
+            diagnostics.stage("EF: create verified official launcher parent");
             if(log_enabled)std::wcout<<L"EF official parent: "<<ef_launcher<<L"\n";
             ef_parent=std::make_unique<touchui::ef::OfficialParent>(ef_launcher);
         }
