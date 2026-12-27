@@ -3,6 +3,7 @@
 #include "ak_hooks.hpp"
 #include <commctrl.h>
 #include <windowsx.h>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 
@@ -20,6 +21,9 @@ std::optional<Contract> contract;
 Hooks hooks;
 std::ofstream logfile;
 std::mutex log_mutex;
+const char* stage{"startup"};
+DWORD fault_code{};
+uintptr_t fault_address{};
 bool subclassed{},pumping{},installed{};
 constexpr UINT_PTR subclass_id=0x414b7455;
 uint64_t started{};
@@ -28,6 +32,16 @@ std::atomic<uint64_t> touch_messages{},pointer_messages{},mouse_filtered{};
 void log(std::string_view message) {
     std::lock_guard lock(log_mutex);
     if(logfile.is_open())logfile<<"[+"<<(GetTickCount64()-started)<<" ms] "<<message<<"\n"<<std::flush;
+}
+void mark(const char* next) {
+    if(stage==next)return;
+    stage=next;
+    if(phase.load(std::memory_order_acquire)==Phase::Waiting)log(next);
+}
+LONG fault_filter(EXCEPTION_POINTERS* info) {
+    fault_code=info&&info->ExceptionRecord?info->ExceptionRecord->ExceptionCode:0;
+    fault_address=info&&info->ExceptionRecord?reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress):0;
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 void fail(std::string_view why)noexcept {
     hooks.deactivate();phase.store(Phase::Failed,std::memory_order_release);
@@ -84,11 +98,16 @@ LRESULT CALLBACK window_proc(HWND hwnd,UINT message,WPARAM wparam,LPARAM lparam,
 void tick(HWND hwnd) {
     if(pumping||phase.load(std::memory_order_acquire)==Phase::Failed)return;
     struct Guard {bool& value;~Guard(){value=false;}} guard{pumping};pumping=true;
+    mark("Checking attached IL2CPP thread");
     if(!api->thread_current())return;
     require(GetCurrentThreadId()==ui_thread.load(),"AK: initialization left the game window thread");
-    if(!contract)contract=resolve(*api);
+    if(!contract) {
+        mark("Resolving AK metadata and input contracts");
+        contract=resolve(*api);
+    }
     if(!contract)return;
     if(!subclassed) {
+        mark("Subclassing Unity window for native touch");
         require(SetWindowSubclass(hwnd,window_proc,subclass_id,0)!=FALSE,"AK: cannot subclass game window on its owner thread");
         subclassed=true;
         if(!IsTouchWindow(hwnd,nullptr)) {
@@ -96,11 +115,13 @@ void tick(HWND hwnd) {
         }
     }
     if(!installed) {
+        mark("Installing IsPCMode and Unity touch hooks");
         hooks.install(*contract);installed=true;
         log("Installed mobile UI predicate and Unity touch count/support/GetTouch hooks; preserved PC caller ranges="+
             std::to_string(contract->preserved.size()));
     }
     if(phase.load(std::memory_order_acquire)==Phase::Waiting) {
+        mark("Verifying IsPCMode on the window thread");
         void* exception{};
         auto boxed=api->runtime_invoke(contract->mode_method,nullptr,nullptr,&exception);
         require(!exception&&boxed,"AK: IsPCMode verification raised a managed exception");
@@ -124,7 +145,12 @@ void tick(HWND hwnd) {
 }
 void guarded_tick(HWND hwnd) {
     __try {tick(hwnd);}
-    __except(EXCEPTION_EXECUTE_HANDLER){fail("native memory fault during AK initialization; restart required");}
+    __except(fault_filter(GetExceptionInformation())){
+        char detail[192]{};
+        sprintf_s(detail,"native memory fault during AK initialization at stage '%s' code=0x%08lX address=%p; restart required",
+            stage,static_cast<unsigned long>(fault_code),reinterpret_cast<void*>(fault_address));
+        fail(detail);
+    }
 }
 void CALLBACK on_timer(HWND hwnd,UINT,UINT_PTR id,DWORD) {
     if(!prepared.load(std::memory_order_acquire)||hwnd!=window.load()||id!=timer.load())return;
@@ -164,6 +190,7 @@ DWORD run_payload(HMODULE module) {
         require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(assembly),&pinned)!=FALSE,"AK: cannot retain GameAssembly");
         api=std::make_unique<Api>(Api::bind(assembly));
+        trace_hook=[](const char* message){log(message);};
         window.store(hwnd);ui_thread.store(GetWindowThreadProcessId(hwnd,nullptr));
         timer.store(SetTimer(hwnd,0x414b746d,20,on_timer));require(timer.load()!=0,"AK: cannot schedule window-thread initialization");
         prepared.store(true,std::memory_order_release);

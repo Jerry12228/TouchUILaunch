@@ -1,7 +1,10 @@
 #include "ak_hooks.hpp"
 #include "ak_launch.hpp"
 #include "game.hpp"
+#include <algorithm>
+#include <cstring>
 #include <iostream>
+#include <vector>
 
 namespace {
 using namespace touchui::ak;
@@ -125,6 +128,24 @@ void contract_and_hook_tests() {
     bad_touch=true;rejects([&]{resolve(api);},"wrong native touch size rejected");bad_touch=false;
     bad_field=true;rejects([&]{resolve(api);},"wrong native touch layout rejected");bad_field=false;
     const auto c=resolve(api);check(c&&c->preserved.size()==12,"metadata contract resolves relocated preserved callers");
+    other.methods.erase(std::remove_if(other.methods.begin(),other.methods.end(),[](Method* m){
+        return equal(m->name,"IsGyroSupported")||equal(m->name,"_EnableAutoUpdate");
+    }),other.methods.end());
+    const auto without_gyro=resolve(api);
+    check(without_gyro&&without_gyro->preserved.size()==10,"missing CameraGyroController PC methods are optional");
+    other.methods.push_back(&preserved[6]);other.methods.push_back(&preserved[7]);
+    std::vector<uint8_t> image(sizeof(is_pc_mode_bytes)+8,0xCC);
+    std::memcpy(image.data()+4,is_pc_mode_bytes,sizeof(is_pc_mode_bytes));
+    auto hits=scan_is_pc_mode_buffer(image.data(),image.size());
+    check(hits.size()==1&&hits[0]==image.data()+4,"unique IsPCMode signature accepted");
+    image[4+6]=0x11;image[4+7]=0x22;image[4+16]=0x33;image[4+21]=0x44;
+    hits=scan_is_pc_mode_buffer(image.data(),image.size());
+    check(hits.size()==1,"masked IsPCMode displacements still match");
+    const auto first_size=image.size();
+    image.resize(first_size+sizeof(is_pc_mode_bytes),0xCC);
+    std::memcpy(image.data()+first_size,is_pc_mode_bytes,sizeof(is_pc_mode_bytes));
+    hits=scan_is_pc_mode_buffer(image.data(),image.size());
+    check(hits.size()==2,"duplicate IsPCMode signatures remain visible to the caller");
     Hooks hooks;hooks.install(*c);
     check(!mode_call(nullptr),"actual IsPCMode detour selects mobile");
     check(preserved_caller(),"actual native preserved caller retains original PC result");

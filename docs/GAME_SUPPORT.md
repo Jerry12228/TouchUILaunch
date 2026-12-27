@@ -15,7 +15,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--WW` | `Client-Win64-Shipping.exe` | Required | Normal startup with Android cloud UI arguments |
 | `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host; early shared DLL load, UE mobile predicates and Touch navigation requests |
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
-| `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate and Windows multitouch bridge |
+| `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, original TouchScreen control switch and touch UI prefab selection and independent pointer routing; UI user-confirmed, residual camera wobble deferred |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
