@@ -68,7 +68,7 @@ There are twenty-one default CTest registrations in
 | `MemoryReader` | `MemoryReaderTests` | Raw offsets versus RVAs, cross-page reads, BSS slots, owned snapshots, module retention, invalid headers/protection rejection |
 | `NTE` | `NteTests` | Synthetic UE registrations, owner and bool ABI validation, pending/ambiguous metadata, chained unwind, actual atomic and saved-register detours with concurrent callers, early buffer reuse and trampoline lifetime, ownership CAS, allocation/protection/cache failures; real payload worker failure handshake in the owned test process |
 | `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
-| `NTECitySkill` | `NteCitySkillTests` | Swing exec ownership, bool/controller forwarding, exact press/release caller scope, shared native key and ambiguity rejection; actual MinHook callbacks for both native prologues, labelled control behavior, live-byte conflict rollback, MASM operand probes for RBX/R12/RBP+displacement, unreadable/zero operands, eligibility true/false forwarding, last-error preservation and bounded diagnostic writer |
+| `NTECitySkill` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
 | `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/PP/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK/PP process rejection and incomplete activation rejection, including quiet activation |
@@ -109,11 +109,11 @@ outside this optional-discovery boundary.
 Separate-constructor pager fixtures use a different synthetic allocation and
 reject invalid shared counts, object adjustment, control-table write and primary
 vtable owner. Captured-module sample checks still perform no hook installation.
-`NteCitySkillTests --sample <RVA-layout module>` separately resolves only the
-native city-skill caller scope. A preserved sample may already have its core
-predicate detoured; this read-only check recovers that predicate's identity from
-the unchanged owner/exec registration and does not validate patched bytes as an
-original entry. Missing swing metadata is explicitly reported as SKIP.
+`NteCitySkillTests --sample <RVA-layout module>` checks the two Nitsa HUD
+callers independently of the optional swing input observer. The read-only
+check derives the core mobile predicate from the owner/exec registration even
+if its entry was already detoured. Missing input metadata prints SKIP for the
+observer. The sample check requires both the button and PC prompt matches.
 The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
 game fixture, checks pre-main DLL mapping, verifies outside-installation
 rejection for the new roles, and checks that qualified/excluded child paths
@@ -136,37 +136,12 @@ Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp
 [logging](../launcher/tests/launcher_log_tests.cpp), and
 [memory reader](../games/zzz/tests/memory_tests.cpp).
 
-The NTE city-skill A/B kit is built with
-`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id>` from a clean committed
-checkout. Both variants run the standard verification suite. They have identical
-diagnostics; A retains the mobile predicate result at the two native key callers,
-while B preserves native swing press/release. Build IDs appear in every NTE log
-and the launcher. The kit's scripts collect selected-file identity and archive
-only its own logs/results. No game is launched by kit construction or its tests.
-Both variants include operand match/mismatch/unreadable and optional native
-eligibility counters, plus a Left Shift/W own-window message whitelist.
-The NTE input fixtures check filtering of Right Shift, unrelated keys and text.
-
-For the navigation-only comparison use
-`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison Navigation`.
-This selects `A-forced-touch` / `B-native-navigation`, holding native swing-key
-preservation ON in both and changing only navigation argument policy. The second
-variant sets `TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=OFF`; all mobile predicates,
-touch/pager handling and r2 observers remain the same. Both variants run the
-full standard suite and carry the comparison, policy and independent build ID
-in their manifest. The navigation fixtures exercise both policies over every
-input byte, context/last-error forwarding, the installed setter and its lock.
-The package has a separate protocol for keyboard-only then physical-touch
-phases, independent swing-button visibility, hint changes and regressions.
-
-`-Comparison NitsaButton` builds one `Nitsa-button-fix` candidate with
-`TOUCHUI_NTE_NITSA_PANEL_FIX=ON`, native swing-key preservation ON and the
-baseline forced Touch policy. This corrects the Nitsa-specific cloud-only
-GSkillPanel display gate while preserving other cloud callers and ability
-checks. It has a dedicated results template and visual/touch acceptance steps;
-it does not combine the navigation experiment. Default builds keep this
-candidate OFF. The city fixtures reproduce original hidden to corrected
-visible behavior and reject mismatched owner, role, property and control flow.
+The [NTE test kit](DEVELOPMENT.md#labelled-nte-city-skill-test-kit) defaults
+to NitsaButton. The character retest covers ground, jump, repeated hold/release,
+landing and switching back to Nitsa. Verify that the HP-side L Shift icon stays
+hidden while the independent button works. Return the labelled logs for either
+outcome. The optional Navigation comparison checks forwarding separately.
+Window fixtures verify that keyboard messages produce no trace records.
 
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,

@@ -399,16 +399,14 @@ void key_trace_tests() {
     input_trace::inspect(state,'D',nullptr,WM_KEYUP,VK_LSHIFT,static_cast<LPARAM>(0xc02a0001u));
     input_trace::inspect(state,'Q',nullptr,WM_SYSKEYDOWN,0x57,0x00110001);
     input_trace::inspect(state,'D',nullptr,WM_SYSKEYUP,0x57,static_cast<LPARAM>(0xc0110001u));
-    check(state.count==4&&state.records[0].kind=='K'&&state.records[0].id==VK_LSHIFT&&
-        state.records[1].flags==0xc02a0001u&&state.records[2].id==0x57&&state.records[3].channel=='D',
-        "only Left Shift/W keyboard edges retain raw transition bits and Q/D provenance");
     input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_SHIFT,0x00360001);
     input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_RSHIFT,0x00360001);
     input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,0x41,0x001e0001);
     input_trace::inspect(state,'Q',nullptr,WM_CHAR,0x57,0);
-    check(state.count==4,"Right Shift, other keys and WM_CHAR never enter the diagnostic trace");
-    state.stop=true;input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,0x57,0x00110001);
-    check(state.count==4,"keyboard observer respects the existing stop limit");
+    input_trace::inspect(state,'Q',nullptr,WM_INPUT,0,0);
+    check(state.count==0&&state.seen==0,"the own-window trace ignores keyboard and raw input");
+    input_trace::inspect(state,'D',nullptr,WM_LBUTTONDOWN,0,0);
+    check(state.count==1&&state.records[0].kind=='M',"pointer diagnostics remain available");
 }
 void sample(const std::filesystem::path& path) {
     std::ifstream file(path,std::ios::binary|std::ios::ate);require(file.good(),"cannot open captured module");

@@ -131,10 +131,11 @@ and keeps the bridge through its regional updater and game launcher.
 If phone paging discovery is unsupported, startup retains native paging and
 logs the reason. Visible UI and character skills still require in-game testing.
 CN 1.6.6 HD official-relay startup, mobile UI and basic touch were user-confirmed
-on 2026-12-23. A native-key preservation candidate for the city skill in issue #8
-retains the verified swing press/release callers; actual character activation and
-the mobile button/layout remain unverified. Labelled A/B builds and opt-in
-caller/input/navigation counters support that retest; see [NTE internals](docs/NTE_INTERNALS.md#character-city-skill-native-key-preservation).
+on 2026-12-23. The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
+confirmed Nitsa's independent touch button and repeated swings in the r4 test kit.
+The [r5 test kit](docs/NTE_INTERNALS.md#nitsa-swing-hud) also hides the redundant
+L Shift prompt on supported layouts and removes special keyboard handling.
+The HUD changes remain opt-in pending a character retest.
 Paging discovery also recognizes the separate widget constructor in the CN
 1.6.6 capture. Swipes work after retrying, but the first swipe after each menu
 open still fails; that defect is deferred.

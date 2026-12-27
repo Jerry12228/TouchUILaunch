@@ -1,12 +1,20 @@
 #pragma once
-#include "nte_city_skill.hpp"
+#include "nte_discovery.hpp"
 #include "MinHook.h"
+#include <atomic>
 #include <intrin.h>
 
 namespace touchui::nte::nitsa_hud {
+struct Prompt {
+    uintptr_t slot{},callback{},refresh{},call{};
+    size_t callback_size{},refresh_size{};
+    uint32_t canvas_offset{};
+};
 struct Plan {
     uintptr_t predicate{},call{},owner_table{},owner_slot{},update{};
     uint32_t panel_offset{};std::array<uint8_t,16> call_bytes{},entry_bytes{};
+    std::optional<Prompt> prompt;
+    std::string prompt_reason;
 };
 inline bool named_getter(const ModuleImage& module,uintptr_t target,std::wstring_view name) {
     if(!lazy_cache(module,target))return false;
@@ -32,18 +40,76 @@ inline uint32_t object_property_offset(const ModuleImage& module,std::string_vie
             const auto type=image.read<uint64_t>(at+0x38);const auto offset=image.read<uint32_t>(at+0x32);
             if(type>=module.base&&module.code(type-module.base)&&offset>=0x100&&offset<0x4000&&offset%8==0)offsets.insert(offset);
         }
-    require(offsets.size()==1,"Nitsa GSkillPanel property offset is missing or ambiguous");return *offsets.begin();
+    require(offsets.size()==1,"Nitsa "+std::string(name)+" property offset is missing or ambiguous");return *offsets.begin();
+}
+// The PC hint belongs to the character HUD, separate from the skill controller.
+// Follow the owner callback's tail jump and verify the actual visibility write.
+inline std::optional<Prompt> match_prompt(const ModuleImage& module,uintptr_t slot,uint32_t offset,
+        uintptr_t cloud,uintptr_t mobile) {
+    const auto& image=module.image();
+    const auto callback=module.rva(image.read<uint64_t>(slot));
+    if(!module.code(callback)||module.function_start(callback)!=callback)return {};
+    const auto wrapper=instructions(module,callback,48);
+    if(wrapper.size()!=8||!wrapper[0].push()||wrapper[0].stack_reg()!=3||!wrapper[1].stack_adjust(true)||
+        !wrapper[2].mov(3,1,true)||!wrapper[3].call()||!wrapper[4].mov(1,3,true)||
+        !wrapper[5].stack_adjust(false)||wrapper[1].imm()!=wrapper[5].imm()||
+        !wrapper[6].pop()||wrapper[6].stack_reg()!=3||!wrapper[7].jump()||
+        module.function_start(wrapper[7].at)!=callback)return {};
+    const auto refresh=wrapper.back().relative(image);
+    if(module.function_start(refresh)!=refresh)return {};
+    dx::Cursor cursor(image,refresh,128);
+    std::array<dx::Ins,19> op{};
+    for(auto& ins:op)ins=cursor.take();
+    const auto& canvas=op[2];
+    if(!op[0].push()||op[0].stack_reg()!=3||!op[1].stack_adjust(true)||
+        canvas.h.opcode!=0x83||!canvas.h.rex_w||canvas.h.modrm_reg!=7||canvas.imm()!=0||
+        !canvas.memory(1,static_cast<int32_t>(offset))||!op[3].mov(3,1,true)||
+        !op[4].condition(4)||op[4].relative(image)!=cursor.at)return {};
+    // Cloud + mobile falls through to false. Both other paths must branch
+    // beyond this setter, leaving the original desktop/gamepad logic intact.
+    if(!op[5].call()||op[5].h.len!=5||op[5].relative(image)!=cloud||!op[6].test(0,true)||
+        !op[7].condition(4)||!op[8].call()||op[8].relative(image)!=mobile||!op[9].test(0,true)||
+        !op[10].condition(4))return {};
+    for(const auto index:{7,10}) {
+        const auto branch=op[index].relative(image);
+        if(branch<=cursor.at||module.function_start(branch)!=refresh)return {};
+    }
+    const auto& clear=op[11];
+    if((clear.h.opcode!=0x32&&clear.h.opcode!=0x30)||clear.h.modrm_mod!=3||clear.reg()!=8||clear.rm()!=8||
+        !op[12].mov_load()||op[12].reg()!=1||!op[12].memory(3,static_cast<int32_t>(offset))||
+        !op[13].test(8,true)||!op[14].immediate(2,1)||!op[15].immediate(9,4)||
+        op[16].h.opcode!=0x0f||op[16].h.opcode2!=0x45||op[16].h.modrm_mod!=3||
+        op[16].reg()!=2||op[16].rm()!=9||op[16].h.rex_w||op[16].h.p_66||
+        !op[17].mov_load()||op[17].reg()!=0||!op[17].memory(1,0)||
+        !op[18].indirect_call()||!op[18].memory(0,0x2c0)||module.function_start(cursor.at-1)!=refresh)return {};
+    return Prompt{slot,callback,refresh,op[5].at,wrapper.back().next()-callback,cursor.at-refresh,offset};
+}
+inline Prompt discover_prompt(const ModuleImage& module,const std::set<uintptr_t>& owners,
+        uintptr_t cloud,uintptr_t mobile) {
+    require(owners.size()==1,"Nitsa character HUD owner is missing or ambiguous");
+    const auto offset=object_property_offset(module,"SwingTraversalCanvas");
+    std::vector<Prompt> matches;
+    for(uintptr_t i=0;i<0x800;i+=8) {
+        const auto slot=*owners.begin()+i;
+        if(!module.data(slot,8))break;
+        try {
+            if(auto prompt=match_prompt(module,slot,offset,cloud,mobile))matches.push_back(*prompt);
+        }catch(const std::exception&){} // Unrelated virtual entries can be external or lack unwind data.
+    }
+    require(matches.size()==1,"Nitsa PC swing canvas refresh is missing or ambiguous");
+    return matches.front();
 }
 inline Plan discover(const ModuleImage& module,const touchui::nte::Plan& core) {
-    const auto& image=module.image();const auto regs=registrations(module,{"IsCloudGame","OnInputDeviceChanged"});
+    const auto& image=module.image();const auto regs=registrations(module,{"IsCloudGame","OnInputDeviceChanged","RefreshRuntimeState"});
     std::set<uintptr_t> arrays;for(const auto& reg:regs.native)arrays.insert(reg.array);
-    const auto refs=lea_references(module,arrays);std::set<uintptr_t> predicates,tables;
+    const auto refs=lea_references(module,arrays);std::set<uintptr_t> predicates,tables,prompt_tables;
     for(const auto& reg:regs.native)if(const auto found=refs.find(reg.array);found!=refs.end())for(const auto registrar:found->second)try {
         if(reg.name=="IsCloudGame") {
             (void)class_getter(module,registrar,L"HTOneSDKUtil");std::set<uintptr_t> calls;
             for(const auto& ins:reachable_instructions(module,reg.exec,192))if(ins.call())calls.insert(ins.relative(image));
             require(calls.size()==1,"cloud-game exec does not have one native predicate");predicates.insert(*calls.begin());
         } else if(reg.name=="OnInputDeviceChanged")tables.insert(primary_vtable(module,class_getter(module,registrar,L"HTUI_SkillController")));
+        else if(reg.name=="RefreshRuntimeState")prompt_tables.insert(primary_vtable(module,class_getter(module,registrar,L"HTUI_NitsaMain")));
     }catch(const std::exception&){}
     require(predicates.size()==1&&tables.size()==1,"Nitsa HUD owner or cloud predicate is missing or ambiguous");
     Plan plan;plan.predicate=*predicates.begin();plan.owner_table=*tables.begin();
@@ -97,11 +163,16 @@ inline Plan discover(const ModuleImage& module,const touchui::nte::Plan& core) {
         bytes=image.view(plan.predicate,candidate.entry_bytes.size());std::copy(bytes.begin(),bytes.end(),candidate.entry_bytes.begin());
         matches.push_back(candidate);
     }catch(const std::exception&){}
-    require(matches.size()==1,"Nitsa GSkillPanel visibility gate is missing or ambiguous");return matches.front();
+    require(matches.size()==1,"Nitsa GSkillPanel visibility gate is missing or ambiguous");
+    auto& result=matches.front();
+    try {result.prompt=discover_prompt(module,prompt_tables,result.predicate,core.mobile_predicate);}
+    catch(const std::exception& error){result.prompt_reason=error.what();}
+    return result;
 }
 struct State {
-    using Predicate=bool(*)();uintptr_t caller{};std::atomic<void*> original{};
+    using Predicate=bool(*)();uintptr_t caller{},prompt_caller{};std::atomic<void*> original{};
     std::atomic<uint64_t> calls{},original_false{},other_calls{};
+    std::atomic<uint64_t> prompt_calls{},prompt_false{};
 };
 inline std::atomic<State*> active{};
 __declspec(noinline) inline bool cloud_game() {
@@ -109,6 +180,9 @@ __declspec(noinline) inline bool cloud_game() {
     const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     const auto original=reinterpret_cast<State::Predicate>(state.original.load(std::memory_order_acquire));
     const bool result=original();
+    if(state.prompt_caller&&caller==state.prompt_caller) {
+        ++state.prompt_calls;if(!result)++state.prompt_false;return true;
+    }
     if(caller!=state.caller){++state.other_calls;return result;}
     ++state.calls;if(!result)++state.original_false;return true;
 }
@@ -127,6 +201,18 @@ inline State* install(const ModuleImage& module,const Plan& plan) {
     const auto created=MH_CreateHook(target,reinterpret_cast<void*>(&cloud_game),&original);
     require(created==MH_OK,std::string("cannot prepare Nitsa HUD predicate: ")+MH_StatusToString(created));
     if(!unchanged()){MH_RemoveHook(target);throw std::runtime_error("Nitsa HUD predicate changed during preparation");}
+    if(plan.prompt) {
+        const auto& hint=*plan.prompt;
+        const auto intact=[&](uintptr_t rva,size_t length) {
+            std::array<uint8_t,128> live{};
+            return length&&length<=live.size()&&read_memory(module.base+rva,{live.data(),length})&&
+                std::equal(live.begin(),live.begin()+length,module.image().view(rva,length).begin());
+        };
+        uintptr_t callback{};
+        if(read_value(module.base+hint.slot,callback)&&callback==module.base+hint.callback&&
+            intact(hint.callback,hint.callback_size)&&intact(hint.refresh,hint.refresh_size))
+            state->prompt_caller=module.base+hint.call+5;
+    }
     state->original.store(original,std::memory_order_release);State* expected{};
     if(!active.compare_exchange_strong(expected,state.get(),std::memory_order_release,std::memory_order_relaxed)) {
         MH_RemoveHook(target);throw std::runtime_error("Nitsa HUD scope is already owned");

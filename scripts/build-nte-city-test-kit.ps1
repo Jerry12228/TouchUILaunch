@@ -1,40 +1,37 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$KitId,
-    [ValidateSet('NativeKeys','Navigation','NitsaButton')][string]$Comparison='NativeKeys'
+    [ValidateSet('Navigation','NitsaButton')][string]$Comparison='NitsaButton',
+    [string]$OutputRoot=''
 )
 
 $ErrorActionPreference = 'Stop'
 $nativeRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not $OutputRoot) { $OutputRoot = $nativeRoot }
+$OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 Push-Location $nativeRoot
 try {
     $sourceCommit = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE) { throw 'Cannot identify source commit.' }
     $sourceChanges = & git status --porcelain
     if ($sourceChanges) { throw 'Commit the intended source changes before building a reproducible test kit.' }
-    $kitDirectory = Join-Path $nativeRoot "dist/$KitId"
-    $archivePath = Join-Path $nativeRoot "dist/$KitId.zip"
-    if ((Test-Path -LiteralPath $kitDirectory) -or (Test-Path -LiteralPath $archivePath)) { throw 'Kit output already exists; choose a new KitId.' }
+    $kitDirectory = Join-Path $OutputRoot "dist/$KitId"
+    $archivePath = Join-Path $OutputRoot "dist/$KitId.zip"
+    if ((Test-Path -LiteralPath $kitDirectory) -or (Test-Path -LiteralPath $archivePath) -or
+        (Test-Path -LiteralPath ($archivePath+'.sha256'))) { throw 'Kit output already exists; choose a new KitId.' }
     $template = Join-Path $PSScriptRoot 'nte-city-test-kit'
     New-Item -ItemType Directory -Path $kitDirectory | Out-Null
     if ($Comparison -eq 'NitsaButton') {
-        $variants = @(@{ folder='Nitsa-button-fix'; policy='ON'; navigation='ON'; hud='ON' })
+        $variants = @(@{ folder='Nitsa-button-fix'; navigation='ON'; hud='ON' })
         $instructions='TESTING-nitsa-button.zh-CN.md'
         $resultsTemplate='RESULTS-nitsa-button.txt'
-    } elseif ($Comparison -eq 'Navigation') {
+    } else {
         $variants = @(
-            @{ folder='A-forced-touch'; policy='ON'; navigation='ON' },
-            @{ folder='B-native-navigation'; policy='ON'; navigation='OFF' }
+            @{ folder='A-forced-touch'; navigation='ON' },
+            @{ folder='B-native-navigation'; navigation='OFF' }
         )
         $instructions='TESTING-navigation.zh-CN.md'
         $resultsTemplate='RESULTS-navigation.txt'
-    } else {
-        $variants = @(
-            @{ folder='A-control'; policy='OFF'; navigation='ON' },
-            @{ folder='B-native-key'; policy='ON'; navigation='ON' }
-        )
-        $instructions='TESTING.zh-CN.md'
-        $resultsTemplate='RESULTS.txt'
     }
     foreach ($variant in $variants) {
         $variant.id="$KitId-$($variant.folder)-g$($sourceCommit.Substring(0,7))"
@@ -42,12 +39,11 @@ try {
     }
     $summaries = @()
     foreach ($variant in $variants) {
-        $buildDirectory = Join-Path $nativeRoot "build/$KitId/$($variant.folder)"
+        $buildDirectory = Join-Path $OutputRoot "build/$KitId/$($variant.folder)"
         if (Test-Path -LiteralPath $buildDirectory) { throw 'Build directory already exists; choose a new KitId.' }
         $packageDirectory = Join-Path $kitDirectory $variant.folder
         & cmake -S $nativeRoot -B $buildDirectory -G 'Visual Studio 17 2022' -A x64 `
             -DTOUCHUI_ENABLE_EXTERNAL_SAMPLES=OFF "-DTOUCHUI_DIAGNOSTIC_BUILD_ID=$($variant.id)" `
-            "-DTOUCHUI_NTE_CITY_PRESERVE_KEYS=$($variant.policy)" `
             "-DTOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=$($variant.navigation)" `
             "-DTOUCHUI_NTE_NITSA_PANEL_FIX=$($variant.hud)"
         if ($LASTEXITCODE) { throw "Configure failed for $($variant.folder)." }
@@ -70,10 +66,11 @@ try {
             }
             [ordered]@{ name=$name; bytes=$artifactBytes.Length; sha256=(Get-FileHash -LiteralPath $artifactPath -Algorithm SHA256).Hash.ToLowerInvariant() }
         }
-        $manifest = [ordered]@{ build_id=$variant.id; source_commit=$sourceCommit; preserve_native_swing=$variant.policy;
+        $manifest = [ordered]@{ build_id=$variant.id; source_commit=$sourceCommit; preserve_native_swing='OFF';
+            nitsa_prompt_suppression=$(if ($variant.hud -eq 'ON') {'if-supported'} else {'OFF'});
             comparison=$Comparison; force_touch_navigation=$variant.navigation; nitsa_panel_fix=$variant.hud;
             navigation_policy=$(if ($variant.navigation -eq 'ON') {'force-touch'} else {'preserve-game-request'});
-            route='--NTE --nte-official --game <selected HTGame.exe> --log'; verification='22 CTest cases plus standard CLI/package/boundary checks';
+            route='--NTE --nte-official --game <selected HTGame.exe> --log'; verification='standard CTest, CLI, package and boundary checks';
             live_acceptance='pending; no Nitsa gameplay test performed'; artifacts=@($artifacts) }
         $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $packageDirectory 'manifest.json') -Encoding utf8
         $summaries += $manifest

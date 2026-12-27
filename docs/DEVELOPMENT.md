@@ -265,16 +265,15 @@ acceptance status and ownership details.
 
 ## Labelled NTE city-skill test kit
 
-From a clean, committed checkout, run
-`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id>`. It creates new build
-and dist directories, verifies both variants, records source/artifact identities
-and packages a ZIP. Existing kit outputs are rejected. Its verification uses
-owned fixtures; it does not start a real game or perform account authentication.
+From a clean, committed checkout run
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison NitsaButton`.
+Use `-OutputRoot <directory>` to put build/ and dist/ outside the checkout.
+The default NitsaButton kit enables the HUD correction and normal Touch
+navigation. The optional Navigation comparison varies the setter argument
+with both HUD corrections off. The keyboard A/B experiment has retired.
 
-`TOUCHUI_DIAGNOSTIC_BUILD_ID` is a CMake cache string restricted to letters,
-digits, dots, underscores and hyphens. It is embedded in the launcher and DLL
-and written to opt-in logs. `TOUCHUI_NTE_CITY_PRESERVE_KEYS` defaults ON;
-the kit configures it OFF for A-control and ON for B-native-key. Both variants
-include the same diagnostics and original-input observer. Testers use the
-official relay through the included Run-Test.cmd, then return each variant's
-own log ZIP and result notes. The optional independent SDK host is not included.
+The kit verifies each variant and archives its installer-free binaries,
+licenses, matching source and hashes. Existing outputs are rejected. The
+build ID is embedded in the launcher and DLL and written to opt-in logs.
+Testers use Run-Test.cmd for the official route and Collect-Logs.cmd for
+feedback. No independent login host is packaged.

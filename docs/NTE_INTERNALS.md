@@ -143,111 +143,50 @@ the five-minute timeout alone does not prove that no game ran elsewhere.
 
 ## Native touch and mouse fallback
 
-### Character city-skill native key preservation
+### Nitsa swing HUD
 
-[nte_city_skill.hpp](../games/nte/include/nte_city_skill.hpp) optionally locates
-`HTCharacterSwingState.K2_InputSwing` through its owner registration, follows
-the native bool/controller forwarding bridge, and validates two callers of the
-controller's input function. Both must contain the desktop true leaf, the core
-mobile-predicate test that skips the input call, the same native key comparison,
-and distinct constant press/release arguments with preserved this pointers.
-Missing or ambiguous discovery retains the existing mobile behavior.
+The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
+confirmed repeated swings with the independent mobile button in r4. The
+HP-side PC prompt remained visible. The r5 kit removes the keyboard exception
+and tests the separate hint correction. Both HUD paths use the dedicated
+`TOUCHUI_NTE_NITSA_PANEL_FIX=ON` configuration. It defaults to OFF.
 
-The native mobile callback returns false only at those two exact return
-addresses. All other native and reflection callers remain mobile; navigation
-still forwards Touch through the original setter. This preserves the game's
-existing input checks, role eligibility and request/release implementation.
-It neither calls a gameplay method from the worker nor supplies a character or
-replaces HUD assets. Native key mappings can also receive existing mobile
-skill-button forwarding. The actual Nitsa button/layout and gameplay still need
-a player with that character to test them.
+[HUD discovery](../games/nte/include/nte_nitsa_hud.hpp) resolves the native
+`IsCloudGame` predicate via HTOneSDKUtil. The original runs once per call.
+The callback returns true at two verified UI return addresses and forwards
+the original result everywhere else. Neither address selects a gameplay action.
 
-Caller bytes are rechecked before publishing immutable process-lifetime state.
-Clients with the atomic stack entry use the complete-instruction detour when a
-city scope is available. Unknown city contracts keep the previous publication
-path. The control build installs the same scope/diagnostics but retains true at
-both callers. `TOUCHUI_NTE_CITY_PRESERVE_KEYS` selects that developer A/B policy;
-logging does not select the functional implementation.
+- The skill controller method requires the NitsaLogicObj class guard, the
+  GSkill query, the reflected GSkillPanel offset, mobile check and original
+  ability/visibility route. This enables the existing button. A missing or
+  ambiguous button contract rejects the requested HUD correction.
+- The second address belongs to HTUI_NitsaMain. Its RefreshRuntimeState
+  registration identifies the character class. An owner vtable callback
+  tail-calls the refresh that checks and loads SwingTraversalCanvas. The
+  mobile path passes Collapsed (1) to the original visibility setter in
+  place of the desktop SelfHitTestInvisible (4). The resolver checks the
+  null branch, both predicates, visibility selection and setter. It rechecks
+  the live slot, callback and refresh prefix before publication. A missing,
+  ambiguous or stale hint contract leaves the hint alone and retains r4's
+  button correction. The worker reports this separately when logging.
 
-With `--log`, [city diagnostics](../games/nte/include/nte_city_diagnostics.hpp)
-can observe the validated controller input entry. It forwards the original
-context and bool once, preserving last-error state. Preparation verifies live
-entry bytes; failure is logged without claiming the observer is installed.
-An attempted enable retains its trampoline even on failure. This optional
-observer never reports gameplay success from an input request alone.
-Cache/protection verification failure after publication rejects startup through
-the owned-child failure path; it is not treated as an unavailable observer.
+The single predicate detour and original trampoline stay pinned. Failure
+after an enable attempt uses owned-child cleanup. The native mobile predicate
+now returns true uniformly for both supported entry forms. There is no
+exception for keyboard press/release and no collection of W or Shift events,
+register operands or keyboard eligibility. The game's ordinary input handling
+remains in control.
 
-The native predicate uses a small unwind-described MASM adapter to capture the
-caller's eight nonvolatile integer registers before C++ reuses them. With
-logging enabled, an exact scoped caller can sample the two 64-bit operands of
-the immediately following native key comparison. Discovery decodes its base
-register and displacement, rejects indexed/volatile/changed layouts for this
-probe, and rechecks comparison bytes before enabling reads. ReadProcessMemory
-failure is counted separately from mismatch, and a readable zero expected key
-is explicit. These samples precede the actual comparison; A-control still
-samples even though its mobile gate skips that comparison. No FName lookup,
-key remapping, worker-thread UE call or branch result is substituted.
-
-When the press path also has the validated single-context bool-gate form, a
-second optional observer forwards that native eligibility function exactly
-once and counts true/false returns only for the exact press caller. Other
-callers are forwarded and counted separately. Unsupported gate ABI or changed
-entry bytes leave this observer unavailable without changing city discovery.
-The observer does not bypass role/state checks or interpret a true result as
-successful gameplay. Both observer availability statuses are written explicitly.
-
-`nte-city-<pid>.log` records the build ID, UTC/tick origin, module size, policy,
-resolved RVAs, native key-check and input enter/return counters, original bool
-exec results, operand match/mismatch/unreadable counts, native eligibility
-enter/pass/fail counts, and navigation request/before/after values. Unobserved values use
-256. A pinned writer samples changed counters at a 250 ms polling interval and
-otherwise emits a two-second heartbeat, bounded to one hour/8192 snapshots.
-Concurrent snapshots are observations rather than atomic gameplay-state frames.
-No keyboard text, account credentials or SDK frames are recorded. Diagnostic
-state and any published callbacks remain pinned until process exit.
-Each snapshot also compares both native observer entries to bytes sampled
-immediately after enabling: 1=unchanged, 0=changed, 256=no reference,
-257=unreadable. This is a bounded byte-integrity observation, not continuous
-hook-ownership monitoring or proof that an entry was executed.
-Navigation also includes `nav_forwarded` and requested/forwarded histogram
-counts (0=keyboard/mouse, 1=gamepad, 2=Touch, 3=other requested byte). The
-histograms retain events that may occur between sampled last-value snapshots;
-the separate atomic counters are still not an atomic gameplay-state frame.
-
-The own-window input CSV also observes only Left Shift and W key down/up
-messages (including SYSKEY) and the same whitelist in WM_INPUT keyboard
-records. It preserves Q/D provenance, scan/repeat/up bits, and timestamps;
-these channels can observe the same event. No WM_CHAR, other keys, device
-identifiers or global keyboard hook are collected. Absence of these messages
-alone does not prove that every possible game input source was silent.
-
-### Scoped Nitsa mobile panel correction (developer candidate)
-
-`TOUCHUI_NTE_NITSA_PANEL_FIX` is OFF by default and enabled by the dedicated
-NitsaButton test kit. The resolver follows IsCloudGame's HTOneSDKUtil owner and
-the HTUI_SkillController constructor/vtable, recovers the compact GSkillPanel
-property offset, and requires one owner method containing the NitsaLogicObj
-native class/IsA guard, GSkill input query, cloud/mobile branch and original
-ability-presence/visibility-setter path. No version RVAs or file fingerprints
-select this method. Missing or ambiguous contracts reject the requested fix.
-
-That original method hides Nitsa's existing GSkillPanel on non-cloud PC builds
-even when mobile operation is true. A forwarding native cloud predicate detour
-returns true only at this exact, Nitsa-guarded UI caller. All other callers get
-the original result, with original last-error behavior. This changes the proven
-display gate without globally changing cloud status, granting an ability,
-altering eligibility or synthesizing input. The original mobile condition,
-ability query and widget setter still run. The independent button/input binding
-and visible result require live character acceptance; the PC hint is not hidden
-by this candidate. State and original trampoline remain pinned until exit.
-
-Live caller bytes, owner slot and predicate entry are rechecked. Publication
-failure after an enable attempt uses owned-child cleanup without removing live
-code. Logs identify installation and count scoped visits, false original cloud
-results, and unchanged forwarding to other callers. Discovery, true/false
-forwarding, class/property/branch ambiguity rejection, original ability/mobile
-gates and changed-live-caller rejection are covered by owned fixtures.
+With `--log`, [swing discovery](../games/nte/include/nte_city_skill.hpp)
+follows HTCharacterSwingState.K2_InputSwing and checks bool/controller
+forwarding. The optional [observer](../games/nte/include/nte_city_diagnostics.hpp)
+passes each input edge to the original once with its context and last error.
+Missing input metadata leaves the HUD usable. The bounded log records input
+entry/return counts and sampled entry integrity, mobile and navigation counters,
+and separate `nitsa_panel_calls`, `nitsa_prompt_enabled`, `nitsa_prompt_calls`
+and original-false counts. A prompt visit records a UI decision, so verify
+actual visibility, hold, release and role changes on a character account.
+The writer stops after one hour or 8192 snapshots.
 
 ### Slate configuration
 
@@ -466,8 +405,7 @@ After resource verification, the user confirmed: “正常启动了，UI切换�
 This accepts startup, mobile UI selection and basic touch for this CN HD
 official-relay session. It does not establish independent login SDK support,
 UHD/Global compatibility, paging correction or a detailed gesture checklist.
-The issue #8 character-specific city skill/button remains unresolved; no
-character HUD or skill input mapping was changed.
+That session did not cover the later [Nitsa swing HUD](#nitsa-swing-hud) work.
 
 The local test package is `dist/nte-cn-1.6.6-relay-testing/`; its own launcher,
 relay and game logs record this chain. The earlier

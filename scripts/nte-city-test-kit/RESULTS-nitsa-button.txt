@@ -6,11 +6,10 @@ Nitsa GSkillPanel display correction installed (from worker log):
 
 Independent circle below aiming icon, on the ground:
 Independent circle and icon after jumping:
-HP-side L Shift prompt (separate):
+HP-side L Shift icon hidden on ground / after jump / after switching back:
 Screenshot or video names and local times:
 Touch independent button: starts / holds / releases swing (three attempts):
-Left Shift: starts / holds / releases swing:
-Touch joystick and W movement / swing steering:
+Touch joystick movement / swing steering:
 Landing and retry:
 Switching characters and returning to Nitsa:
 Other characters' movement / evade / skills / camera / menu touch:

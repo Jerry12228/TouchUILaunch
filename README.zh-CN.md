@@ -127,9 +127,10 @@ HD 安装选择 `path_to_root\hd\Client\...\HTGame.exe`，地区 SDK 可位于
 手机翻页定位不受支持时，记录原因并保留游戏原生翻页，继续初始化移动 UI。
 实际界面及角色技能仍需进入游戏验证。
 2026-12-23 已由用户确认国服 1.6.6 HD 官方启动链路、UI 切换及基本触控正常；
-#8 的妮夏都市技能已有原生按下／松开保留候选，实际施放及手机按钮布局仍待角色实测。
-带构建编号的 A/B 包及可选调用点／输入／导航计数用于此次复测，见
-[NTE 内部说明](docs/NTE_INTERNALS.md#character-city-skill-native-key-preservation)。
+[#8 报告者](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
+已确认 r4 测试包的妮夏独立触控按钮可多次摆荡。
+[r5 测试包](docs/NTE_INTERNALS.md#nitsa-swing-hud) 移除了摆荡专用键盘处理，
+在支持的客户端上隐藏血条旁的 L Shift 提示。界面修正仅在专用配置中启用，待角色复测。
 已补充识别国服 1.6.6 的独立翻页控件构造函数；目前重试滑动可翻页，每次打开后的首次滑动
 仍失败，该问题按用户要求暂缓。
 

@@ -9,7 +9,6 @@ F1 / B / ESC / Enter hints visible:
 Normal-character W / Left Shift:
 Nitsa independent circle button below aiming icon, on the ground:
 Nitsa button/icon after jumping:
-Keyboard Left Shift press / hold / release (three times, local times):
 
 After touching the screen (local time):
 Keyboard hints changed / flickered:

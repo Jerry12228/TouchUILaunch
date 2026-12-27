@@ -6,9 +6,6 @@
 #include "nte_pager.hpp"
 #include "payload_entry.hpp"
 #include <fstream>
-#ifndef TOUCHUI_NTE_CITY_PRESERVE_KEYS
-#define TOUCHUI_NTE_CITY_PRESERVE_KEYS 1
-#endif
 #ifndef TOUCHUI_NTE_NITSA_PANEL_FIX
 #define TOUCHUI_NTE_NITSA_PANEL_FIX 0
 #endif
@@ -38,7 +35,7 @@ DWORD WINAPI initialize(void*) {
             log.open(folder/(L"nte-"+std::to_wstring(pid)+L".log"),std::ios::app);
             require(log.good(),"cannot create diagnostic log");
             log<<"Build: "<<touchui::diagnostic_build_id<<"; game PID="<<pid
-                <<"; preserve_native_swing="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS
+                <<"; swing_keyboard_override=off"
                 <<"; navigation_policy="<<navigation_policy_name(build_navigation_policy)
                 <<"; nitsa_panel_fix="<<TOUCHUI_NTE_NITSA_PANEL_FIX<<"\n"<<std::flush;
             log<<"Early nearby hook buffer="<<(early_buffer.slot()?"reserved":"unavailable")<<"\n"<<std::flush;
@@ -54,10 +51,6 @@ DWORD WINAPI initialize(void*) {
         if(log.is_open())log<<"Experimental NTE mobile UI initialization; capturing loaded module once\n"<<std::flush;
         const auto module=capture_main_module();
         auto plan=discover_static(*module);
-        std::string city_reason;
-        city_skill::DiscoveryTrace city_trace;
-        const auto city=city_skill::discover_optional(*module,plan,city_reason,log.is_open()?&city_trace:nullptr);
-        if(log.is_open())for(const auto& row:city_trace.rows)log<<"City discovery: "<<row<<"\n"<<std::flush;
         if(log.is_open())log<<"Static discovery passed; waiting for reflection caches\n"<<std::flush;
         bool bound{};
         for(unsigned attempt=0;attempt<300;++attempt) {
@@ -70,7 +63,7 @@ DWORD WINAPI initialize(void*) {
         require(bound,"reflection initialization did not complete within 30 s");
         if(log.is_open())log<<"Resolved native predicate RVA=0x"<<std::hex<<plan.mobile_predicate
             <<"; navigation slot RVA=0x"<<plan.navigation_slot
-            <<"; native installation="<<((plan.native_patch==NativePatch::SavedRegisterDetour||city)?"complete-instruction detour":"atomic stack entry")<<"\n"<<std::flush;
+            <<"; native installation="<<((plan.native_patch==NativePatch::SavedRegisterDetour)?"complete-instruction detour":"atomic stack entry")<<"\n"<<std::flush;
         // A callback can run as soon as its slot changes. Publish originals and
         // pin this DLL before any pointer/code becomes visible to the game.
         const auto callbacks=prepare_callbacks(module->base,plan);
@@ -78,19 +71,27 @@ DWORD WINAPI initialize(void*) {
         require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize),&pinned)!=FALSE,"cannot pin callback DLL");
         Hooks hooks;
-        hooks.install(*module,plan,callbacks,city?&*city:nullptr,TOUCHUI_NTE_CITY_PRESERVE_KEYS!=0);
+        hooks.install(*module,plan,callbacks);
         if constexpr(TOUCHUI_NTE_NITSA_PANEL_FIX!=0) {
             const auto hud=nitsa_hud::discover(*module,plan);
-            (void)nitsa_hud::install(*module,hud);
+            const auto* installed=nitsa_hud::install(*module,hud);
             if(log.is_open())log<<"Nitsa GSkillPanel display correction installed; cloud predicate RVA=0x"<<std::hex<<hud.predicate
                 <<"; exact UI caller RVA=0x"<<hud.call<<"; panel offset=0x"<<hud.panel_offset
-                <<". Other cloud callers and original ability/state checks retained.\n"<<std::flush;
+                <<". Original ability/state checks retained.\n"<<std::flush;
+            if(log.is_open()) {
+                if(installed->prompt_caller)log<<"Nitsa PC swing prompt suppression installed; caller RVA=0x"
+                    <<std::hex<<hud.prompt->call<<"; canvas offset=0x"<<hud.prompt->canvas_offset<<"\n";
+                else log<<"Nitsa PC swing prompt unchanged: "<<(hud.prompt?"live refresh changed":hud.prompt_reason)<<"\n";
+                log<<std::flush;
+            }
         }
         if(log.is_open()) {
-            if(city)log<<"Native swing caller scope installed; preserve="<<TOUCHUI_NTE_CITY_PRESERVE_KEYS<<"; character/UI retest required.\n";
-            else log<<"Native swing key preservation unavailable; existing mobile behavior retained: "<<city_reason<<"\n";
-            log<<std::flush;
             try {
+                std::string city_reason;
+                city_skill::DiscoveryTrace city_trace;
+                const auto city=city_skill::discover_optional(*module,city_reason,&city_trace);
+                for(const auto& row:city_trace.rows)log<<"City discovery: "<<row<<"\n";
+                if(!city)log<<"Swing input observer unavailable: "<<city_reason<<"\n";
                 const auto path=std::filesystem::path(module_path(self)).parent_path()/L"logs"/(L"nte-city-"+std::to_wstring(pid)+L".log");
                 const auto* diagnostic=city_diagnostics::start(*module,city?&*city:nullptr,path);
                 log<<"City-skill diagnostics enabled; native input observer="<<diagnostic->observer<<"\n"<<std::flush;

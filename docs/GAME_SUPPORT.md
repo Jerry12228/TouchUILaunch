@@ -261,8 +261,8 @@ layout detection. Unknown SDK pairs require the explicit official route.
 
 CN 1.6.6 HD official-relay startup, mobile UI selection and basic touch were
 user-confirmed on 2026-12-23. This session retained native paging after optional
-discovery failed. The issue #8 character-specific city skill/button remains
-unresolved; see [the acceptance record](NTE_INTERNALS.md#cn-166-hd-official-relay-acceptance--2026-12-23).
+discovery failed. For the later issue #8 touch-button test and the pending
+PC prompt retest, see [Nitsa swing HUD](NTE_INTERNALS.md#nitsa-swing-hud).
 
 The payload captures the main module once, resolves UE registrations and code
 relationships, waits up to 30 seconds for live reflection caches, and installs

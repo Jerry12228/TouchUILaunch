@@ -18,9 +18,8 @@ set(TOUCHUI_DIAGNOSTIC_BUILD_ID "development" CACHE STRING "Identifier written i
 if(NOT TOUCHUI_DIAGNOSTIC_BUILD_ID MATCHES "^[A-Za-z0-9_.-]+$")
   message(FATAL_ERROR "Diagnostic build ID must use only letters, digits, dots, underscores and hyphens")
 endif()
-option(TOUCHUI_NTE_CITY_PRESERVE_KEYS "Preserve validated native swing key callers in mobile mode" ON)
 option(TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION "Replace NTE navigation requests with Touch (developer experiment)" ON)
-option(TOUCHUI_NTE_NITSA_PANEL_FIX "Enable the scoped Nitsa mobile GSkillPanel display correction" OFF)
+option(TOUCHUI_NTE_NITSA_PANEL_FIX "Show the Nitsa mobile swing button and hide its PC prompt" OFF)
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/EHsc;/utf-8>")
@@ -63,8 +62,6 @@ add_library(GIMobileStubs STATIC games/gi/src/gi_stubs.asm)
 target_link_libraries(GIMobileStubs PUBLIC TouchUIHeaders)
 add_library(SRMobileStubs STATIC games/sr/src/sr_stubs.asm)
 target_link_libraries(SRMobileStubs PUBLIC TouchUIHeaders)
-add_library(NteCityStubs STATIC games/nte/src/city_probe.asm games/nte/src/city_probe_dispatch.cpp)
-target_link_libraries(NteCityStubs PUBLIC TouchUIHeaders)
 
 add_library(TouchUIZZZDiscovery INTERFACE)
 target_link_libraries(TouchUIZZZDiscovery INTERFACE TouchUIHeaders Hde64)
@@ -83,11 +80,10 @@ add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
   games/ak/src/payload.cpp games/pp/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
-target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs NteCityStubs user32 psapi comctl32)
-target_compile_definitions(TouchUILaunchPayload PRIVATE TOUCHUI_NTE_CITY_PRESERVE_KEYS=$<BOOL:${TOUCHUI_NTE_CITY_PRESERVE_KEYS}>)
+target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
 add_library(TouchUINTE INTERFACE)
-target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64 NteCityStubs)
+target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64)
 
 add_executable(TouchUILaunch launcher/src/launcher.cpp)
 target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW user32 bcrypt shell32 advapi32 ole32 wintrust version)
