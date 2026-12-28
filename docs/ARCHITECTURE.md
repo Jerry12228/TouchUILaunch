@@ -20,6 +20,7 @@ Use [Development](DEVELOPMENT.md) for build commands.
 | Retained legacy GI / SR resolver | Shared legacy signature resolver and stubs, still needed by SR and legacy fixtures | [gi_mobile.hpp](../games/gi/include/gi_mobile.hpp), [mobile_resolver.hpp](../games/gi/include/mobile_resolver.hpp), [gi_stubs.asm](../games/gi/src/gi_stubs.asm) |
 | SR adapter | SR entry adapter and repeated UI-state worker | [sr_mobile.hpp](../games/sr/include/sr_mobile.hpp), [sr_stubs.asm](../games/sr/src/sr_stubs.asm) |
 | WW | Android cloud UI launch arguments | [ww_launch.hpp](../games/ww/include/ww_launch.hpp) |
+| AP | Android UI, DXT5 alignment and formation/sign-in scene selection | [ap_launch.hpp](../games/ap/include/ap_launch.hpp), [ap_runtime.hpp](../games/ap/include/ap_runtime.hpp), [AP worker](../games/ap/src/payload.cpp), [AP internals](AP_INTERNALS.md) |
 | ZZZ | Memory discovery, optional file probe, injected input/UI bridge, fixtures and generators | [profile_resolver.hpp](../games/zzz/include/profile_resolver.hpp), [payload.cpp](../games/zzz/src/payload.cpp) |
 | NTE | Owned official/independent SDK-host relay, regional login, UE discovery, mobile predicates/navigation and native touch/paging corrections | [nte_discovery.hpp](../games/nte/include/nte_discovery.hpp), [nte_input.hpp](../games/nte/include/nte_input.hpp), [nte_pager.hpp](../games/nte/include/nte_pager.hpp), [payload.cpp](../games/nte/src/payload.cpp), [NTE internals](NTE_INTERNALS.md) |
 | EF | Verified owned official parent, early DLL load, IL2CPP contracts, window-thread input switch, independent UI pointers and scoped HUD layout rules | [ef_parent.hpp](../games/ef/include/ef_parent.hpp), [ef_runtime.hpp](../games/ef/include/ef_runtime.hpp), [ef_pointer.hpp](../games/ef/include/ef_pointer.hpp), [ef_button_layout.hpp](../games/ef/include/ef_button_layout.hpp), [EF internals](EF_INTERNALS.md) |
@@ -78,7 +79,7 @@ editing a guide or adding a small fix.
 | `TouchUIGI`, `TouchUISR`, `TouchUIWW` | Interface targets connecting game adapters to their dependencies |
 | `TouchUIZZZDiscovery` | Header discovery implementation and HDE64 |
 | `TouchUILaunch` | Launcher EXE; also compiles the explicit ZZZ file diagnostic and EF official-parent verification (WinTrust/version) through included headers |
-| `TouchUILaunchPayload` | Shared production DLL: one dispatcher, ZZZ bridge, NTE worker/relay, EF layout/pointer worker, AK UI/input worker, MinHook and owned loader helpers |
+| `TouchUILaunchPayload` | Shared production DLL with one dispatcher, ZZZ bridge, NTE worker/relay, EF layout/pointer worker, AK UI/input worker, PP control mode, AP scene selection, MinHook and owned loader helpers |
 | `TouchUINTE` | Header interface for NTE discovery/callback fixtures |
 | `TouchUIZZZBridgeTestHarness` | Separate object build of the payload with `TOUCHUI_BRIDGE_TESTING=1` |
 
@@ -109,9 +110,10 @@ The common path in [wmain](../launcher/src/launcher.cpp) is:
 | GI | Discover the complete UI/input/joystick plan from the file and loaded EXE (11 original-shape or 12 revised-shape sites); install validated patches and owned leaf helpers while suspended | After successful setup and main-thread resume |
 | SR | Suspended main thread; load/capture GameAssembly, resolve UI state, start repeated writer | After worker startup and main-thread resume |
 | WW | Normal process with cloud UI arguments | Immediately after process creation |
+| AP | Maps the scene selector while suspended, then aligns the atlas and waits for Ready. | After selector Ready. |
 | ZZZ | Normal process; wait for GameAssembly, inject adjacent DLL, observe startup event | After the payload worker publishes its startup event |
 | NTE | Bundled regional SDK/login host by default; --nte-official selects the suspended official launcher relay; bridge early-loads the newly created game DLL, then waits for UnrealWindow and installs UI hooks | After successful UI installation; failure/cancellation cleans the newly created launcher/game job |
-| EF | Verified owned GRYPHLINK parent and suspended game; map DLL before main, resume and resolve metadata on attached window thread | Release game ownership after Touch readback, then keep official parent/controller alive until game exit; initialization failure/timeout cleans only owned processes |
+| EF | Verified owned international/CN official-launcher parent and suspended game; map DLL before main, resume and resolve metadata on attached window thread | Release game ownership after Touch readback, then keep official parent/controller alive until game exit; initialization failure/timeout cleans only owned processes |
 | AK | Suspended game; map DLL before main, resume and resolve UI predicate plus Unity input on attached window thread | After mobile predicate readback, input hook installation and window-thread subclass setup; failure cleans only the newly created child |
 
 PP creates an owned suspended game, loads the shared DLL before main, and

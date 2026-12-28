@@ -1,9 +1,11 @@
 # Arknights UI and touch input
 
 The experimental `--AK --game <Arknights.exe>` path supports the recovered
-Arknights PC 37.7.41 contracts. The production code resolves live IL2CPP
-metadata and Unity internal calls. It contains no client RVAs, file hashes,
-external metadata dependency, platform override, or installed-file patch.
+Arknights PC 37.7.41 contracts and the 2026-11-22 CN client whose `IsPCMode`
+body matches that recovery. The production code resolves live IL2CPP metadata
+and Unity internal calls, then cross-checks `IsPCMode` with a masked GameAssembly
+signature. It contains no client RVAs, file hashes, external metadata
+dependency, platform override, or installed-file patch.
 
 ## Launch and ownership
 
@@ -38,12 +40,16 @@ confirmed direct native callers:
   `GradingController.GetCurrentPlatform`.
 - `FpsCacheSingleton._ApplyEntity`, `AudioManager.OnApplicationFocus`, and
   `LocalTrackGenerator._PCKeySettingTracks`.
-- `CameraGyroController.IsGyroSupported` / `_EnableAutoUpdate` and
-  `StandaloneGyroSimulator.IsSupported`.
+- `CameraGyroController.IsGyroSupported` / `_EnableAutoUpdate` when those
+  methods still exist, and `StandaloneGyroSimulator.IsSupported`.
 
 These methods are located by metadata names, and their native unwind ranges
-identify return addresses. Missing/ambiguous contracts or missing unwind data
-fail initialization. This policy preserves the observed native network/resource/
+identify return addresses. The loaded `IsPCMode` entry must also be the unique
+match of the recovered instruction signature. Image, class, and method names
+are read only when the pointed-to C string is committed and terminated.
+Missing/ambiguous contracts or missing unwind data fail initialization.
+`CameraGyroController` methods that disappeared on the CN client are skipped
+rather than treated as a hard contract failure. This policy preserves the observed native network/resource/
 performance paths; it does not claim to classify arbitrary future Lua hotfix
 call stacks. OS platform, SDK identity, frame rate, and installed settings are
 not patched.
@@ -96,6 +102,7 @@ Windows API references: [WM_TOUCH handle ownership](https://learn.microsoft.com/
 ## Automated and static verification
 
 `ArknightsTests` exercises synthetic live metadata, ABI/ambiguity rejection,
+optional missing gyro PC methods, unique and masked `IsPCMode` signatures,
 actual MinHook predicate/input detours, preserved native callers, native
 fallback, two contacts, source deduplication, quick taps, cancellation, and
 stable frames. `PayloadDispatchTests` loads the production DLL in owned

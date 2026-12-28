@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are twenty-one default CTest registrations in
+There are twenty-five default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -68,16 +68,19 @@ There are twenty-one default CTest registrations in
 | `MemoryReader` | `MemoryReaderTests` | Raw offsets versus RVAs, cross-page reads, BSS slots, owned snapshots, module retention, invalid headers/protection rejection |
 | `NTE` | `NteTests` | Synthetic UE registrations, owner and bool ABI validation, pending/ambiguous metadata, chained unwind, actual atomic and saved-register detours with concurrent callers, early buffer reuse and trampoline lifetime, ownership CAS, allocation/protection/cache failures; real payload worker failure handshake in the owned test process |
 | `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
-| `NTECitySkill` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
+| `NTECitySkill` | `NteCitySkillTests` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
-| `PayloadDispatch` | `PayloadDispatchTests` | Load the actual unified DLL in owned ZZZ/NTE/EF/AK/PP/mixed/partial fixtures; verify exclusive worker startup, wrong EF/AK/PP process rejection and incomplete activation rejection, including quiet activation |
+| `PayloadDispatch` | `PayloadDispatchTests` | Verify exclusive ZZZ/NTE/EF/AK/PP/AP worker startup in owned fixtures, including wrong processes, mixed or partial activation and quiet activation |
 | `Endfield` | `EndfieldTests` | Fake IL2CPP metadata with a different Touch enum, strict method/field/entry contracts, pending initialization, rejected calls and managed exceptions, real field readback and drift repair, reentry/thread guards, actual MinHook argument forwarding, startup coordination and a worker-scheduled USER32 timer on an owned window thread |
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
 | `EndfieldButtonLayout` | `EndfieldButtonLayoutTests` | Exact HUD setting ID, Touch/window-thread scope, real gate/query hooks, nested scope and exception unwinding, unchanged other rules/items, failed queries/allocations/native access, partial-install ownership |
-| `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
+| `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, optional missing gyro PC methods, unique/masked/duplicate `IsPCMode` signatures, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
 | `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
 | `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
+| `AzurPromilia` | `AzurPromiliaTests` | AP identity, Android launch arguments, atlas matching and alignment, scene selection and launch events |
+| `APSceneSelection`, `APSceneAmbiguity` | `APSceneHost` | Actual shared DLL with private synthetic GameAssembly and hidden window. Check scene decisions, original calls and ambiguous metadata rejection. Both test binaries stay under the build tree in `ap-fixture`. |
+| `APLaunch` | `APLaunchTests` | Default Android launch maps the production DLL before resume, patches the atlas and waits for Ready. No game or elevation required. |
 
 `PetitPlanet` / `PetitPlanetTests` additionally covers the 236-slot custom API
 getter, relocation and malformed-table rejection, strict synthetic metadata,
@@ -346,6 +349,7 @@ Commands below assume the affected Release targets have been rebuilt. Add
 | Active GI UI plan or initializer | `ctest --preset windows-x64-release --no-tests=error -R '^GITouch$'`; `scripts/test.ps1 -GiSample <7.1-exe>` | Read-only sample validation; manual mobile layout and touch acceptance |
 | SR / retained legacy resolver or MASM | `ctest --preset windows-x64-release --no-tests=error -R '^MobileUI$'` | Relevant read-only GI/SR samples; manual per-game UI/input check |
 | WW arguments/startup | `MobileUI` CTest plus CLI verifier | Manual WW acceptance for the target game build |
+| AP arguments, atlas or scenes | `AzurPromilia`, `APLaunch`, `APSceneSelection`, `APSceneAmbiguity`, `PayloadDispatch` and CLI verifier | Check formation, sign-in and touch HUD on the target build |
 | ZZZ contact state | [Contact-state checks](#contact-state-checks) | Real multi-finger and streaming scenarios when affected |
 | ZZZ payload/window/UI calls | [Touch-bridge checks](#touch-bridge-checks); boundary check | Frame stability, focus/capture loss, reentrancy, and manual input |
 | PE reader, decoder, semantic discovery | [Reader and discovery checks](#reader-and-discovery-checks); all available `ProfileDiscovery` sample cases; boundary check | Positive variations and relevant malformed/ambiguous rejection cases |
@@ -390,7 +394,19 @@ identity without starting it or the game. Replace the example path/version:
 
 ```powershell
 ./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/GRYPHLINK/1.6.0/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/Hypergryph Launcher/1.7.4/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent-auto
 ```
+
+Both regions require the same x64/offline Authenticode verification and an exact
+supported signed product name (`GRYPHLINK` or `鹰角启动器`). The default fixture
+also checks product-name rejection, newest-first discovery in both directory
+layouts, exclusion of non-version/deep subdirectories, and rejection of discovered
+unsigned images. `--parent-auto` uses production discovery without creating any
+process; when both regions are installed, GRYPHLINK retains priority.
+For an isolated copied installation layout, `EndfieldTests --parent-root <root>`
+calls the same discovery/verification function using `<root>` in place of
+ProgramFiles. This is a read-only fixture option, not a launcher CLI option.
 
 After supported games have exited normally, run the complete CLI verifier in
 [Diagnostics and boundary checks](#diagnostics-and-boundary-checks). It also

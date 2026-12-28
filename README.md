@@ -18,6 +18,7 @@ The risk notices cover all past, current and future versions, source/self-built 
 - [Arknights: Endfield](#arknights-endfield)
 - [Arknights](#arknights)
 - [Petit Planet](#petit-planet)
+- [Azur Promilia](#azur-promilia)
 
 ## Usage
 
@@ -27,7 +28,7 @@ Download a package from [Releases](https://github.com/Jerry12228/TouchUILaunch/r
 
    | Package | Release archive name | Contents and when to choose it |
    | --- | --- | --- |
-   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
+   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, Azur Promilia, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
    | **NTE Login** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | Includes everything in Standard plus the complete `nte-login-host/` directory, its runtime/dependencies, and their license notices. Choose this for independent CN/Global NTE login without starting an official launcher process. It also supports every Standard use case. |
 
    **Selection:** if you want NTE's default independent login, choose **NTE Login**. If you only need the other games, or prefer NTE's official launcher, choose **Standard**. Standard users must select the official NTE route with `--nte-official` or an explicit `--nte-launcher` path; omitting the login host does not automatically switch launch modes. Both packages still require an installed game; NTE independent login also uses SDK/configuration files from that installation.
@@ -146,7 +147,7 @@ open still fails; that defect is deferred.
 | --- | --- | --- | --- |
 | `--EF` | Yes | Select Arknights: Endfield | None |
 | `--game '<path-to-Endfield-exe>'` | Yes | Specify the game executable path | String |
-| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path; detected automatically by default, but required if detection fails | String |
+| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path (Games.exe); detected automatically by default, but required if detection fails | String |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
 
@@ -187,13 +188,25 @@ Example:
 .\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 ```
 
+### Azur Promilia
+
+| Option | Required | Description | Value |
+| --- | --- | --- | --- |
+| `--AP` | Yes | Select Azur Promilia | None |
+| `--game '<path-to-AzurPromilia-exe>'` | Yes | Specify the game executable path | String |
+| `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
+| `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
+
+```powershell
+.\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
+```
+
 ### Notes
 
 1. Exit the selected game before launching; for NTE, also exit the official launcher.
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
-5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits.
 
 ### NTE known issues
 
@@ -227,7 +240,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield, Arknights and Petit Planet use `TouchUILaunch.dll`.
+ZZZ, NTE, Endfield, Arknights, Petit Planet and default AP use `TouchUILaunch.dll`.
 
 NTE direct login also requires an external login host in `nte-login-host/`.
 Build it with:
@@ -246,6 +259,7 @@ See [development instructions](docs/DEVELOPMENT.md#optional-nte-login-host).
 - [MinHook](https://github.com/TsudaKageyu/minhook) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)): native function hooks for NTE, Endfield, Arknights, and Petit Planet.
 - [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE) ([MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)): adapted independent NTE login host and regional SDK login flow.
 - [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield) ([AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)): reference for Endfield mobile UI switching, official-launcher parent process design, and UI pointer handling.
+- [azur-promilia-touch-launcher](https://github.com/tignioj/azur-promilia-touch-launcher): reference for Azur Promilia Android UI launch arguments and the DXT5 atlas alignment patch. The upstream repository declares no license.
 - [endfield-touch-patch](https://github.com/orangetooth/endfield-touch-patch) ([MIT](https://github.com/orangetooth/endfield-touch-patch/blob/55a4553a126da4efc29623d03f47e881e4f1fd0e/LICENSE)): reference and repair approach for issues caused by shared Endfield touch and mouse UI pointer state.
 
 ## License

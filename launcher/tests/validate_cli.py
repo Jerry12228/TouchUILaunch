@@ -51,9 +51,10 @@ def main():
         assert b'--nte-official' in result.stdout
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
-        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP'))
+        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
-        for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout'):
+        assert b'-start=azurpromilia_launcher -clientPlatform=android' in result.stdout
+        for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout', b'--ap-pc-touch', b'--ap-atlas-only'):
             assert removed not in result.stdout
 
     for options in (['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
@@ -80,6 +81,10 @@ def main():
                     ['--PP'], ['--PP', '--PP'], ['--PP', '--ZZZ'], ['--PP', '--NTE'],
                     ['--PP', '--GI'], ['--PP', '--SR'], ['--PP', '--WW'], ['--PP', '--EF'], ['--PP', '--AK'],
                     ['--PP', '--probe'], ['--PP', '--probe-auto'],
+                    ['--AP'], ['--AP', '--AP'], ['--AP', '--ZZZ'], ['--AP', '--WW'],
+                    ['--AP', '--GI'], ['--AP', '--SR'], ['--AP', '--NTE'], ['--AP', '--EF'],
+                    ['--AP', '--AK'], ['--AP', '--PP'],
+                    ['--AP', '--probe'], ['--AP', '--probe-auto'],
                     ['--ef-launcher'], ['--EF', '--ef-launcher'],
                     ['--ZZZ', '--game', 'a', '--game', 'b']):
         run(options, 2)
@@ -95,7 +100,7 @@ def main():
     # Values of --extra are never reinterpreted as launcher options.
     run(['--ZZZ', '--extra', '--log', '--probe', '--game', missing_game], 2)
     for selection, name in (('--GI', 'YuanShen.exe'), ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe')):
+                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe')):
         missing = str(launcher.parent / 'missing-cli-fixture' / name)
         run([selection, '--game', missing, '--log'], 2, logged=True)
         result = run([selection, '--game', missing, '--extra', '-screen-width 1920', '--log'], 2, logged=True)
@@ -108,7 +113,7 @@ def main():
     with fixture_directory(launcher.parent) as fixture:
         for selection, name in (('--GI', 'YuanShen.exe'), ('--GI', 'GenshinImpact.exe'),
                                 ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe')):
+                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe')):
             exe = fixture / name
             shutil.copyfile(child_fixture, exe)
             for probe in ('--probe', '--probe-auto'):
@@ -180,6 +185,24 @@ def main():
         assert b'NTE direct login requires the installed Client directory layout' in result.stderr
         standalone = fixture / launcher.name
         shutil.copyfile(launcher, standalone)
+        ap = ['--AP', '--game', str(fixture / 'AzurPromilia.exe'), '--elevation-relaunch', '--log']
+        result = run([*ap, '--ap-atlas-only', '--log'], 2, logged=True)
+        assert b'Unknown or incomplete argument' in result.stderr
+        result = run([*ap, '--ap-pc-touch', '--log'], 2, logged=True)
+        assert b'Unknown or incomplete argument' in result.stderr
+        # A suspended fixture proves AP reaches the running check.
+        payload = fixture / 'TouchUILaunch.dll'
+        shutil.copyfile(launcher.parent / 'TouchUILaunch.dll', payload)
+        with subprocess.Popen([ap[2]], creationflags=0x4 | subprocess.CREATE_NO_WINDOW) as child:
+            try:
+                result = subprocess.run([str(standalone), *ap], capture_output=True, timeout=15)
+                assert result.returncode == 2 and b'already running' in result.stderr, result.stderr
+                assert child.poll() is None
+                checks += 1
+            finally:
+                child.kill()
+                child.wait(timeout=10)
+        payload.unlink()
         # A separate launcher with no adjacent NTE DLL fails before UAC/creation.
         result = subprocess.run([str(standalone), '--NTE', '--game', str(fixture / 'HTGame.exe'), '--elevation-relaunch', '--log'],
                                 capture_output=True, timeout=15)
@@ -190,6 +213,10 @@ def main():
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
         checks += 1
         result = subprocess.run([str(standalone), '--EF', '--game', str(fixture / 'Endfield.exe'), '--elevation-relaunch', '--log'],
+                                capture_output=True, timeout=15)
+        assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
+        checks += 1
+        result = subprocess.run([str(standalone), '--AP', '--game', str(fixture / 'AzurPromilia.exe'), '--elevation-relaunch', '--log'],
                                 capture_output=True, timeout=15)
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
         checks += 1
