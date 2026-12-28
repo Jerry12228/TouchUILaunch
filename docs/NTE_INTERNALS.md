@@ -148,7 +148,11 @@ the five-minute timeout alone does not prove that no game ran elsewhere.
 The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
 confirmed repeated swings with the independent mobile button in r4. The
 HP-side PC prompt remained visible. The r5 kit removes the keyboard exception
-and tests the separate hint correction. Both HUD paths use the dedicated
+and tests the separate hint correction. The
+[issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
+confirmed r5 on 2026-12-28: the HP-side L Shift icon stayed hidden, both HUD
+corrections installed, and `input_press=4` / `input_release=4` stayed paired,
+with no error or crash reported. Both HUD paths use the dedicated
 `TOUCHUI_NTE_NITSA_PANEL_FIX=ON` configuration. It defaults to OFF.
 
 [HUD discovery](../games/nte/include/nte_nitsa_hud.hpp) resolves the native
@@ -184,9 +188,10 @@ passes each input edge to the original once with its context and last error.
 Missing input metadata leaves the HUD usable. The bounded log records input
 entry/return counts and sampled entry integrity, mobile and navigation counters,
 and separate `nitsa_panel_calls`, `nitsa_prompt_enabled`, `nitsa_prompt_calls`
-and original-false counts. A prompt visit records a UI decision, so verify
-actual visibility, hold, release and role changes on a character account.
-The writer stops after one hour or 8192 snapshots.
+and original-false counts. A prompt visit records a UI decision. The r5
+character retest confirmed hidden HP-side prompt visibility and paired
+press/release counts; streaming and a separate left-Shift key check were not
+recorded. The writer stops after one hour or 8192 snapshots.
 
 ### Slate configuration
 

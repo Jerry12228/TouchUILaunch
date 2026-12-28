@@ -140,11 +140,11 @@ Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp
 [memory reader](../games/zzz/tests/memory_tests.cpp).
 
 The [NTE test kit](DEVELOPMENT.md#labelled-nte-city-skill-test-kit) defaults
-to NitsaButton. The character retest covers ground, jump, repeated hold/release,
-landing and switching back to Nitsa. Verify that the HP-side L Shift icon stays
-hidden while the independent button works. Return the labelled logs for either
-outcome. The optional Navigation comparison checks forwarding separately.
-Window fixtures verify that keyboard messages produce no trace records.
+to NitsaButton. The 2026-12-28 r5 character retest confirmed that the HP-side
+L Shift icon stayed hidden and that swing press/release counts stayed paired,
+with no error or crash reported. The optional Navigation comparison checks
+forwarding separately. Window fixtures verify that keyboard messages produce
+no trace records.
 
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,
