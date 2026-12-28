@@ -12,6 +12,9 @@
 #include "ef_parent.hpp"
 #include "ak_launch.hpp"
 #include "pp_launch.hpp"
+#include "ap_launch.hpp"
+#include "ap_runtime.hpp"
+#include "ap_session.hpp"
 #include "launcher_log.hpp"
 #include "load_library_diagnostic.hpp"
 #include <tlhelp32.h>
@@ -84,10 +87,12 @@ void inject(const game::Child& child,game::Kind kind,const fs::path& payload) {
 }
 void usage() {
     std::cout<<"TouchUILaunch (Windows x64, experimental)\n"
-        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF | --AK | --PP  Choose exactly one game\n"
-        "  --game <exe>                          Required for GI/SR/WW/NTE/EF/AK/PP; optional for ZZZ\n"
+        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF | --AK | --PP | --AP  Choose exactly one game\n"
+        "  --game <exe>                          Required for GI/SR/WW/NTE/EF/AK/PP/AP; optional for ZZZ\n"
         "  --extra <arguments>                   Append one raw argument string to the selected game\n"
         "  --WW                                  Launch with -CloudGame -CloudGamePlatform=Android\n"
+        "  --AP                                  Launch with -start=azurpromilia_launcher -clientPlatform=android\n"
+        "                                        align DXT5 and select formation/sign-in scenes\n"
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
         "  --AK                                  Arknights: mobile UI and Windows multitouch input\n"
         "  --PP                                  Petit Planet: experimental forced touch UI/control scheme\n"
@@ -99,7 +104,7 @@ void usage() {
         "  --nte-region <CN|Global>               NTE independent login region (otherwise auto-detect)\n"
         "  --ZZZ --probe [--game <exe>]           Verify files only; never launch/inject\n"
         "  --probe-auto                          Compatibility alias for --probe (ZZZ)\n"
-        "  --log                                 Console + launcher file logs; ZZZ/NTE/EF/AK/PP DLL log\n"
+        "  --log                                 Console + launcher file logs; ZZZ/NTE/EF/AK/PP/AP DLL log\n"
         "  --help                                Show this help\n"
         "Game commands request Windows administrator approval automatically when needed.\n"
         "WW starts with cloud UI arguments after elevation, without injection.\n"
@@ -153,6 +158,8 @@ int wmain(int argc,wchar_t** argv) {
             } else throw std::runtime_error("Unknown or incomplete argument (use --help)");
         }
         game::validate(selected,game,explicit_game,!action.empty());
+        std::optional<touchui::ap::LaunchPlan> ap;
+        if(*selected==game::Kind::AP)ap=touchui::ap::launch_plan();
         if(explicit_ef_launcher&&*selected!=game::Kind::EF)throw std::runtime_error("--ef-launcher requires --EF");
         if(explicit_nte_launcher&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-launcher requires --NTE");
         if(nte_direct&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-direct requires --NTE");
@@ -169,7 +176,7 @@ int wmain(int argc,wchar_t** argv) {
             if(!fs::is_regular_file(payload))throw std::runtime_error("Payload DLL missing");
             if(log_enabled)std::wcout<<L"Payload: "<<payload<<L"\nProbe passed. No game process was launched or modified.\n";return 0;
         }
-        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
+        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
         if(*selected==game::Kind::NTE&&nte_use_official) {
@@ -214,7 +221,8 @@ int wmain(int argc,wchar_t** argv) {
         }
         diagnostics.stage("create new game process");
         const bool mobile_patch=*selected==game::Kind::GI||*selected==game::Kind::SR;
-        std::wstring arguments=*selected==game::Kind::WW?std::wstring(touchui::ww::cloud_arguments):L"";
+        std::wstring arguments=*selected==game::Kind::WW?std::wstring(touchui::ww::cloud_arguments):
+            ap?std::wstring(ap->arguments):L"";
         if(!extra_arguments.empty()) {
             if(!arguments.empty())arguments+=L" ";
             arguments+=extra_arguments;
@@ -226,12 +234,31 @@ int wmain(int argc,wchar_t** argv) {
             if(log_enabled)std::wcout<<L"EF official parent: "<<ef_launcher<<L"\n";
             ef_parent=std::make_unique<touchui::ef::OfficialParent>(ef_launcher);
         }
-        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP,arguments,nullptr,ef_parent?ef_parent->process():nullptr);
+        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP,arguments,nullptr,ef_parent?ef_parent->process():nullptr);
         const DWORD pid=child.info.dwProcessId;
         if(log_enabled)std::cout<<"Started game, PID "<<pid<<"\n";
         if(*selected==game::Kind::WW) {
             child.release();
             diagnostics.stage("WW: game launched with Android cloud UI arguments");
+            return 0;
+        }
+        if(ap) {
+            Handle ap_logging(touchui::ap::create_event(pid,L"Log",log_enabled));
+            Handle ap_ready(touchui::ap::create_event(pid,L"Ready"));
+            Handle ap_failed(touchui::ap::create_event(pid,L"Failed"));
+            diagnostics.stage("AP: preload scene selector before game main thread");
+            touchui::loader::load_direct(child.info.hProcess,payload);
+            child.resume();
+            diagnostics.stage("AP: wait for GameAssembly.dll");
+            if(log_enabled)std::cout<<"Waiting for GameAssembly.dll (up to 180 s)...\n";
+            touchui::ap::wait_for_game_assembly(child.info.hProcess,pid);
+            diagnostics.stage("AP: patch DXT5 dynamic atlas alignment");
+            touchui::ap::patch_loaded_atlas(child.info.hProcess,pid);
+            diagnostics.stage("AP: wait for Unity scene selector readiness");
+            touchui::ap::wait_ready(child.info.hProcess,ap_ready,ap_failed);
+            child.release();
+            diagnostics.stage("AP: atlas verified and scene selector ready");
+            if(log_enabled)std::cout<<"Azur Promilia started with Android UI arguments; atlas alignment patched and scene selector ready.\n";
             return 0;
         }
         if(*selected==game::Kind::PP) {

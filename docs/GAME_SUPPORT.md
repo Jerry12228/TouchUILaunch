@@ -17,6 +17,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
 | `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, original TouchScreen control switch and touch UI prefab selection and independent pointer routing; UI user-confirmed, residual camera wobble deferred |
+| `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
 rejected. The file must exist and its filename must match the selected family.
@@ -45,12 +46,12 @@ commands and distribution instructions.
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
 | `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
-| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP payload log |
+| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP/AP payload log |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
 | `--help`, `-h` | Print usage without requiring a game or elevation |
 
-Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP is rejected. Unknown or
+Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP/AP is rejected. Unknown or
 incomplete options fail. `--extra` consumes exactly one following launcher
 argument without parsing its contents; quote that value when it contains spaces.
 It is accepted by the read-only ZZZ probe but is not used because no game is
@@ -94,7 +95,7 @@ is neither attached to nor terminated. See
 [process lifetime](ARCHITECTURE.md#launch-and-process-lifetime).
 
 With logging enabled, files reside beside the executable/DLL under `logs/`:
-`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, and for PP `pp-<game-pid>.log`.
+`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, and for PP `pp-<game-pid>.log`. Both AP modes use only the launcher log.
 An elevated relaunch has a different launcher PID. The payload retains the
 logging event after the launcher exits. See [Troubleshooting](TROUBLESHOOTING.md#collect-the-right-diagnostics).
 
@@ -151,9 +152,18 @@ behavior separately rather than promising ZZZ-equivalent touch handling.
 immediately. This path has no suspended initialization, memory patch, or
 payload dependency.
 
-The CLI fixture verifies argument delivery, working directory, and child
-survival on an elevated run, or the elevation guard on a standard-token run.
-Only a real WW session establishes whether a specific build honors the flags.
+## AP launch
+
+[ap_launch.hpp](../games/ap/include/ap_launch.hpp) supplies the launch plan.
+`--AP` uses Android UI arguments, maps the shared scene selector
+before the main thread runs, and corrects the mobile dynamic atlas for DXT5
+alignment. The TC 1.0.0.18 client reported missing mobile scenes for
+formation and sign-in. Default launch now selects the matching Standlone
+prefab when the Mobile location is absent and the Standlone location is valid.
+A 2026-12-28 Android HUD check kept formation open and displayed the sign-in
+scene. The user confirmed that fix. Extra arguments are appended after the
+Android UI flags. Exit the game before launching again. See
+[AP internals](AP_INTERNALS.md) for acceptance criteria.
 
 ## EF touch UI selection
 

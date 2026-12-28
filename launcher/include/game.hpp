@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace game {
-enum class Kind { GI, SR, ZZZ, WW, NTE, EF, AK, PP };
+enum class Kind { GI, SR, ZZZ, WW, NTE, EF, AK, PP, AP };
 // The launcher owns the static registry. Game-specific initialization remains
 // in its module, while this table defines only CLI identity and executable
 // validation shared by process discovery and argument parsing.
@@ -24,6 +24,7 @@ inline constexpr Descriptor registry[] = {
     {Kind::EF, L"--EF", L"Endfield.exe", nullptr, true},
     {Kind::AK, L"--AK", L"Arknights.exe", nullptr, true},
     {Kind::PP, L"--PP", L"PetitPlanet.exe", nullptr, true},
+    {Kind::AP, L"--AP", L"AzurPromilia.exe", nullptr, true},
 };
 inline const Descriptor& descriptor(Kind kind) {
     for(const auto& value:registry)if(value.kind==kind)return value;
@@ -41,13 +42,13 @@ inline bool accepts(Kind kind,const std::filesystem::path& path) {
         (value.alternate_executable&&_wcsicmp(name.c_str(),value.alternate_executable)==0);
 }
 inline void select(std::optional<Kind>& selected,Kind kind) {
-    if(selected)throw std::runtime_error("Choose exactly one of --GI, --SR, --ZZZ, --WW, --NTE, --EF, --AK, --PP (no duplicates)");
+    if(selected)throw std::runtime_error("Choose exactly one of --GI, --SR, --ZZZ, --WW, --NTE, --EF, --AK, --PP, --AP (no duplicates)");
     selected=kind;
 }
 inline void validate(const std::optional<Kind>& kind,const std::filesystem::path& path,bool explicit_path,bool probe) {
-    if(!kind)throw std::runtime_error("Choose exactly one of --GI, --SR, --ZZZ, --WW, --NTE, --EF, --AK, --PP");
+    if(!kind)throw std::runtime_error("Choose exactly one of --GI, --SR, --ZZZ, --WW, --NTE, --EF, --AK, --PP, --AP");
     if(probe&&*kind!=Kind::ZZZ)throw std::runtime_error("--probe and --probe-auto support --ZZZ only");
-    if(descriptor(*kind).requires_explicit_path&&!explicit_path)throw std::runtime_error("--GI, --SR, --WW, --NTE, --EF, --AK and --PP require --game <exe>");
+    if(descriptor(*kind).requires_explicit_path&&!explicit_path)throw std::runtime_error("--GI, --SR, --WW, --NTE, --EF, --AK, --PP and --AP require --game <exe>");
     if(!accepts(*kind,path))throw std::runtime_error("--game executable does not match the selected game");
     if(!std::filesystem::is_regular_file(path))throw std::runtime_error("Game executable not found; specify --game");
 }
