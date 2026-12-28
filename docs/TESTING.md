@@ -74,7 +74,7 @@ There are twenty-four default CTest registrations in
 | `Endfield` | `EndfieldTests` | Fake IL2CPP metadata with a different Touch enum, strict method/field/entry contracts, pending initialization, rejected calls and managed exceptions, real field readback and drift repair, reentry/thread guards, actual MinHook argument forwarding, startup coordination and a worker-scheduled USER32 timer on an owned window thread |
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
 | `EndfieldButtonLayout` | `EndfieldButtonLayoutTests` | Exact HUD setting ID, Touch/window-thread scope, real gate/query hooks, nested scope and exception unwinding, unchanged other rules/items, failed queries/allocations/native access, partial-install ownership |
-| `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
+| `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, optional missing gyro PC methods, unique/masked/duplicate `IsPCMode` signatures, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
 | `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
 | `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
 | `AzurPromilia` | `AzurPromiliaTests` | AP identity, both launch modes, override conflicts, atlas matching and alignment, scene selection and launch events |
@@ -359,7 +359,19 @@ identity without starting it or the game. Replace the example path/version:
 
 ```powershell
 ./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/GRYPHLINK/1.6.0/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent 'C:/Program Files/Hypergryph Launcher/1.7.4/Games.exe'
+./build/windows-x64-release/Release/EndfieldTests.exe --parent-auto
 ```
+
+Both regions require the same x64/offline Authenticode verification and an exact
+supported signed product name (`GRYPHLINK` or `鹰角启动器`). The default fixture
+also checks product-name rejection, newest-first discovery in both directory
+layouts, exclusion of non-version/deep subdirectories, and rejection of discovered
+unsigned images. `--parent-auto` uses production discovery without creating any
+process; when both regions are installed, GRYPHLINK retains priority.
+For an isolated copied installation layout, `EndfieldTests --parent-root <root>`
+calls the same discovery/verification function using `<root>` in place of
+ProgramFiles. This is a read-only fixture option, not a launcher CLI option.
 
 After supported games have exited normally, run the complete CLI verifier in
 [Diagnostics and boundary checks](#diagnostics-and-boundary-checks). It also

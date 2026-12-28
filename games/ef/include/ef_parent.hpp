@@ -7,12 +7,15 @@
 
 namespace touchui::ef {
 // The installed client requires an official launcher parent. Resolve and
-// verify an installed GRYPHLINK image; never attach to an existing launcher.
+// verify an installed regional launcher; never attach to an existing launcher.
+inline bool official_parent_product(const wchar_t* name) {
+    return name&&(_wcsicmp(name,L"GRYPHLINK")==0||_wcsicmp(name,L"鹰角启动器")==0);
+}
 inline HANDLE verify_parent(const std::filesystem::path& path) {
     if(_wcsicmp(path.filename().c_str(),L"Games.exe")!=0)
-        throw std::runtime_error("EF: specify the installed GRYPHLINK Games.exe with --ef-launcher");
+        throw std::runtime_error("EF: specify the installed official Games.exe with --ef-launcher");
     Handle file(CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
-    if(file.value==INVALID_HANDLE_VALUE)throw std::runtime_error("EF: cannot read official GRYPHLINK launcher");
+    if(file.value==INVALID_HANDLE_VALUE)throw std::runtime_error("EF: cannot read official launcher");
     IMAGE_DOS_HEADER dos{};IMAGE_NT_HEADERS64 nt{};DWORD got{};
     if(!ReadFile(file,&dos,sizeof(dos),&got,nullptr)||got!=sizeof(dos)||dos.e_magic!=IMAGE_DOS_SIGNATURE||
         dos.e_lfanew<sizeof(dos)||dos.e_lfanew>0x100000)throw std::runtime_error("EF: invalid official launcher PE image");
@@ -34,13 +37,13 @@ inline HANDLE verify_parent(const std::filesystem::path& path) {
     struct Translation {WORD language,codepage;};Translation* languages{};UINT bytes{};
     if(!VerQueryValueW(version.data(),L"\\VarFileInfo\\Translation",reinterpret_cast<void**>(&languages),&bytes))
         throw std::runtime_error("EF: launcher product translation unavailable");
-    bool gryphlink{};
+    bool official_product{};
     for(UINT index=0;index<bytes/sizeof(Translation);++index) {
         wchar_t key[96]{};swprintf_s(key,L"\\StringFileInfo\\%04x%04x\\ProductName",languages[index].language,languages[index].codepage);
         wchar_t* name{};UINT length{};
-        if(VerQueryValueW(version.data(),key,reinterpret_cast<void**>(&name),&length)&&length&&_wcsicmp(name,L"GRYPHLINK")==0)gryphlink=true;
+        if(VerQueryValueW(version.data(),key,reinterpret_cast<void**>(&name),&length)&&length&&official_parent_product(name))official_product=true;
     }
-    if(!gryphlink)throw std::runtime_error("EF: signed launcher product is not GRYPHLINK");
+    if(!official_product)throw std::runtime_error("EF: signed launcher product is not GRYPHLINK or Hypergryph Launcher");
     HANDLE result=file.value;file.value=nullptr;return result;
 }
 inline std::vector<unsigned long> version_parts(const std::filesystem::path& folder) {
@@ -52,11 +55,7 @@ inline std::vector<unsigned long> version_parts(const std::filesystem::path& fol
     }
     return parts;
 }
-inline std::filesystem::path parent_for(const std::filesystem::path& requested={}) {
-    if(!requested.empty()){Handle checked(verify_parent(requested));return requested;}
-    wchar_t program_files[32768]{};const auto count=GetEnvironmentVariableW(L"ProgramFiles",program_files,32768);
-    if(!count||count>=32768)throw std::runtime_error("EF: ProgramFiles is unavailable; specify --ef-launcher <Games.exe>");
-    const auto root=std::filesystem::path(program_files)/L"GRYPHLINK";
+inline std::vector<std::filesystem::path> parent_candidates(const std::filesystem::path& root) {
     std::vector<std::filesystem::path> candidates;std::error_code error;
     if(std::filesystem::is_regular_file(root/L"Games.exe",error))candidates.push_back(root/L"Games.exe");
     for(std::filesystem::directory_iterator at(root,error),end;!error&&at!=end;at.increment(error)) {
@@ -66,10 +65,22 @@ inline std::filesystem::path parent_for(const std::filesystem::path& requested={
     std::sort(candidates.begin(),candidates.end(),[](const auto& left,const auto& right){
         return version_parts(left.parent_path())>version_parts(right.parent_path());
     });
-    for(const auto& candidate:candidates) {
-        try {Handle checked(verify_parent(candidate));return candidate;}catch(const std::runtime_error&){}
+    return candidates;
+}
+inline std::filesystem::path installed_parent_for(const std::filesystem::path& program_files) {
+    // Retain the existing international preference when both regions exist.
+    for(const auto* folder:{L"GRYPHLINK",L"Hypergryph Launcher"}) {
+        for(const auto& candidate:parent_candidates(std::filesystem::path(program_files)/folder)) {
+            try {Handle checked(verify_parent(candidate));return candidate;}catch(const std::runtime_error&){}
+        }
     }
-    throw std::runtime_error("EF: trusted GRYPHLINK Games.exe not found; specify --ef-launcher <Games.exe>");
+    throw std::runtime_error("EF: trusted official Games.exe not found in GRYPHLINK or Hypergryph Launcher; specify --ef-launcher <Games.exe>");
+}
+inline std::filesystem::path parent_for(const std::filesystem::path& requested={}) {
+    if(!requested.empty()){Handle checked(verify_parent(requested));return requested;}
+    wchar_t program_files[32768]{};const auto count=GetEnvironmentVariableW(L"ProgramFiles",program_files,32768);
+    if(!count||count>=32768)throw std::runtime_error("EF: ProgramFiles is unavailable; specify --ef-launcher <Games.exe>");
+    return installed_parent_for(program_files);
 }
 class OfficialParent {
     Handle lifetime_{CreateJobObjectW(nullptr,nullptr)};
