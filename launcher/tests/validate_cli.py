@@ -54,8 +54,7 @@ def main():
         assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         assert b'-start=azurpromilia_launcher -clientPlatform=android' in result.stdout
-        assert b'--ap-pc-touch' in result.stdout and b'-inputMode=touch' in result.stdout
-        for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout'):
+        for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout', b'--ap-pc-touch', b'--ap-atlas-only'):
             assert removed not in result.stdout
 
     for options in (['--zzz-button-layout'], ['--ZZZ', '--zzz-button-layout'], ['--GI', '--zzz-button-layout'],
@@ -130,11 +129,6 @@ def main():
                     run(options, 2)
                     result = run([*options, '--log'], 2, logged=True)
                     assert b'already running' in result.stderr
-                    if selection == '--AP':
-                        result = run([*options, '--ap-atlas-only', '--log'], 2, logged=True)
-                        assert b'already running' in result.stderr
-                        result = run([*options, '--ap-pc-touch', '--log'], 2, logged=True)
-                        assert b'already running' in result.stderr
                     assert child.poll() is None, 'launcher must not terminate an existing process'
                     # A different installation path still cannot bypass the family check.
                     alternate = fixture / 'another installation'
@@ -191,31 +185,20 @@ def main():
         assert b'NTE direct login requires the installed Client directory layout' in result.stderr
         standalone = fixture / launcher.name
         shutil.copyfile(launcher, standalone)
-        result = run(['--WW', '--game', str(fixture / 'Client-Win64-Shipping.exe'), '--ap-atlas-only', '--log'], 2, logged=True)
-        assert b'--ap-atlas-only requires --AP' in result.stderr
         ap = ['--AP', '--game', str(fixture / 'AzurPromilia.exe'), '--elevation-relaunch', '--log']
-        result = run([*ap, '--ap-atlas-only', '--ap-atlas-only'], 2, logged=True)
-        assert b'Duplicate --ap-atlas-only' in result.stderr
-        result = run(['--WW', '--game', str(fixture / 'Client-Win64-Shipping.exe'), '--ap-pc-touch', '--log'], 2, logged=True)
-        assert b'--ap-pc-touch requires --AP' in result.stderr
-        for options, message in (
-                (['--ap-pc-touch'], b'Duplicate --ap-pc-touch'),
-                (['--ap-atlas-only'], b'cannot be combined'),
-                (['--extra', '-clientPlatform=android'], b'owns clientPlatform'),
-                (['--extra', '-inputMode=gamepad'], b'owns clientPlatform')):
-            result = run([*ap, '--ap-pc-touch', *options], 2, logged=True)
-            assert message in result.stderr
-        # A suspended fixture proves every AP mode reaches the running check.
-        # Default Android UI needs the adjacent payload; the other modes do not.
+        result = run([*ap, '--ap-atlas-only', '--log'], 2, logged=True)
+        assert b'Unknown or incomplete argument' in result.stderr
+        result = run([*ap, '--ap-pc-touch', '--log'], 2, logged=True)
+        assert b'Unknown or incomplete argument' in result.stderr
+        # A suspended fixture proves AP reaches the running check.
         payload = fixture / 'TouchUILaunch.dll'
         shutil.copyfile(launcher.parent / 'TouchUILaunch.dll', payload)
         with subprocess.Popen([ap[2]], creationflags=0x4 | subprocess.CREATE_NO_WINDOW) as child:
             try:
-                for mode in ([], ['--ap-atlas-only'], ['--ap-pc-touch']):
-                    result = subprocess.run([str(standalone), *ap, *mode], capture_output=True, timeout=15)
-                    assert result.returncode == 2 and b'already running' in result.stderr, result.stderr
-                    assert child.poll() is None
-                    checks += 1
+                result = subprocess.run([str(standalone), *ap], capture_output=True, timeout=15)
+                assert result.returncode == 2 and b'already running' in result.stderr, result.stderr
+                assert child.poll() is None
+                checks += 1
             finally:
                 child.kill()
                 child.wait(timeout=10)

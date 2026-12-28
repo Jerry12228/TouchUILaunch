@@ -17,7 +17,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
 | `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, original TouchScreen control switch and touch UI prefab selection and independent pointer routing; UI user-confirmed, residual camera wobble deferred |
-| `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection, or native Windows UI with touch input requested |
+| `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
 rejected. The file must exist and its filename must match the selected family.
@@ -46,8 +46,6 @@ commands and distribution instructions.
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
 | `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
-| `--ap-atlas-only` | AP only. Android HUD with DXT5 alignment and no scene selector |
-| `--ap-pc-touch` | AP only. Request touch input on the native Windows UI and skip atlas correction |
 | `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP/AP payload log |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
@@ -157,21 +155,14 @@ payload dependency.
 ## AP launch
 
 [ap_launch.hpp](../games/ap/include/ap_launch.hpp) supplies the launch plan.
-The default mode uses Android UI arguments, maps the shared scene selector
+`--AP` uses Android UI arguments, maps the shared scene selector
 before the main thread runs, and corrects the mobile dynamic atlas for DXT5
-alignment. `--ap-atlas-only` keeps that Android HUD and atlas patch without
-the selector. The TC 1.0.0.18 client reported missing mobile scenes for
+alignment. The TC 1.0.0.18 client reported missing mobile scenes for
 formation and sign-in. Default launch now selects the matching Standlone
 prefab when the Mobile location is absent and the Standlone location is valid.
 A 2026-12-28 Android HUD check kept formation open and displayed the sign-in
-scene. The user confirmed that fix.
-
-For a comparison run, `--ap-pc-touch` uses `-start=azurpromilia_launcher -inputMode=touch`
-and leaves platform selection to Windows client defaults. On TC 1.0.0.18
-this kept the PC layout and allowed touch selection in formation. It skips the atlas
-patch and the scene selector. This mode conflicts with `--ap-atlas-only` and
-rejects overrides of `-clientPlatform` or `-inputMode` in `--extra`. All modes
-accept other extra arguments. Exit the game before switching. See
+scene. The user confirmed that fix. Extra arguments are appended after the
+Android UI flags. Exit the game before launching again. See
 [AP internals](AP_INTERNALS.md) for acceptance criteria.
 
 ## EF touch UI selection

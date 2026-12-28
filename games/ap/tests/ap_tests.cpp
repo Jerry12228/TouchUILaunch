@@ -96,18 +96,9 @@ int wmain() {
             game::accepts(game::Kind::AP, L"azurpromilia.EXE"), "explicit AP executable identity");
         check(mobile_arguments == L"-start=azurpromilia_launcher -clientPlatform=android",
             "AP launch arguments stay on the Android UI path");
-        const auto mobile = launch_plan(false, false, {});
+        const auto mobile = launch_plan();
         check(mobile.align_atlas && mobile.load_scene && mobile.arguments == mobile_arguments,
               "default Android UI aligns the atlas and loads the scene selector");
-        const auto atlas_only = launch_plan(true, false, {});
-        check(atlas_only.align_atlas && !atlas_only.load_scene && atlas_only.arguments == mobile_arguments,
-              "atlas-only keeps mobile UI without the scene selector");
-        const auto pc = launch_plan(false, true, L"-screen-width 1600");
-        check(!pc.align_atlas && !pc.load_scene && pc.arguments == L"-start=azurpromilia_launcher -inputMode=touch",
-              "native UI must not set an Android override or modify the atlas");
-        rejects([] { launch_plan(true, true, {}); }, "exclusive AP modes");
-        rejects([] { launch_plan(false, true, L"-ClientPlatform=android"); }, "conflicting platform");
-        rejects([] { launch_plan(false, true, L"-screen-width 1600 -inputMode=gamepad"); }, "conflicting input");
 
         auto original = site_bytes();
         check(atlas_matches(original), "wildcard RIP displacement still matches");

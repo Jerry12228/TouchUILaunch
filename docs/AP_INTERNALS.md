@@ -11,30 +11,13 @@ launcher rather than shipping the C# tool.
 
 ## Launch path
 
-1. Reject an already-running `AzurPromilia.exe`. Default Android UI needs the
-   shared DLL. `--ap-atlas-only` and `--ap-pc-touch` do not.
+1. Reject an already-running `AzurPromilia.exe`. AP needs the shared DLL.
 2. Elevate if needed, acquire the AP launch mutex and recheck.
 3. Append the optional extra arguments to the selected plan.
-4. For default Android UI, start the client suspended, map `TouchUILaunch.dll`,
-   then resume. Use `-start=azurpromilia_launcher -clientPlatform=android`,
-   wait up to 180 seconds for GameAssembly, verify atlas alignment, wait for
-   scene-selector Ready, and release child ownership.
-5. For `--ap-atlas-only`, start normally with the same Android arguments,
-   apply the atlas patch, and skip the scene selector.
-6. For `--ap-pc-touch`, use `-start=azurpromilia_launcher -inputMode=touch`.
-   Release ownership immediately after creation. This path makes no changes
-   to the game's memory or installed files.
-
-TC 1.0.0.18 accepts a runtime input mode independently of the UI platform.
-The native UI comparison relies on that separation. The client can still
-choose PC mode for individual input handlers. Check touch, camera and joystick
-availability in the game. The launcher can only confirm the arguments.
-A manual check on TC 1.0.0.18 confirmed the PC layout and touch selection in
-formation. Formation stayed open for 41.301 seconds and returned to the world.
-Sign-in opened twice. Separate character animation errors did not close formation.
-This confirms neither Android HUD scene compatibility nor party persistence.
-The two options are exclusive. The native UI option also rejects platform
-or input overrides from the extra arguments.
+4. Start the client suspended, map `TouchUILaunch.dll`, then resume. Use
+   `-start=azurpromilia_launcher -clientPlatform=android`, wait up to 180
+   seconds for GameAssembly, verify atlas alignment, wait for scene-selector
+   Ready, and release child ownership.
 
 ## Atlas patch
 
@@ -70,8 +53,7 @@ absent from the module list. The launcher cleaned up its newly started child.
 R3 dropped that startup dependency so the Android HUD could still launch.
 The 2026-12-28 catalog check found both matching Standlone prefabs in the
 active package. Default `--AP` now maps the selector before the game main
-thread runs. `--ap-atlas-only` keeps the R3 Android HUD path without that
-DLL. The native UI comparison can use the client's normal PC scenes.
+thread runs.
 
 The [AP worker](../games/ap/src/payload.cpp) requires the exclusive AP
 Log/Ready/Failed event set and the expected executable. It waits for

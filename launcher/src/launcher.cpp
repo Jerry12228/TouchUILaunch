@@ -93,8 +93,6 @@ void usage() {
         "  --WW                                  Launch with -CloudGame -CloudGamePlatform=Android\n"
         "  --AP                                  Launch with -start=azurpromilia_launcher -clientPlatform=android\n"
         "                                        align DXT5 and select formation/sign-in scenes\n"
-        "  --ap-atlas-only                       AP: Android UI and DXT5 alignment without the scene selector\n"
-        "  --ap-pc-touch                         AP: native Windows UI with -inputMode=touch, no atlas patch\n"
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
         "  --AK                                  Arknights: mobile UI and Windows multitouch input\n"
         "  --PP                                  Petit Planet: experimental forced touch UI/control scheme\n"
@@ -137,7 +135,6 @@ int wmain(int argc,wchar_t** argv) {
         std::wstring action,extra_arguments;bool explicit_game{},explicit_action{},explicit_extra{},explicit_nte_launcher{};
         fs::path nte_launcher;bool nte_direct{},nte_official{};std::wstring nte_region;
         fs::path ef_launcher;bool explicit_ef_launcher{};
-        bool ap_atlas_only{},ap_pc_touch{};
         std::optional<touchui::nte::LoginHostPlan> nte_host;
         std::optional<game::Kind> selected;
         std::vector<std::wstring> forwarded_args;
@@ -147,8 +144,6 @@ int wmain(int argc,wchar_t** argv) {
             if(arg==elevation::relaunch_flag){if(elevation_relaunch)throw std::runtime_error("Duplicate elevation marker");elevation_relaunch=true;continue;}
             forwarded_args.push_back(arg);
             if(const auto kind=game::parse(arg)){game::select(selected,*kind);}
-            else if(arg==L"--ap-atlas-only"){if(ap_atlas_only)throw std::runtime_error("Duplicate --ap-atlas-only");ap_atlas_only=true;}
-            else if(arg==L"--ap-pc-touch"){if(ap_pc_touch)throw std::runtime_error("Duplicate --ap-pc-touch");ap_pc_touch=true;}
             else if(arg==L"--game"&&i+1<argc){if(explicit_game)throw std::runtime_error("Duplicate --game");game=fs::weakly_canonical(fs::absolute(argv[++i]));explicit_game=true;forwarded_args.push_back(game.wstring());}
             else if(arg==L"--extra"&&i+1<argc){if(explicit_extra)throw std::runtime_error("Duplicate --extra");extra_arguments=argv[++i];explicit_extra=true;forwarded_args.push_back(extra_arguments);}
             else if(arg==L"--nte-launcher"&&i+1<argc){if(explicit_nte_launcher)throw std::runtime_error("Duplicate --nte-launcher");nte_launcher=fs::weakly_canonical(fs::absolute(argv[++i]));explicit_nte_launcher=true;forwarded_args.push_back(nte_launcher.wstring());}
@@ -163,10 +158,8 @@ int wmain(int argc,wchar_t** argv) {
             } else throw std::runtime_error("Unknown or incomplete argument (use --help)");
         }
         game::validate(selected,game,explicit_game,!action.empty());
-        if(ap_atlas_only&&*selected!=game::Kind::AP)throw std::runtime_error("--ap-atlas-only requires --AP");
-        if(ap_pc_touch&&*selected!=game::Kind::AP)throw std::runtime_error("--ap-pc-touch requires --AP");
         std::optional<touchui::ap::LaunchPlan> ap;
-        if(*selected==game::Kind::AP)ap=touchui::ap::launch_plan(ap_atlas_only,ap_pc_touch,extra_arguments);
+        if(*selected==game::Kind::AP)ap=touchui::ap::launch_plan();
         if(explicit_ef_launcher&&*selected!=game::Kind::EF)throw std::runtime_error("--ef-launcher requires --EF");
         if(explicit_nte_launcher&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-launcher requires --NTE");
         if(nte_direct&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-direct requires --NTE");
@@ -183,7 +176,7 @@ int wmain(int argc,wchar_t** argv) {
             if(!fs::is_regular_file(payload))throw std::runtime_error("Payload DLL missing");
             if(log_enabled)std::wcout<<L"Payload: "<<payload<<L"\nProbe passed. No game process was launched or modified.\n";return 0;
         }
-        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||(ap&&ap->load_scene))&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
+        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
         if(*selected==game::Kind::NTE&&nte_use_official) {
@@ -241,7 +234,7 @@ int wmain(int argc,wchar_t** argv) {
             if(log_enabled)std::wcout<<L"EF official parent: "<<ef_launcher<<L"\n";
             ef_parent=std::make_unique<touchui::ef::OfficialParent>(ef_launcher);
         }
-        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||(ap&&ap->load_scene),arguments,nullptr,ef_parent?ef_parent->process():nullptr);
+        game::Child child;child.start(game,mobile_patch||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP,arguments,nullptr,ef_parent?ef_parent->process():nullptr);
         const DWORD pid=child.info.dwProcessId;
         if(log_enabled)std::cout<<"Started game, PID "<<pid<<"\n";
         if(*selected==game::Kind::WW) {
@@ -250,38 +243,22 @@ int wmain(int argc,wchar_t** argv) {
             return 0;
         }
         if(ap) {
-            if(!ap->align_atlas) {
-                child.release();
-                diagnostics.stage("AP: native Windows UI, touch input requested, no atlas patch or scene DLL");
-                return 0;
-            }
-            if(ap->load_scene) {
-                Handle ap_logging(touchui::ap::create_event(pid,L"Log",log_enabled));
-                Handle ap_ready(touchui::ap::create_event(pid,L"Ready"));
-                Handle ap_failed(touchui::ap::create_event(pid,L"Failed"));
-                diagnostics.stage("AP: preload scene selector before game main thread");
-                touchui::loader::load_direct(child.info.hProcess,payload);
-                child.resume();
-                diagnostics.stage("AP: wait for GameAssembly.dll");
-                if(log_enabled)std::cout<<"Waiting for GameAssembly.dll (up to 180 s)...\n";
-                touchui::ap::wait_for_game_assembly(child.info.hProcess,pid);
-                diagnostics.stage("AP: patch DXT5 dynamic atlas alignment");
-                touchui::ap::patch_loaded_atlas(child.info.hProcess,pid);
-                diagnostics.stage("AP: wait for Unity scene selector readiness");
-                touchui::ap::wait_ready(child.info.hProcess,ap_ready,ap_failed);
-                child.release();
-                diagnostics.stage("AP: atlas verified and scene selector ready");
-                if(log_enabled)std::cout<<"Azur Promilia started with Android UI arguments; atlas alignment patched and scene selector ready.\n";
-                return 0;
-            }
+            Handle ap_logging(touchui::ap::create_event(pid,L"Log",log_enabled));
+            Handle ap_ready(touchui::ap::create_event(pid,L"Ready"));
+            Handle ap_failed(touchui::ap::create_event(pid,L"Failed"));
+            diagnostics.stage("AP: preload scene selector before game main thread");
+            touchui::loader::load_direct(child.info.hProcess,payload);
+            child.resume();
             diagnostics.stage("AP: wait for GameAssembly.dll");
             if(log_enabled)std::cout<<"Waiting for GameAssembly.dll (up to 180 s)...\n";
             touchui::ap::wait_for_game_assembly(child.info.hProcess,pid);
             diagnostics.stage("AP: patch DXT5 dynamic atlas alignment");
             touchui::ap::patch_loaded_atlas(child.info.hProcess,pid);
+            diagnostics.stage("AP: wait for Unity scene selector readiness");
+            touchui::ap::wait_ready(child.info.hProcess,ap_ready,ap_failed);
             child.release();
-            diagnostics.stage("AP: Android UI, atlas verified, scene selector disabled");
-            if(log_enabled)std::cout<<"Azur Promilia started with Android UI arguments; atlas alignment patched in process memory.\n";
+            diagnostics.stage("AP: atlas verified and scene selector ready");
+            if(log_enabled)std::cout<<"Azur Promilia started with Android UI arguments; atlas alignment patched and scene selector ready.\n";
             return 0;
         }
         if(*selected==game::Kind::PP) {

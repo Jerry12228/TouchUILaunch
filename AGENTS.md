@@ -45,10 +45,8 @@ before starting, resuming, or archiving work.
   acceptance. See [PP internals](docs/PP_INTERNALS.md).
 - AP starts a newly created `AzurPromilia.exe` with Android UI arguments, maps
   the scene selector before the main thread runs, waits for `GameAssembly.dll`,
-  and patches DXT5 atlas alignment in process memory. `--ap-atlas-only` keeps
-  that HUD path without the selector. The optional `--ap-pc-touch` mode keeps
-  the native UI and skips the atlas. Distinguish fixture checks from live
-  acceptance. See [AP internals](docs/AP_INTERNALS.md).
+  and patches DXT5 atlas alignment in process memory. Distinguish fixture
+  checks from live acceptance. See [AP internals](docs/AP_INTERNALS.md).
 
 ## Commands and generated files
 

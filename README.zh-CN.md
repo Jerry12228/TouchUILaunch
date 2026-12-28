@@ -174,20 +174,12 @@
 |----------|---|---|---|
 | `--AP` | 必要 | 指定目标游戏为蓝色星原 | 无 |
 | `--game '<蓝色星原可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
-| `--ap-atlas-only` | 可选 | 保留移动 HUD 和图集校正，不加载场景选择 | 无 |
-| `--ap-pc-touch` | 可选 | 保留 Windows 界面并请求触摸输入，不修改图集 | 无 |
 | `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
 | `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
 
-默认使用 `-start=azurpromilia_launcher -clientPlatform=android` 启用移动 HUD，在内存中修正 DXT5 动态图集对齐，并安装场景选择：编队和签到的 Mobile 位置有效时保持原路径，否则改用对应的 Standlone 预制体。TC 1.0.0.18 的活动包中这两条 Mobile 位置未登记。
-
-**需要移动 HUD 时请使用默认命令。** `--ap-atlas-only` 保留该 HUD 和图集校正，不加载场景选择。加 `--ap-pc-touch` 后启动器仅传 `-start=azurpromilia_launcher -inputMode=touch` 和用户追加的参数。TC 1.0.0.18 实测显示 PC 布局，编队可用触摸选人，签到能打开。该模式没有移动布局。该选项与 `--ap-atlas-only` 互斥，不能用 `--extra` 重复指定平台或输入模式。切换前请退出游戏。
 
 ```powershell
-# 移动 HUD
 .\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
-# Windows 布局和触摸输入对照
-.\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --ap-pc-touch --log
 ```
 
 ### 注意：

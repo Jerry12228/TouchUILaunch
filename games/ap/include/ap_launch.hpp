@@ -4,7 +4,6 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -16,27 +15,14 @@ namespace touchui::ap {
 inline constexpr std::wstring_view mobile_arguments =
     L"-start=azurpromilia_launcher -clientPlatform=android";
 
-// The Windows client parses input mode separately. Omitting clientPlatform
-// keeps the UI on its native path, including the desktop scene locations.
-inline constexpr std::wstring_view pc_touch_arguments =
-    L"-start=azurpromilia_launcher -inputMode=touch";
-
 struct LaunchPlan {
     std::wstring_view arguments;
     bool align_atlas;
     bool load_scene;
 };
 
-inline LaunchPlan launch_plan(bool atlas_only, bool pc_touch, std::wstring_view extra) {
-    if (pc_touch && atlas_only)
-        throw std::runtime_error("--ap-pc-touch cannot be combined with --ap-atlas-only");
-    if (!pc_touch) return {mobile_arguments, true, !atlas_only};
-    std::wstring options(extra);
-    for (auto& c : options)
-        if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');
-    if (options.find(L"-clientplatform") != options.npos || options.find(L"-inputmode") != options.npos)
-        throw std::runtime_error("--ap-pc-touch owns clientPlatform and inputMode; remove these from --extra");
-    return {pc_touch_arguments, false, false};
+inline LaunchPlan launch_plan() {
+    return {mobile_arguments, true, true};
 }
 
 // Locate the mobile atlas config by a unique signature scan of the loaded

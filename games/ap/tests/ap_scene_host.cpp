@@ -11,7 +11,7 @@ int wmain(int argc, wchar_t** argv) {
     const auto pid = GetCurrentProcessId();
     if (std::wstring_view(argv[1]) == L"-start=azurpromilia_launcher") {
         const bool android = std::wstring_view(argv[2]) == L"-clientPlatform=android";
-        if (!android && std::wstring_view(argv[2]) != L"-inputMode=touch") return 9;
+        if (!android) return 9;
         Handle logging(OpenEventW(SYNCHRONIZE, FALSE, touchui::ap::event_name(pid, L"Log").c_str()));
         if (logging.value) {
             WNDCLASSW wc{};

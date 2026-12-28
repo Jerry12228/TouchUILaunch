@@ -124,8 +124,7 @@ archive/extraction checks, manifests/checksums, and GitHub publication. The
 build/install scripts do not generate those final release attachments.
 
 Keep the shared `TouchUILaunch.dll` beside the EXE for ZZZ launch/probe, NTE,
-EF, AK, experimental PP and default AP launch. GI/SR/WW, `--ap-atlas-only`
-and `--ap-pc-touch` skip this DLL. The standard package and
+EF, AK, experimental PP and AP launch. GI/SR/WW skip this DLL. The standard package and
 verification suite expect one launcher EXE and one payload DLL; there is no
 separate EF payload or login host. EF additionally requires the user's installed
 signed international GRYPHLINK or CN Hypergryph Launcher `Games.exe` at runtime,

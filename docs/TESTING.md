@@ -77,9 +77,9 @@ There are twenty-four default CTest registrations in
 | `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, optional missing gyro PC methods, unique/masked/duplicate `IsPCMode` signatures, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
 | `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
 | `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
-| `AzurPromilia` | `AzurPromiliaTests` | AP identity, both launch modes, override conflicts, atlas matching and alignment, scene selection and launch events |
+| `AzurPromilia` | `AzurPromiliaTests` | AP identity, Android launch arguments, atlas matching and alignment, scene selection and launch events |
 | `APSceneSelection`, `APSceneAmbiguity` | `APSceneHost` | Actual shared DLL with private synthetic GameAssembly and hidden window. Check scene decisions, original calls and ambiguous metadata rejection. Both test binaries stay under the build tree in `ap-fixture`. |
-| `APLaunch` | `APLaunchTests` | Check atlas-only and Windows touch argument lists on the synthetic host without the scene DLL. Default Android launch maps the production DLL before resume, patches the atlas and waits for Ready. No game or elevation required. |
+| `APLaunch` | `APLaunchTests` | Default Android launch maps the production DLL before resume, patches the atlas and waits for Ready. No game or elevation required. |
 
 `PetitPlanet` / `PetitPlanetTests` additionally covers the 236-slot custom API
 getter, relocation and malformed-table rejection, strict synthetic metadata,

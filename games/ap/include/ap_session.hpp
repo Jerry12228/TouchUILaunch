@@ -25,8 +25,8 @@ inline void wait_ready(HANDLE process, HANDLE ready, HANDLE failed, DWORD timeou
     const auto result = WaitForMultipleObjects(3, handles, FALSE, timeout);
     if (result == WAIT_OBJECT_0 + 2) return;
     if (result == WAIT_OBJECT_0 + 1) throw std::runtime_error("AP: game exited during scene setup");
-    if (result == WAIT_TIMEOUT) throw std::runtime_error("AP: scene setup timed out; retry with --ap-atlas-only");
-    throw std::runtime_error("AP: scene setup failed; use --log for diagnostics or --ap-atlas-only for the previous mode");
+    if (result == WAIT_TIMEOUT) throw std::runtime_error("AP: scene setup timed out");
+    throw std::runtime_error("AP: scene setup failed; use --log for diagnostics");
 }
 
 } // namespace touchui::ap

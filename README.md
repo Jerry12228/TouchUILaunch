@@ -176,20 +176,11 @@ Example:
 | --- | --- | --- | --- |
 | `--AP` | Yes | Select Azur Promilia | None |
 | `--game '<path-to-AzurPromilia-exe>'` | Yes | Specify the game executable path | String |
-| `--ap-atlas-only` | No | Keep the Android HUD and DXT5 alignment without the scene selector | None |
-| `--ap-pc-touch` | No | Keep the Windows layout and request touch input without changing the atlas | None |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
 
-By default the launcher passes `-start=azurpromilia_launcher -clientPlatform=android`, aligns the DXT5 atlas in memory, and installs a selector that keeps a valid Mobile formation or sign-in scene and otherwise uses the matching Standlone prefab. On TC 1.0.0.18 those two Mobile locations were missing from the active package.
-
-**Use the default command for the mobile HUD.** `--ap-atlas-only` keeps that HUD and atlas patch without the selector. For the Windows layout, `--ap-pc-touch` passes `-start=azurpromilia_launcher -inputMode=touch` plus any extra arguments. On TC 1.0.0.18 this kept the PC layout. Formation accepted touch selection and the sign-in page opened. `--ap-pc-touch` conflicts with `--ap-atlas-only` and any platform or input override in `--extra`. Exit the game before switching.
-
 ```powershell
-# Android HUD
 .\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
-# Windows layout with touch input requested
-.\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --ap-pc-touch --log
 ```
 
 ### Notes
