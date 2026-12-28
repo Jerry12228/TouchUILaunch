@@ -36,7 +36,8 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/nte/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ef/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/ap/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
 target_compile_options(Hde64 PRIVATE /W0)
@@ -66,10 +67,12 @@ add_library(TouchUISR INTERFACE)
 target_link_libraries(TouchUISR INTERFACE TouchUIProcess)
 add_library(TouchUIWW INTERFACE)
 target_link_libraries(TouchUIWW INTERFACE TouchUIHeaders)
+add_library(TouchUIAP INTERFACE)
+target_link_libraries(TouchUIAP INTERFACE TouchUIHeaders)
 
 add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
-  games/ak/src/payload.cpp games/pp/src/payload.cpp)
+  games/ak/src/payload.cpp games/pp/src/payload.cpp games/ap/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
 target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
@@ -77,7 +80,7 @@ add_library(TouchUINTE INTERFACE)
 target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64)
 
 add_executable(TouchUILaunch launcher/src/launcher.cpp)
-target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW user32 bcrypt shell32 advapi32 ole32 wintrust version)
+target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW TouchUIAP user32 bcrypt shell32 advapi32 ole32 wintrust version)
 
 add_executable(TouchStateTests games/zzz/tests/touch_state_tests.cpp)
 target_link_libraries(TouchStateTests PRIVATE TouchUIHeaders)
@@ -145,6 +148,25 @@ add_dependencies(PetitPlanetTests PPApiFixture)
 add_executable(PetitPlanetPointerTests games/pp/tests/pp_pointer_tests.cpp)
 target_link_libraries(PetitPlanetPointerTests PRIVATE TouchUIHeaders MinHook user32)
 
+add_executable(AzurPromiliaTests games/ap/tests/ap_tests.cpp)
+target_link_libraries(AzurPromiliaTests PRIVATE TouchUIAP)
+
+# The synthetic client and its private GameAssembly must stay out of dist
+# and out of the loader search path for other fixtures.
+add_library(APSceneFixture SHARED games/ap/tests/ap_scene_fixture.cpp)
+target_link_libraries(APSceneFixture PRIVATE TouchUIAP)
+add_executable(APSceneHost games/ap/tests/ap_scene_host.cpp)
+target_link_libraries(APSceneHost PRIVATE TouchUIAP APSceneFixture user32)
+set_target_properties(APSceneFixture APSceneHost PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ap-fixture")
+set_target_properties(APSceneFixture PROPERTIES OUTPUT_NAME GameAssembly)
+set_target_properties(APSceneHost PROPERTIES OUTPUT_NAME AzurPromilia)
+add_dependencies(APSceneHost TouchUILaunchPayload)
+
+add_executable(APLaunchTests games/ap/tests/ap_launch_tests.cpp)
+target_link_libraries(APLaunchTests PRIVATE TouchUIAP psapi)
+add_dependencies(APLaunchTests APSceneHost TouchUILaunchPayload)
+
 foreach(fixture IN ITEMS Success Reject Slow)
   add_library(Loader${fixture}Fixture SHARED common/process/tests/loader_test_dll.cpp)
   target_link_libraries(Loader${fixture}Fixture PRIVATE TouchUIHeaders)
@@ -189,6 +211,13 @@ add_test(NAME PetitPlanet COMMAND PetitPlanetTests)
 set_tests_properties(PetitPlanet PROPERTIES TIMEOUT 30)
 add_test(NAME PetitPlanetPointer COMMAND PetitPlanetPointerTests)
 set_tests_properties(PetitPlanetPointer PROPERTIES TIMEOUT 30)
+add_test(NAME AzurPromilia COMMAND AzurPromiliaTests)
+set_tests_properties(AzurPromilia PROPERTIES TIMEOUT 30)
+add_test(NAME APSceneSelection COMMAND APSceneHost "$<TARGET_FILE:TouchUILaunchPayload>" normal)
+add_test(NAME APSceneAmbiguity COMMAND APSceneHost "$<TARGET_FILE:TouchUILaunchPayload>" ambiguous)
+set_tests_properties(APSceneSelection APSceneAmbiguity PROPERTIES TIMEOUT 20)
+add_test(NAME APLaunch COMMAND APLaunchTests)
+set_tests_properties(APLaunch PROPERTIES TIMEOUT 60)
 
 if(TOUCHUI_ENABLE_EXTERNAL_SAMPLES)
   if(TOUCHUI_SR_SAMPLE)

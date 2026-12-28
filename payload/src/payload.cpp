@@ -3,6 +3,7 @@
 #include "ef_launch.hpp"
 #include "ak_launch.hpp"
 #include "pp_launch.hpp"
+#include "ap_session.hpp"
 
 namespace {
 DWORD WINAPI initialize(void* context) {
@@ -21,17 +22,23 @@ DWORD WINAPI initialize(void* context) {
         Handle pp_logging(OpenEventW(SYNCHRONIZE,FALSE,touchui::pp::event_name(pid,L"Log").c_str()));
         Handle pp_ready(OpenEventW(SYNCHRONIZE,FALSE,touchui::pp::event_name(pid,L"Ready").c_str()));
         Handle pp_failed(OpenEventW(EVENT_MODIFY_STATE,FALSE,touchui::pp::event_name(pid,L"Failed").c_str()));
+        Handle ap_logging(OpenEventW(SYNCHRONIZE,FALSE,touchui::ap::event_name(pid,L"Log").c_str()));
+        Handle ap_ready(OpenEventW(SYNCHRONIZE,FALSE,touchui::ap::event_name(pid,L"Ready").c_str()));
+        Handle ap_failed(OpenEventW(EVENT_MODIFY_STATE,FALSE,touchui::ap::event_name(pid,L"Failed").c_str()));
         const auto kind=touchui::payload::select(zzz_logging.value!=nullptr,nte_ready.value!=nullptr,
             nte_failed.value!=nullptr,nte_config.value!=nullptr,
             ef_logging.value!=nullptr,ef_ready.value!=nullptr,ef_failed.value!=nullptr,
             ak_logging.value!=nullptr,ak_ready.value!=nullptr,ak_failed.value!=nullptr,
-            pp_logging.value!=nullptr,pp_ready.value!=nullptr,pp_failed.value!=nullptr);
+            pp_logging.value!=nullptr,pp_ready.value!=nullptr,pp_failed.value!=nullptr,
+            ap_logging.value!=nullptr,ap_ready.value!=nullptr,ap_failed.value!=nullptr);
         const auto module=static_cast<HMODULE>(context);
         if(kind==touchui::payload::Kind::ZZZ)return touchui::zzz::run_payload(module);
         if(kind==touchui::payload::Kind::NTE)return touchui::nte::run_payload(module);
         if(kind==touchui::payload::Kind::EF)return touchui::ef::run_payload(module);
         if(kind==touchui::payload::Kind::AK)return touchui::ak::run_payload(module);
         if(kind==touchui::payload::Kind::PP)return touchui::pp::run_payload(module);
+        if(kind==touchui::payload::Kind::AP)return touchui::ap::run_payload(module);
+        if(ap_failed.value)SetEvent(ap_failed);
         if(pp_failed.value)SetEvent(pp_failed);
         if(ak_failed.value)SetEvent(ak_failed);
         if(ef_failed.value)SetEvent(ef_failed);
