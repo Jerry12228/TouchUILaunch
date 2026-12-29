@@ -15,8 +15,9 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--WW` | `Client-Win64-Shipping.exe` | Required | Normal startup with Android cloud UI arguments |
 | `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host; early shared DLL load, UE mobile predicates and Touch navigation requests |
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
-| `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate and Windows multitouch bridge |
+| `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, original TouchScreen control switch and touch UI prefab selection and independent pointer routing; UI user-confirmed, residual camera wobble deferred |
+| `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
 | `--NA` | `NexusAnima.exe` | Required | Sample-bound experimental UI key selection through original setter; visible HUD and touch remain unverified; [NA details](NA_INTERNALS.md) |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
@@ -45,13 +46,13 @@ commands and distribution instructions.
 | `--nte-direct` | Compatibility alias for default independent NTE login; conflicts with official relay options |
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
-| `--ef-launcher <Games.exe>` | EF only: select the installed signed GRYPHLINK launcher; otherwise detect under ProgramFiles |
-| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP payload log |
+| `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
+| `--log` | Enable console, launcher file and ZZZ/NTE/EF/AK/PP/AP/NA payload logs |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
 | `--help`, `-h` | Print usage without requiring a game or elevation |
 
-Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP is rejected. Unknown or
+Only ZZZ supports probing. Choose at most one probe action. Unknown or
 incomplete options fail. `--extra` consumes exactly one following launcher
 argument without parsing its contents; quote that value when it contains spaces.
 It is accepted by the read-only ZZZ probe but is not used because no game is
@@ -95,7 +96,7 @@ is neither attached to nor terminated. See
 [process lifetime](ARCHITECTURE.md#launch-and-process-lifetime).
 
 With logging enabled, files reside beside the executable/DLL under `logs/`:
-`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, and for PP `pp-<game-pid>.log`.
+`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, for PP `pp-<game-pid>.log`, for AP `ap-<game-pid>-<tick>.log`, and for NA `na-<game-pid>.log`.
 An elevated relaunch has a different launcher PID. The payload retains the
 logging event after the launcher exits. See [Troubleshooting](TROUBLESHOOTING.md#collect-the-right-diagnostics).
 
@@ -152,9 +153,18 @@ behavior separately rather than promising ZZZ-equivalent touch handling.
 immediately. This path has no suspended initialization, memory patch, or
 payload dependency.
 
-The CLI fixture verifies argument delivery, working directory, and child
-survival on an elevated run, or the elevation guard on a standard-token run.
-Only a real WW session establishes whether a specific build honors the flags.
+## AP launch
+
+[ap_launch.hpp](../games/ap/include/ap_launch.hpp) supplies the launch plan.
+`--AP` uses Android UI arguments, maps the shared scene selector
+before the main thread runs, and corrects the mobile dynamic atlas for DXT5
+alignment. The TC 1.0.0.18 client reported missing mobile scenes for
+formation and sign-in. Default launch now selects the matching Standlone
+prefab when the Mobile location is absent and the Standlone location is valid.
+A 2026-12-28 Android HUD check kept formation open and displayed the sign-in
+scene. The user confirmed that fix. Extra arguments are appended after the
+Android UI flags. Exit the game before launching again. See
+[AP internals](AP_INTERNALS.md) for acceptance criteria.
 
 ## EF touch UI selection
 
@@ -171,7 +181,7 @@ User setup: [English](../README.md#notes) /
 shared EXE/DLL; no NTE login host is required. The installed official launcher
 must already exist; TouchUILaunch does not install/update the game.
 
-`--EF --game <Endfield.exe>` verifies the installed GRYPHLINK launcher and
+`--EF --game <Endfield.exe>` verifies the installed international or CN official launcher and
 creates an owned suspended official parent. A new suspended game uses that
 parent's Windows process attribute. The shared DLL loads before main resumes;
 its window-thread timer later resolves the Touch enum, real input field and
@@ -181,8 +191,11 @@ checks real state every 250 ms and guards later input-switch requests.
 Ready means state readback succeeded; the launcher allows 120 seconds for
 GameAssembly and a fresh 120 seconds for UI. The controller then remains
 running until game exit to retain the official parent. `--ef-launcher` selects
-Games.exe for a custom installation. The parent is x64, signed and verified
-as a GRYPHLINK product; existing launchers are not attached to or terminated.
+Games.exe for a custom installation or to choose a region when both are installed.
+Discovery checks `%ProgramFiles%/GRYPHLINK` first, then
+`%ProgramFiles%/Hypergryph Launcher`, with numeric version folders in each.
+The parent is x64, signed and verified as a `GRYPHLINK` or `鹰角启动器` product;
+existing launchers are not attached to or terminated.
 
 Native touch uses independent UI pointer records, without mouse emulation.
 Basic UI/movement/camera/team switching is user-accepted. The pointer policy
@@ -230,6 +243,9 @@ launcher children and loads the game DLL before its main thread resumes.
 `--nte-launcher <exe>` selects an explicit x64 official launcher if ancestor
 search cannot find it. It is accepted with `--NTE` only. NTE's `--extra` is
 passed to that official launcher; its internal game arguments are preserved.
+CN auto-discovery prefers the installed `NTELauncher.exe` bootstrap. The relay
+also follows known regional updater executables inside this installation,
+covering bootstrap/update/game-launcher handoffs before the exact selected game.
 
 The game worker then waits for `UnrealWindow` (120 seconds) and live reflection
 initialization (30 seconds). Only UI Ready releases the newly created tree.
@@ -251,6 +267,16 @@ separate from UI Ready. See [NTE internals](NTE_INTERNALS.md#independent-sdk-log
 for profile coverage and current live results. `--nte-direct` remains an alias
 for the default. An explicit `--nte-launcher` also selects the official route;
 its mode conflicts with `--nte-region` and `--nte-direct`.
+
+HD content may live under `hd/Client` with the regional SDK one level above
+`hd`. Independent login preserves the exact `--game` executable and uses its
+own `Client` working directory. SDK profile checks remain separate from this
+layout detection. Unknown SDK pairs require the explicit official route.
+
+CN 1.6.6 HD official-relay startup, mobile UI selection and basic touch were
+user-confirmed on 2026-12-23. This session retained native paging after optional
+discovery failed. For the later issue #8 touch-button test and the confirmed
+r5 PC prompt retest, see [Nitsa swing HUD](NTE_INTERNALS.md#nitsa-swing-hud).
 
 The payload captures the main module once, resolves UE registrations and code
 relationships, waits up to 30 seconds for live reflection caches, and installs

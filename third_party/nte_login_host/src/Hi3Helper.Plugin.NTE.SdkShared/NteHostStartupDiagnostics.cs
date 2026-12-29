@@ -1,10 +1,13 @@
 using System.ComponentModel;
+using System.Reflection;
 using System.Text.Json;
 
 namespace Nte.Login;
 
 internal static class NteHostStartupDiagnostics
 {
+    internal static string BuildId { get; } = typeof(NteHostStartupDiagnostics).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
     internal static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "TouchUILaunch", "NTE", "Diagnostics", "last-startup.json");
 
@@ -19,6 +22,7 @@ internal static class NteHostStartupDiagnostics
         {
             ["utc"] = DateTimeOffset.UtcNow,
             ["hostPid"] = Environment.ProcessId,
+            ["buildId"] = BuildId,
             ["hostVersion"] = typeof(NteHostStartupDiagnostics).Assembly.GetName().Version?.ToString(),
             ["phase"] = phase,
             ["exceptionType"] = error?.GetType().Name
@@ -39,6 +43,7 @@ internal static class NteHostStartupDiagnostics
         {
             ["utc"] = DateTimeOffset.UtcNow,
             ["hostVersion"] = typeof(NteHostStartupDiagnostics).Assembly.GetName().Version?.ToString(),
+            ["buildId"] = BuildId,
             ["key"] = key,
             ["exceptionType"] = error.GetType().Name,
             ["nativeErrorCode"] = error is Win32Exception native ? native.NativeErrorCode : (int?)null

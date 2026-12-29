@@ -7,7 +7,8 @@ param(
     [string]$SRSample = '',
     [string]$GiSample = '',
     [switch]$NteLoginHost,
-    [string]$NteNugetSource = ''
+    [string]$NteNugetSource = '',
+    [string]$DiagnosticBuildId = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +25,7 @@ $buildArguments = @{
     SRSample = $SRSample
     NteLoginHost = $NteLoginHost
     NteNugetSource = $NteNugetSource
+    DiagnosticBuildId = $DiagnosticBuildId
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @buildArguments
 if ($LASTEXITCODE) { throw 'Minimal build failed' }

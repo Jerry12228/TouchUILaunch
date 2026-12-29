@@ -21,8 +21,8 @@ before starting, resuming, or archiving work.
 ## Project boundaries
 
 - `launcher/` owns CLI selection, logging, elevation, and launch coordination.
-- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP worker dispatch.
-- `games/{gi,sr,ww,zzz,nte,ef,ak,pp}/` owns game behavior; ZZZ includes discovery and the DLL
+- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP/AP/NA worker dispatch.
+- `games/{gi,sr,ww,zzz,nte,ef,ak,pp,ap}/` owns game behavior; ZZZ includes discovery and the DLL
   touch bridge. Keep game signatures out of the launcher.
 - `games/na/` owns the sample-bound NA UI experiment. Preserve window-thread
   native calls, real setter readback and the distinction from visible HUD success;
@@ -46,6 +46,10 @@ before starting, resuming, or archiving work.
 - PP uses the custom API-table ABI and original control-mode/UI event path on
   an attached window thread. Keep fixture/static evidence separate from live
   acceptance. See [PP internals](docs/PP_INTERNALS.md).
+- AP starts a newly created `AzurPromilia.exe` with Android UI arguments, maps
+  the scene selector before the main thread runs, waits for `GameAssembly.dll`,
+  and patches DXT5 atlas alignment in process memory. Distinguish fixture
+  checks from live acceptance. See [AP internals](docs/AP_INTERNALS.md).
 
 ## Commands and generated files
 

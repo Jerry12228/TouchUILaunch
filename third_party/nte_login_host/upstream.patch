@@ -19,13 +19,27 @@
 -            }
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/GameLoginHost.cs
 +++ b/src/Hi3Helper.Plugin.NTE.LoginHost/GameLoginHost.cs
-@@ -41 +41 @@
+@@ -29 +29,2 @@
+-        string executable = Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath);
++        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
++        string executable = layout.GameExecutable;
+@@ -37 +38 @@
+-        var validated = await NteCnSdkCompatibility.LoadAsync(root);
++        var validated = await NteCnSdkCompatibility.LoadAsync(root, executable);
+@@ -41 +42 @@
 -        using Mutex instance = new(false, @"Local\Collapse.NTE.LoginHost." + NteRegionDefinition.CnAppId, out bool created);
 +        using Mutex instance = new(false, @"Local\TouchUILaunch.NTE.LoginHost." + NteRegionDefinition.CnAppId, out bool created);
-@@ -47 +47 @@
+@@ -43 +44,2 @@
+-        context = new(root, true, useOwnExecutable: true, hostExecutable: Environment.ProcessPath!);
++        context = new(root, true, useOwnExecutable: true, hostExecutable: Environment.ProcessPath!,
++            gameExecutable: executable);
+@@ -47 +49 @@
 -        string pipeName = "Collapse.NTE.Login." + Guid.NewGuid().ToString("N");
 +        string pipeName = "TouchUILaunch.NTE.Login." + Guid.NewGuid().ToString("N");
-@@ -67 +67 @@
+@@ -51 +53 @@
+-            WorkingDirectory = Path.Combine(root, "Client"), UseShellExecute = false,
++            WorkingDirectory = layout.ClientDirectory, UseShellExecute = false,
+@@ -67 +69 @@
 -        string logRoot = Path.Combine(Path.GetTempPath(), "Collapse.NTE.LoginHost", Guid.NewGuid().ToString("N"));
 +        string logRoot = Path.Combine(Path.GetTempPath(), "TouchUILaunch.NTE.LoginHost", Guid.NewGuid().ToString("N"));
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/Hi3Helper.Plugin.NTE.LoginHost.csproj
@@ -84,7 +98,7 @@
 +++ b/src/Hi3Helper.Plugin.NTE.LoginHost/Program.cs
 @@ -11,0 +12,4 @@
 +        if (args is ["--verify-integration"]) return IntegrationVerification.Run();
-+        if (args is ["--verify-installation", var root, var region]) return IntegrationVerification.VerifyInstallation(root, region);
++        if (args is ["--verify-installation", ..]) return IntegrationVerification.VerifyInstallation(args, Console.Out, Console.Error);
 +        if (args is ["--verify-owned-child", var executable, var folder, var report])
 +            return IntegrationVerification.OwnedChild(executable, folder, report);
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/Accounts/AccountDisplayStore.cs
@@ -138,26 +152,40 @@
 +        using Mutex instance = new(false, @"Local\TouchUILaunch.NTE.LoginHost." + region.AppId, out bool created);
 @@ -48,0 +49 @@
 +        NteHostStartupDiagnostics.Phase("compatibility-accepted");
-@@ -69 +70 @@
+@@ -50 +51,2 @@
+-            launcherDirectoryName: region.LauncherDirectory, applicationId: region.AppId);
++            launcherDirectoryName: region.LauncherDirectory, applicationId: region.AppId,
++            gameExecutable: plan.GameExecutable);
+@@ -69 +71 @@
 -        string pipeName = "Collapse.NTE." + region.Name + ".Login." + Guid.NewGuid().ToString("N");
 +        string pipeName = "TouchUILaunch.NTE." + region.Name + ".Login." + Guid.NewGuid().ToString("N");
-@@ -86,0 +88 @@
+@@ -86,0 +89 @@
 +        NteHostStartupDiagnostics.Phase("owned-game-created");
-@@ -162,0 +165 @@
+@@ -104,2 +107,3 @@
+-        }, async _ =>
+-        {
++        }, async error =>
++        {
++            NteHostStartupDiagnostics.Phase("communication-or-login-failed", error);
+@@ -162,0 +167 @@
 +                            NteHostStartupDiagnostics.Phase("sdk-environment-acknowledged");
-@@ -168,0 +172 @@
+@@ -168,0 +174 @@
 +                            NteHostStartupDiagnostics.Phase("sdk-registration-validated");
-@@ -183,0 +188 @@
+@@ -171,0 +178 @@
++                            NteHostStartupDiagnostics.Phase("sdk-game-window-found");
+@@ -175,0 +183 @@
++                            NteHostStartupDiagnostics.Phase("sdk-window-bound");
+@@ -183,0 +192 @@
 +                            NteHostStartupDiagnostics.Phase("sdk-device-context-delivered");
-@@ -193,0 +199,5 @@
+@@ -193,0 +203,5 @@
 +            catch (InvalidDataException)
 +            {
 +                NteHostStartupDiagnostics.Phase("sdk-registration-rejected");
 +                throw;
 +            }
-@@ -213,0 +224 @@
+@@ -213,0 +228 @@
 +                NteHostStartupDiagnostics.Phase("login-requested");
-@@ -226,0 +238 @@
+@@ -226,0 +242 @@
 +                        NteHostStartupDiagnostics.Phase("authenticated-identity-delivered");
 --- a/src/Hi3Helper.Plugin.NTE.LoginHost/Localization/Strings.de.resx
 +++ b/src/Hi3Helper.Plugin.NTE.LoginHost/Localization/Strings.de.resx
@@ -529,21 +557,42 @@
 +        => PlanAsync(options, progress, token);
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteCnSdkCompatibility.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteCnSdkCompatibility.cs
-@@ -34,2 +34,2 @@
+@@ -23 +23,4 @@
+-            "AC9D9551810264594082BBD1704BCA588220DA087F4F8FB8600C41F0135E38C4", NteSdkProtocol.Cn209)
++            "AC9D9551810264594082BBD1704BCA588220DA087F4F8FB8600C41F0135E38C4", NteSdkProtocol.Cn209),
++        // Installed CN 1.6.6 launcher 1.0.7.1216_2. Official session logged sdkversion 2.0.9.0.
++        new("19160814B9C544C884A162BE4D6D8F9887A93C4D6CAE08140070FA22FAC50939",
++            "9231743B73291749A7DB951771074F72B18CF73DC1422037064772415A89280D", NteSdkProtocol.Cn209)
+@@ -30 +33 @@
+-    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot)
++    internal static async Task<(NteCnSdkCompatibility Profile, string BridgePath)> LoadAsync(string gameRoot, string? gameExecutable = null)
+@@ -32 +35 @@
+-        string executable = Path.Combine(gameRoot, NteRegionDefinition.GameExecutableRelativePath);
++        string executable = NteGameLayout.Resolve(gameRoot, gameExecutable).GameExecutable;
+@@ -34,2 +37,2 @@
 -        string pointer = Path.Combine(Path.GetDirectoryName(executable)!, "GameLauncher.config");
 -        foreach (string file in new[] { executable, launcher, pointer })
 +        string bridge = Path.Combine(gameRoot, NteRegionDefinition.CN.LauncherDirectory, "WPGameClientSDK_64.dll");
 +        foreach (string file in new[] { executable, launcher, bridge })
-@@ -37,4 +36,0 @@
+@@ -37,4 +39,0 @@
 -        if (new FileInfo(pointer).Length > 32768) throw new NteCnLaunchException("CnFilesMissing");
 -        string bridge = Path.GetFullPath(File.ReadAllText(pointer).Trim());
 -        if (!Path.GetFileName(bridge).Equals("WPGameClientSDK_64.dll", StringComparison.OrdinalIgnoreCase) || !File.Exists(bridge))
 -            throw new NteCnLaunchException("CnFilesMissing");
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostStartupDiagnostics.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostStartupDiagnostics.cs
-@@ -9 +9 @@
+@@ -1,0 +2 @@
++using System.Reflection;
+@@ -7,0 +9,2 @@
++    internal static string BuildId { get; } = typeof(NteHostStartupDiagnostics).Assembly
++        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+@@ -9 +12 @@
 -        "Collapse", "NTE", "Diagnostics", "last-startup.json");
 +        "TouchUILaunch", "NTE", "Diagnostics", "last-startup.json");
+@@ -21,0 +25 @@
++            ["buildId"] = BuildId,
+@@ -41,0 +46 @@
++            ["buildId"] = BuildId,
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteLaunchPreferences.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteLaunchPreferences.cs
 @@ -13 +13 @@
@@ -573,11 +622,70 @@
 +            request.Headers.UserAgent.ParseAdd("TouchUILaunch-NTE-SdkProbe/0.4.2");
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/ProbeEnvironment.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/ProbeEnvironment.cs
-@@ -11,2 +11,2 @@
+@@ -5,0 +6,2 @@
++using System.Xml;
++using System.Xml.Linq;
+@@ -11,2 +13,2 @@
 -    private readonly string mapName = "Local\\Collapse.NTE.SdkProbe.Map." + Guid.NewGuid().ToString("N");
 -    private readonly string mutexName = "Local\\Collapse.NTE.SdkProbe.Mutex." + Guid.NewGuid().ToString("N");
 +    private readonly string mapName = "Local\\TouchUILaunch.NTE.SdkProbe.Map." + Guid.NewGuid().ToString("N");
 +    private readonly string mutexName = "Local\\TouchUILaunch.NTE.SdkProbe.Mutex." + Guid.NewGuid().ToString("N");
+@@ -58 +60 @@
+-        string? applicationId = null)
++        string? applicationId = null, string? gameExecutable = null)
+@@ -80,2 +81,0 @@
+-        string patcherPath = Path.Combine(launcher, NteRegionDefinition.PatcherSdkRelativePath, "config.xml");
+-        string patcher = File.Exists(patcherPath) ? File.ReadAllText(patcherPath) : "";
+@@ -84,2 +84 @@
+-        version = NteInstalledVersion.Resolve(gameRoot, definition,
+-            Regex.Match(patcher, @"<ResVersion>(\d+(?:\.\d+)+)</ResVersion>").Groups[1].Value);
++        version = ResolveInstalledVersion(gameRoot, definition, gameExecutable);
+@@ -180,0 +180,45 @@
++    internal static string ResolveInstalledVersion(string gameRoot, NteRegionDefinition definition,
++        string? gameExecutable = null)
++    {
++        var layout = NteGameLayout.Resolve(gameRoot, gameExecutable);
++        string relative = layout.Edition.Length == 0 ? NteRegionDefinition.PatcherSdkRelativePath
++            : Path.Combine("UserData", "Patcher", layout.Edition, "PatcherSDK");
++        string path = Path.Combine(gameRoot, definition.LauncherDirectory, relative, "config.xml");
++        string version = File.Exists(path) ? ReadPatcherResVersion(path, layout.Edition) : "";
++        // A plugin manifest or marker must belong to this content directory too.
++        return NteInstalledVersion.Resolve(layout.ContentRoot, definition, version);
++    }
++
++    private static string ReadPatcherResVersion(string path, string edition)
++    {
++        XElement config;
++        try
++        {
++            using XmlReader reader = XmlReader.Create(path, new XmlReaderSettings
++            {
++                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1024 * 1024
++            });
++            config = XElement.Load(reader);
++        }
++        catch (XmlException error)
++        {
++            throw new InvalidDataException("Invalid PatcherSDK config.xml.", error);
++        }
++
++        string Field(string name)
++        {
++            var fields = config.Elements(name).Take(2).ToArray();
++            if (fields.Length == 0) return "";
++            if (fields.Length != 1 || fields[0].HasElements)
++                throw new InvalidDataException("Ambiguous PatcherSDK metadata.");
++            return fields[0].Value.Trim();
++        }
++
++        // Older Global installs may have a branch such as PC_160 without a suffix.
++        string branch = Field("LocalBranch");
++        string suffix = branch[(branch.LastIndexOf('_') + 1)..].ToLowerInvariant();
++        if (suffix is "fhd" or "hd" or "uhd" && suffix != (edition.Length == 0 ? "fhd" : edition))
++            throw new InvalidDataException("PatcherSDK branch disagrees with the selected client.");
++        return Field("ResVersion");
++    }
++
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/ProbeSessionStore.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/ProbeSessionStore.cs
 @@ -11 +11 @@
@@ -599,14 +707,47 @@
 @@ -31 +31 @@
 -        NteOverseasRegion region = NteOverseasRegion.From(hostRegion);
 +        NteOverseasRegion region = NteOverseasRegion.ForInstallation(hostRegion, root);
+@@ -41,2 +41,11 @@
+-            var section = pe.PEHeaders.SectionHeaders.Single(s => keyRva >= s.VirtualAddress && keyRva + 24 <= s.VirtualAddress + s.SizeOfRawData);
+-            key = Convert.FromBase64String(Encoding.ASCII.GetString(image, section.PointerToRawData + keyRva - section.VirtualAddress, 24));
++            int storedBytes = region.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16 ? 16 : 24;
++            var section = pe.PEHeaders.SectionHeaders.Single(s => keyRva >= s.VirtualAddress && keyRva + storedBytes <= s.VirtualAddress + s.SizeOfRawData);
++            int keyOffset = section.PointerToRawData + keyRva - section.VirtualAddress;
++            if (region.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16)
++            {
++                key = new byte[16];
++                for (int i = 0; i < key.Length; i++) key[i] = (byte)(image[keyOffset + i] ^ 0x5A);
++            }
++            else
++                key = Convert.FromBase64String(Encoding.ASCII.GetString(image, keyOffset, 24));
++            if (key.Length != 16) throw new InvalidDataException("Unsupported global application configuration.");
 --- a/src/Hi3Helper.Plugin.NTE.SdkShared/Global/NteOverseasRegion.cs
 +++ b/src/Hi3Helper.Plugin.NTE.SdkShared/Global/NteOverseasRegion.cs
-@@ -14,0 +15,30 @@
+@@ -1,0 +2,2 @@
++
++internal enum NteOverseasKeyStorage { Base64Ascii24, Xor5ARaw16 }
+@@ -6 +8,2 @@
+-    int ConfigurationKeyRva, string AuthenticationVersion, string AuthenticationServerVersion, string DeviceStatisticsVersion);
++    int ConfigurationKeyRva, string AuthenticationVersion, string AuthenticationServerVersion, string DeviceStatisticsVersion,
++    NteOverseasKeyStorage ConfigurationKeyStorage = NteOverseasKeyStorage.Base64Ascii24);
+@@ -14,0 +18,42 @@
 +    internal static NteOverseasRegion Global209 { get; } = new(NteRegionDefinition.Global, "com.hottagames.nte",
 +        "https://mapi.pwsdk.com", "global-sg", "pwsdk.com", "https://i.pwsdk.com", "Global", new(
 +        "71F809AA59EDD26881B71C89002FEA57C62B31A9D8295ABC4E17BF40D3CF2F6C",
 +        "1D6EFB3600C46839015363F3CE3B31EB9BEB92668A54DA2A76480BB63FB00DDE", NteSdkProtocol.Overseas209,
 +        0xFAD728, "4.1.0", "20260917", "4.186.0"));
++    // Installed Global launcher refreshed 2026-12-22; bridge remains the 2.0.9 image.
++    internal static NteOverseasRegion Global209Updated { get; } = new(NteRegionDefinition.Global, "com.hottagames.nte",
++        "https://mapi.pwsdk.com", "global-sg", "pwsdk.com", "https://i.pwsdk.com", "Global", new(
++        "A9904E3B59244C71D24EE10DBAED4FDF4D55D595E7919B688521783E53E11B32",
++        "1D6EFB3600C46839015363F3CE3B31EB9BEB92668A54DA2A76480BB63FB00DDE", NteSdkProtocol.Overseas209,
++        0x1014A78, "4.1.0", "20260917", "4.226.0", NteOverseasKeyStorage.Xor5ARaw16));
++    // Installed Global launcher/bridge refreshed 2026-12-23; protocol remains 2.0.9.0.
++    internal static NteOverseasRegion Global209Refresh { get; } = new(NteRegionDefinition.Global, "com.hottagames.nte",
++        "https://mapi.pwsdk.com", "global-sg", "pwsdk.com", "https://i.pwsdk.com", "Global", new(
++        "84E58044F527F663FE0BE17D59DECAC32CA9B092817C8F8B30071DE5E507C07B",
++        "1610B33E082B0A991ED077A10787D420BBAC0B7C7EB6FA6F0E2195D3C854B767", NteSdkProtocol.Overseas209,
++        0x1014A78, "4.1.0", "20260917", "4.226.0", NteOverseasKeyStorage.Xor5ARaw16));
 +
 +    internal static NteOverseasRegion ForInstallation(NteHostRegion region, string root)
 +    {
@@ -619,7 +760,7 @@
 +
 +    internal static NteOverseasRegion Resolve(NteHostRegion region, string imageHash, string bridgeHash)
 +    {
-+        foreach (var candidate in new[] { Global, Global209, Taiwan })
++        foreach (var candidate in new[] { Global, Global209, Global209Updated, Global209Refresh, Taiwan })
 +            if (candidate.HostRegion == region && candidate.ImageSha256.Equals(imageHash, StringComparison.OrdinalIgnoreCase) &&
 +                candidate.BridgeSha256.Equals(bridgeHash, StringComparison.OrdinalIgnoreCase)) return candidate;
 +        throw new NteGlobalLaunchException("GlobalSdkUnsupported");
@@ -632,3 +773,111 @@
 +        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
 +    }
 +
+--- /dev/null
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteGameLayout.cs
+@@ -0,0 +1,49 @@
++using System;
++using System.IO;
++
++namespace Nte.Login;
++
++// The regional SDK belongs to GameRoot; the selected content may live under HD.
++// Keep that exact executable rather than substituting another installed edition.
++internal sealed record NteGameLayout(string ContentRoot, string GameExecutable, string Edition)
++{
++    internal string ClientDirectory => Path.Combine(ContentRoot, "Client");
++
++    internal static NteGameLayout ForExecutable(string gameRoot, string gameExecutable)
++    {
++        string root = Path.GetFullPath(gameRoot), selected = Path.GetFullPath(gameExecutable);
++        foreach (string edition in new[] { "", "hd", "uhd" })
++        {
++            string content = Path.Combine(root, edition);
++            string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
++            if (executable.Equals(selected, StringComparison.OrdinalIgnoreCase)) return new(content, executable, edition);
++        }
++
++        throw new ArgumentException("Selected NTE client is outside the installed Client layout.");
++    }
++
++    internal static NteGameLayout Resolve(string gameRoot, string? selectedExecutable = null)
++    {
++        string root = Path.GetFullPath(gameRoot);
++        if (selectedExecutable != null)
++        {
++            var layout = ForExecutable(root, selectedExecutable);
++            if (!File.Exists(layout.GameExecutable)) throw new FileNotFoundException("Selected NTE client is missing.", layout.GameExecutable);
++            return layout;
++        }
++        NteGameLayout? found = null;
++        foreach (string edition in new[] { "", "hd", "uhd" })
++        {
++            string content = Path.Combine(root, edition);
++            string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
++            if (!File.Exists(executable)) continue;
++            if (found != null) throw new AmbiguousClientException();
++            found = new(content, executable, edition);
++        }
++
++        return found ?? throw new FileNotFoundException("Installed NTE client is missing.");
++    }
++
++    internal sealed class AmbiguousClientException()
++        : ArgumentException("Multiple NTE clients installed. Specify --game-executable.") { }
++}
+--- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteGlobalLaunchPlan.cs
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteGlobalLaunchPlan.cs
+@@ -17,0 +18 @@
++        var layout = NteGameLayout.Resolve(root, options.GameExecutable);
+@@ -25,2 +26,2 @@
+-                     Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath),
+-                     Path.Combine(root, Path.GetDirectoryName(NteRegionDefinition.GameExecutableRelativePath)!, "WPGlobalSDK_64.dll")
++                     layout.GameExecutable,
++                     Path.Combine(Path.GetDirectoryName(layout.GameExecutable)!, "WPGlobalSDK_64.dll")
+@@ -41 +42 @@
+-            Path.GetFullPath(Path.Combine(root, NteRegionDefinition.GameExecutableRelativePath)),
++            layout.GameExecutable,
+@@ -81 +82 @@
+-            WorkingDirectory = Path.Combine(GameRoot, "Client"), UseShellExecute = false, RedirectStandardOutput = true,
++            WorkingDirectory = NteGameLayout.ForExecutable(GameRoot, GameExecutable).ClientDirectory, UseShellExecute = false, RedirectStandardOutput = true,
+--- a/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostLaunchOptions.cs
++++ b/src/Hi3Helper.Plugin.NTE.SdkShared/NteHostLaunchOptions.cs
+@@ -12 +12 @@
+-    NteHostRegion Region = NteHostRegion.CN, string Language = "zh-CN")
++    NteHostRegion Region = NteHostRegion.CN, string Language = "zh-CN", string? GameExecutable = null)
+@@ -20 +20 @@
+-        return ["--game-root", Path.GetFullPath(GameRoot), "--game-arguments", AdditionalArguments ?? "",
++        List<string> arguments = ["--game-root", Path.GetFullPath(GameRoot), "--game-arguments", AdditionalArguments ?? "",
+@@ -21,0 +22,2 @@
++        if (GameExecutable != null) arguments.AddRange(["--game-executable", Path.GetFullPath(GameExecutable)]);
++        return arguments.ToArray();
+@@ -30 +32 @@
+-            if (arguments[i] is not ("--game-root" or "--game-arguments" or "--priority" or "--priority-boost" or "--region" or "--language") || !fields.TryAdd(arguments[i], arguments[i + 1]))
++            if (arguments[i] is not ("--game-root" or "--game-executable" or "--game-arguments" or "--priority" or "--priority-boost" or "--region" or "--language") || !fields.TryAdd(arguments[i], arguments[i + 1]))
+@@ -43 +45,2 @@
+-        NteHostLaunchOptions options = new(root, fields.GetValueOrDefault("--game-arguments"), boost, priority, region, fields.GetValueOrDefault("--language") ?? "zh-CN");
++        NteHostLaunchOptions options = new(root, fields.GetValueOrDefault("--game-arguments"), boost, priority, region,
++            fields.GetValueOrDefault("--language") ?? "zh-CN", fields.GetValueOrDefault("--game-executable"));
+@@ -49,0 +53 @@
++            GameExecutable != null && (string.IsNullOrWhiteSpace(GameExecutable) || !Path.IsPathFullyQualified(GameExecutable) || GameExecutable.Contains('\0')) ||
+--- a/src/Hi3Helper.Plugin.NTE.LoginHost/WindowNative.cs
++++ b/src/Hi3Helper.Plugin.NTE.LoginHost/WindowNative.cs
+@@ -1,0 +2 @@
++using System.Text;
+@@ -21,0 +23 @@
++    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern int GetClassName(nint window, StringBuilder name, int maxCount);
+@@ -47,0 +50,7 @@
++    internal static bool IsUnrealWindow(nint window)
++    {
++        var className = new StringBuilder(64);
++        return GetClassName(window, className, className.Capacity) > 0 &&
++               string.Equals(className.ToString(), "UnrealWindow", StringComparison.Ordinal);
++    }
++
+@@ -54 +63,5 @@
+-            if (owner == processId && IsWindowVisible(window) && GetClientRect(window, out Rect rect) &&
++            // Bind and track the same UnrealWindow the payload waits for.
++            // SplashScreen and other helper windows can appear first and must
++            // not be sent to the Global SDK as the game HWND.
++            if (owner == processId && IsWindowVisible(window) && IsUnrealWindow(window) &&
++                GetClientRect(window, out Rect rect) &&

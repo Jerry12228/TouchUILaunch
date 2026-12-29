@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Nte.LoginHost;
 
@@ -19,6 +20,7 @@ internal static class WindowNative
     [DllImport("user32")] internal static extern nint SetWinEventHook(uint minimum, uint maximum, nint module, WinEventProcedure callback, uint processId, uint threadId, uint flags);
     [DllImport("user32")] internal static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32")] internal static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern int GetClassName(nint window, StringBuilder name, int maxCount);
     [DllImport("user32")] internal static extern bool IsWindow(nint window);
     [DllImport("user32")] internal static extern bool IsWindowVisible(nint window);
     [DllImport("user32")] internal static extern bool IsIconic(nint window);
@@ -45,13 +47,24 @@ internal static class WindowNative
         if (previous == 0 && error != 0) throw new System.ComponentModel.Win32Exception(error);
     }
 
+    internal static bool IsUnrealWindow(nint window)
+    {
+        var className = new StringBuilder(64);
+        return GetClassName(window, className, className.Capacity) > 0 &&
+               string.Equals(className.ToString(), "UnrealWindow", StringComparison.Ordinal);
+    }
+
     internal static nint FindGameWindow(int processId)
     {
         nint best = 0; long area = 0;
         EnumWindows((window, _) =>
         {
             GetWindowThreadProcessId(window, out uint owner);
-            if (owner == processId && IsWindowVisible(window) && GetClientRect(window, out Rect rect) &&
+            // Bind and track the same UnrealWindow the payload waits for.
+            // SplashScreen and other helper windows can appear first and must
+            // not be sent to the Global SDK as the game HWND.
+            if (owner == processId && IsWindowVisible(window) && IsUnrealWindow(window) &&
+                GetClientRect(window, out Rect rect) &&
                 rect.Width >= 320 && rect.Height >= 180 && (long)rect.Width * rect.Height > area)
             { best = window; area = (long)rect.Width * rect.Height; }
             return true;

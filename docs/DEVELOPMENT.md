@@ -124,14 +124,15 @@ archive/extraction checks, manifests/checksums, and GitHub publication. The
 build/install scripts do not generate those final release attachments.
 
 Keep the shared `TouchUILaunch.dll` beside the EXE for ZZZ launch/probe, NTE,
-EF, AK and experimental PP launch. GI/SR/WW do not load this DLL. The standard package and
+EF, AK, experimental PP and AP launch. GI/SR/WW skip this DLL. The standard package and
 verification suite expect one launcher EXE and one payload DLL; there is no
 separate EF payload or login host. EF additionally requires the user's installed
-signed GRYPHLINK `Games.exe` at runtime, not for building/default fixtures.
+signed international GRYPHLINK or CN Hypergryph Launcher `Games.exe` at runtime,
+not for building/default fixtures.
 Do not redistribute that official binary. See [Game support](GAME_SUPPORT.md)
 and [focused EF verification](TESTING.md#endfield-checks).
 
-The EF, AK and PP modules resolve IL2CPP metadata dynamically and need no generated
+The EF, AK, PP and offline AP scene modules resolve IL2CPP metadata dynamically and need no generated
 profile or metadata dump. WinTrust/version imports belong to the launcher and
 EF parent-verification fixture. EF pointer/input and AK UI/touch detours reuse
 bundled MinHook in the shared payload. PP also uses MinHook for control-mode
@@ -249,6 +250,13 @@ dependencies change.
 
 ## Optional NTE login host
 
+Pass `-DiagnosticBuildId nte-login-test-r3` to `scripts/full.ps1 -NteLoginHost`
+or `scripts/build.ps1 -NteLoginHost` to label a package. Without a label these
+commands generate one from UTC and the Git revision when available. The
+launcher, payload and relay logs share this ID with the host's `buildId` in
+`runtime.json` and `last-startup.json`. Run `Nte.LoginHost.exe --verify-integration`
+to see the host ID offline.
+
 Build/package with `scripts/build.ps1 -NteLoginHost`; requires .NET 10 SDK and
 NuGet access for the pinned Avalonia packages. `-NteNugetSource` can select a
 local package feed. The published x64 host includes its runtime; keep the entire
@@ -262,3 +270,18 @@ host for read-only installed SDK/config checks. This does not test authenticatio
 The public `--nte-region CN|Global` selects the independent SDK host region;
 CN and Global have separate login protocols. See NTE_INTERNALS.md for live
 acceptance status and ownership details.
+
+## Labelled NTE city-skill test kit
+
+From a clean, committed checkout run
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison NitsaButton`.
+Use `-OutputRoot <directory>` to put build/ and dist/ outside the checkout.
+The default NitsaButton kit uses normal Touch navigation. The optional
+Navigation comparison varies only the setter argument. Both kits keep the
+Nitsa HUD correction. The keyboard A/B experiment has retired.
+
+The kit verifies each variant and archives its installer-free binaries,
+licenses, matching source and hashes. Existing outputs are rejected. The
+build ID is embedded in the launcher and DLL and written to opt-in logs.
+Testers use Run-Test.cmd for the official route and Collect-Logs.cmd for
+feedback. No independent login host is packaged.

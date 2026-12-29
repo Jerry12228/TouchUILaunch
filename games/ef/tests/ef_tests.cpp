@@ -192,6 +192,35 @@ void coordination_tests() {
     rejects([&]{Handle invalid(verify_parent(module_path()));},"unrelated executable cannot become the official parent");
     rejects([&]{game::Child invalid;invalid.start(module_path(),true,L"",nullptr,ready.value);},"nonprocess parent handle rejected before child launch");
 }
+void parent_tests() {
+    namespace fs=std::filesystem;
+    check(official_parent_product(L"GRYPHLINK")&&official_parent_product(L"gryphlink"),"international signed product remains accepted case-insensitively");
+    check(official_parent_product(L"鹰角启动器"),"verified CN signed product is accepted");
+    check(!official_parent_product(nullptr)&&!official_parent_product(L"")&&!official_parent_product(L"Hypergryph Launcher")&&
+        !official_parent_product(L"GRYPHLINK helper")&&!official_parent_product(L"鹰角启动器 helper"),
+        "missing, directory-only and lookalike product names remain rejected");
+    const auto folder=fs::path(module_path()).parent_path()/(L"ef-parent-fixture-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
+    check(fs::create_directory(folder),"owned parent-discovery fixture directory created");
+    struct Cleanup {fs::path path;~Cleanup(){std::error_code error;fs::remove_all(path,error);}} cleanup{folder};
+    for(const auto* region:{L"GRYPHLINK",L"Hypergryph Launcher"}) {
+        const auto root=folder/region;
+        for(const auto* version:{L"1.9.2",L"1.10.0",L"Cache",L"1.11.0-beta",L"Cache/9.0"}) {
+            const auto directory=root/version;fs::create_directories(directory);
+            fs::copy_file(module_path(),directory/L"Games.exe");
+        }
+        fs::copy_file(module_path(),root/L"Games.exe");
+        fs::create_directories(root/L"2.0.0"); // no Games.exe: not an installed candidate
+        const auto candidates=parent_candidates(root);
+        check(candidates==std::vector<fs::path>{root/L"1.10.0"/L"Games.exe",root/L"1.9.2"/L"Games.exe",root/L"Games.exe"},
+            "each region discovers only root/numeric-version images in newest-first order");
+        bool signature_rejected{};
+        try {Handle invalid(verify_parent(candidates.front()));}
+        catch(const std::runtime_error& error){signature_rejected=std::string_view(error.what()).find("signature is not trusted")!=std::string_view::npos;}
+        check(signature_rejected,"a discovered unsigned Games.exe still fails Authenticode verification");
+    }
+    check(parent_candidates(folder/L"missing").empty(),"missing regional installation has no candidates");
+    rejects([&]{installed_parent_for(folder);},"neither region can supply an unsigned automatic parent");
+}
 struct TimerFixture {
     Layout* layout;HANDLE created,finished;HWND window{};DWORD thread{};bool applied{},correct_thread{};
 };
@@ -255,12 +284,16 @@ void preload_test() {
 }
 int wmain(int argc,wchar_t** argv) {
     try {
-        if(argc==3&&std::wstring_view(argv[1])==L"--parent") {
-            const auto path=parent_for(std::filesystem::absolute(argv[2]));
-            std::wcout<<L"PASS: trusted x64 GRYPHLINK launcher: "<<path<<L" (read only)\n";return 0;
+        if((argc==3&&(std::wstring_view(argv[1])==L"--parent"||std::wstring_view(argv[1])==L"--parent-root"))||
+            (argc==2&&std::wstring_view(argv[1])==L"--parent-auto")) {
+            std::filesystem::path path;
+            if(argc==2)path=parent_for();
+            else if(std::wstring_view(argv[1])==L"--parent-root")path=installed_parent_for(std::filesystem::absolute(argv[2]));
+            else path=parent_for(std::filesystem::absolute(argv[2]));
+            std::wcout<<L"PASS: trusted x64 official launcher: "<<path<<L" (read only)\n";return 0;
         }
         check(argc==1,"Endfield fixture arguments");
-        contract_tests();layout_tests();hook_tests();coordination_tests();window_thread_test();preload_test();
+        contract_tests();layout_tests();hook_tests();coordination_tests();parent_tests();window_thread_test();preload_test();
         std::cout<<"PASS: "<<checks<<" Endfield metadata, state, ABI and coordination checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}
 }

@@ -18,6 +18,8 @@ The risk notices cover all past, current and future versions, source/self-built 
 - [Arknights: Endfield](#arknights-endfield)
 - [Arknights](#arknights)
 - [Petit Planet](#petit-planet)
+- [Azur Promilia](#azur-promilia)
+- [Nexus Anima (experimental)](#nexus-anima-experimental)
 
 ## Usage
 
@@ -27,7 +29,7 @@ Download a package from [Releases](https://github.com/Jerry12228/TouchUILaunch/r
 
    | Package | Release archive name | Contents and when to choose it |
    | --- | --- | --- |
-   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
+   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, Azur Promilia, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
    | **NTE Login** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | Includes everything in Standard plus the complete `nte-login-host/` directory, its runtime/dependencies, and their license notices. Choose this for independent CN/Global NTE login without starting an official launcher process. It also supports every Standard use case. |
 
    **Selection:** if you want NTE's default independent login, choose **NTE Login**. If you only need the other games, or prefer NTE's official launcher, choose **Standard**. Standard users must select the official NTE route with `--nte-official` or an explicit `--nte-launcher` path; omitting the login host does not automatically switch launch modes. Both packages still require an installed game; NTE independent login also uses SDK/configuration files from that installation.
@@ -108,7 +110,7 @@ Example:
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |
 | `--NTE` | Yes | Select Neverness to Everness | None |
-| `--game '<path-to-NTE-exe>'` | Yes | Specify the game executable path | String |
+| `--game '<path-to-NTE-exe>'` | Yes | Specify the executable path for the HD or UHD edition you want to launch | String |
 | `--nte-region <region>` | No | Select the NTE client region to launch | `CN` or `Global` |
 | `--nte-official` | No | Use the official launcher to start the game. Run this launcher first, then start the game from the official launcher while this launcher is waiting. | None |
 | `--nte-launcher <path-to-exe>` | No | Specify the official launcher path when it cannot be found automatically in official relay mode | String |
@@ -128,7 +130,7 @@ Examples:
 | --- | --- | --- | --- |
 | `--EF` | Yes | Select Arknights: Endfield | None |
 | `--game '<path-to-Endfield-exe>'` | Yes | Specify the game executable path | String |
-| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path; detected automatically by default, but required if detection fails | String |
+| `--ef-launcher <path-to-Games.exe>` | No | Specify the official Endfield launcher path (Games.exe); detected automatically by default, but required if detection fails | String |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
 
@@ -169,9 +171,23 @@ Example:
 .\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 ```
 
+### Azur Promilia
+
+| Option | Required | Description | Value |
+| --- | --- | --- | --- |
+| `--AP` | Yes | Select Azur Promilia | None |
+| `--game '<path-to-AzurPromilia-exe>'` | Yes | Specify the game executable path | String |
+| `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
+| `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
+
+```powershell
+.\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
+```
+
 ### Nexus Anima (experimental)
 
-**0.7 experimental release:** the developer does not have closed-beta access
+Use a build of this branch or the [NA prerelease](https://github.com/Jerry12228/TouchUILaunch/releases/tag/0.7.0-experimental.1).
+The stable 0.7.0 packages omit `--NA`. The developer lacks closed-beta access
 and cannot perform live-game testing. Only offline fixtures and read-only
 sample checks have been completed. Visible touch UI and gameplay input are
 unverified. The supplied sample is user-labeled 0.75.0 CN.
@@ -194,7 +210,6 @@ Run normally without the tool after exiting for comparison. See
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
-5. Endfield launch depends on the official launcher. It is detected automatically when possible; if it cannot be found, specify it with `--ef-launcher <Games.exe>`. Keep TouchUILaunch running until the game exits.
 
 ### NTE known issues
 
@@ -203,15 +218,13 @@ Run normally without the tool after exiting for comparison. See
 
 ### Petit Planet known issues and acceptance
 
-- The user confirmed touch UI selection for PC 1.0.0 and improved simultaneous joystick/camera operation and dragging with Moonlight/Sunshine native touch.
 - Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
 - Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
+- The CN server intermittently kicks players out of the game. This is linked to the multitouch fix, though the exact cause is still unknown.
 
 ## TODO
 
 - Support more games
-
-One dream: to someday be capable of maintaining this project myself (an agriculture student's fantasy).
 
 ## Build
 
@@ -228,7 +241,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield, Arknights and Petit Planet use `TouchUILaunch.dll`.
+ZZZ, NTE, Endfield, Arknights, Petit Planet, Azur Promilia and Nexus Anima use `TouchUILaunch.dll`.
 
 NTE direct login also requires an external login host in `nte-login-host/`.
 Build it with:
@@ -247,6 +260,7 @@ See [development instructions](docs/DEVELOPMENT.md#optional-nte-login-host).
 - [MinHook](https://github.com/TsudaKageyu/minhook) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)): native function hooks for NTE, Endfield, Arknights, and Petit Planet.
 - [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE) ([MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)): adapted independent NTE login host and regional SDK login flow.
 - [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield) ([AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)): reference for Endfield mobile UI switching, official-launcher parent process design, and UI pointer handling.
+- [azur-promilia-touch-launcher](https://github.com/tignioj/azur-promilia-touch-launcher): reference for Azur Promilia Android UI launch arguments and the DXT5 atlas alignment patch. The upstream repository declares no license.
 - [endfield-touch-patch](https://github.com/orangetooth/endfield-touch-patch) ([MIT](https://github.com/orangetooth/endfield-touch-patch/blob/55a4553a126da4efc29623d03f47e881e4f1fd0e/LICENSE)): reference and repair approach for issues caused by shared Endfield touch and mouse UI pointer state.
 
 ## License

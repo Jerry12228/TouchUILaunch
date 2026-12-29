@@ -18,6 +18,7 @@
 - [明日方舟：终末地](#明日方舟终末地)
 - [明日方舟](#明日方舟)
 - [星布谷地](#星布谷地)
+- [蓝色星原](#蓝色星原)
 - [崩坏：因缘精灵（实验性）](#崩坏：因缘精灵)
 
 ## 使用方法
@@ -28,7 +29,7 @@
 
    | 发布包 | 压缩包文件名 | 内容与适用场景 |
    | --- | --- | --- |
-   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地、明日方舟、星布谷地，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
+   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地、明日方舟、星布谷地、蓝色星原，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
    | **异环独立登录包（NTE Login）** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | 包含标准包的全部内容，另附完整的 `nte-login-host/` 目录、运行时／依赖及其许可证。适合希望不启动官方启动器进程，直接登录国服／国际服异环的用户；也支持标准包的全部使用场景。 |
 
    **如何选择：**希望使用异环默认的独立登录方式，选择**异环独立登录包**；只玩其他游戏，或愿意通过异环官方启动器启动，选择**标准包**。标准包启动异环时必须选择官方中转方式（携带 `--nte-official`，或指定 `--nte-launcher` 路径），缺少登录宿主不会自动切换启动方式。两个包都需要已安装的游戏；异环独立登录仍会使用游戏安装目录内的 SDK 和配置文件。
@@ -107,7 +108,7 @@
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
 | `--NTE` | 必要 | 指定目标游戏为异环 | 无 |
-| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径（自行选择HD或UHD） | 字符串 |
 | `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
 | `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操作为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
 | `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
@@ -121,13 +122,14 @@
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
+
 ### 明日方舟：终末地
 
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
 | `--EF` | 必要 | 指定目标游戏为明日方舟：终末地 | 无 |
 | `--game '<终末地可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
-| `--ef-launcher <启动器Games.exe>` | 可选 | 指定终末地官方启动器路径，默认自动查找，找不到时需指定 | 字符串 |
+| `--ef-launcher <启动器Games.exe>` | 可选 | 指定终末地官方启动器路径（Games.exe），默认自动查找，找不到时需指定 | 字符串 |
 | `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
 | `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
 
@@ -168,9 +170,24 @@
 .\TouchUILaunch.exe --PP --game "path_to_root\PetitPlanet.exe" --log
 ```
 
+### 蓝色星原
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--AP` | 必要 | 指定目标游戏为蓝色星原 | 无 |
+| `--game '<蓝色星原可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
+
+
+```powershell
+.\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
+```
+
 ### 崩坏：因缘精灵
 
-> **0.7 实验性功能：** 基于用户标注为 0.75.0 CN 的样本实现。开发者没有测试服资格，无法进行实机测试；仅完成离线测试与样本核对。触控 UI 是否实际显示、移动和战斗操作是否可用均未验证，不能保证可以工作。
+> **实验性功能。** 请使用本分支构建或 [NA 预发布版](https://github.com/Jerry12228/TouchUILaunch/releases/tag/0.7.0-experimental.1)。0.7.0 正式版不包含 `--NA`。
+> 开发者没有测试服资格，仅完成离线测试和用户标注为 0.75.0 CN 的样本核对。触控 UI 显示、移动和战斗操作仍待实机验证。
 
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
@@ -191,7 +208,7 @@
 2. 日志位于启动器目录中的 `logs/`。异环携带 `--log` 时还会记录有数量与时长上限的输入诊断，供触控／拖动问题排查。
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
-5. 终末地启动依赖官方启动器，默认自动查找，找不到时请使用`--ef-launcher <Games.exe>`指定。请保持 TouchUILaunch 运行至游戏退出。
+
 
 ### 异环已知问题
 
@@ -201,17 +218,12 @@
 ### 星布谷地已知问题与实测范围
 
 - 鼠标和触控拖动目前仍有相近程度的视角晃动，原因未定，按用户要求暂时搁置；不标记为已修复。
+- 本机触屏没有单独验收结果，最终发布包也未另行进行实机复测。详见 [0.6.0 发布说明](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md)。
+- 国服星布谷地服务器不定时踢出，原因未知，但是明确和多指触控修复有关
 
 ## TODO
 
-1. 支持更多游戏
-- 白银之城 （制作中）
-- 奇迹绵绵 （制作中）
-- 洛克王国：世界（计划）
-- 蓝色星原：旅谣（计划）
-
-一个梦想：有一天能有能力自己维护这个项目（一个农学生的幻想）
-
+- 支持更多游戏
 
 ## 构建
 
@@ -228,7 +240,7 @@
 ```
 
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
-绝区零、异环、终末地、明日方舟和星布谷地均使用 `TouchUILaunch.dll`；
+绝区零、异环、终末地、明日方舟、星布谷地、蓝色星原和因缘精灵均使用 `TouchUILaunch.dll`；
 
 异环直接登录需外置登录，位于 `nte-login-host/` ，使用以下命令构建。
 ```powershell
@@ -246,6 +258,7 @@
 - [MinHook](https://github.com/TsudaKageyu/minhook)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)）：用于异环、终末地、明日方舟与星布谷地的原生函数钩子。
 - [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE)（[MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)）：用于改编异环独立登录宿主及其区域 SDK 登录流程。
 - [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield)（[AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)）：参考其终末地移动 UI 切换、官方启动器父进程方案及 UI 指针处理的研究。
+- [azur-promilia-touch-launcher](https://github.com/tignioj/azur-promilia-touch-launcher)：参考其蓝色星原 Android UI 启动参数与 DXT5 图集对齐补丁。上游仓库未声明许可证。
 - [endfield-touch-patch](https://github.com/orangetooth/endfield-touch-patch)（[MIT](https://github.com/orangetooth/endfield-touch-patch/blob/55a4553a126da4efc29623d03f47e881e4f1fd0e/LICENSE)）：参考其终末地触摸与鼠标共用 UI 指针状态所导致问题的分析及修复思路。
 
 ## 协议

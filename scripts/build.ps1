@@ -5,7 +5,8 @@ param(
     [string]$ZZZSampleRoot = '',
     [string]$SRSample = '',
     [switch]$NteLoginHost,
-    [string]$NteNugetSource = ''
+    [string]$NteNugetSource = '',
+    [ValidatePattern('^[A-Za-z0-9_.-]*$')][string]$DiagnosticBuildId = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +45,16 @@ if ($ZZZSampleRoot) {
 }
 
 $configure = @('-S', $nativeRoot, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'x64')
+if ($NteLoginHost -and -not $DiagnosticBuildId) {
+    $DiagnosticBuildId = 'nte-login-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff')
+    if ((Test-Path -LiteralPath (Join-Path $nativeRoot '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $revision = & git -C $nativeRoot rev-parse --short=9 HEAD
+        if ($LASTEXITCODE -eq 0) { $DiagnosticBuildId += "-g$revision" }
+    }
+}
+if (-not $DiagnosticBuildId) { $DiagnosticBuildId = 'development' }
+$configure += "-DTOUCHUI_DIAGNOSTIC_BUILD_ID=$DiagnosticBuildId"
+Write-Output "Diagnostic build ID: $DiagnosticBuildId"
 if ($ZZZSampleRoot) {
     $configure += @('-DTOUCHUI_ENABLE_EXTERNAL_SAMPLES=ON', "-DTOUCHUI_ZZZ_SAMPLE_ROOT=$ZZZSampleRoot")
     if ($SRSample) { $configure += "-DTOUCHUI_SR_SAMPLE=$SRSample" }
@@ -61,7 +72,7 @@ New-Item -ItemType Directory -Path $dist -Force | Out-Null
 if ($LASTEXITCODE) { throw 'Packaging failed' }
 
 if ($NteLoginHost) {
-    & (Join-Path $nativeRoot 'scripts\build-nte-login-host.ps1') -DistDir $dist -NugetSource $NteNugetSource
+    & (Join-Path $nativeRoot 'scripts\build-nte-login-host.ps1') -DistDir $dist -NugetSource $NteNugetSource -DiagnosticBuildId $DiagnosticBuildId
 }
 
 Write-Output "Artifacts: $dist"

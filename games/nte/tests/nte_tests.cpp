@@ -177,12 +177,13 @@ void saved_register_hook_tests() {
     }
 }
 unsigned exec_calls{},navigation_calls{};void* expected_context{};void* expected_frame{};bool callback_ok{};
+uint8_t expected_navigation_type{};
 void original_test_exec(void* context,void* frame,void* result) {
     ++exec_calls;callback_ok&=context==expected_context&&frame==expected_frame;
     if(result)*static_cast<uint8_t*>(result)=0;
 }
 void original_test_navigation(void* context,uint8_t type) {
-    ++navigation_calls;callback_ok&=context==expected_context&&type==touch_input;
+    ++navigation_calls;callback_ok&=context==expected_context&&type==expected_navigation_type;SetLastError(0x4000+type);
 }
 void callback_tests() {
     int context{},frame{};uint8_t result{};expected_context=&context;expected_frame=&frame;callback_ok=true;exec_calls=0;navigation_calls=0;
@@ -190,21 +191,44 @@ void callback_tests() {
     original_navigation.store(original_test_navigation);
     mobile_exec<0>(&context,&frame,&result);check(result==1,"cloud callback overrides result after original exec");
     mobile_exec<1>(&context,&frame,&result);mobile_exec<2>(&context,&frame,nullptr);
-    for(uint8_t type=0;type<5;++type)navigation(&context,type);
-    check(callback_ok&&exec_calls==3&&navigation_calls==5,"callbacks preserve context/frame and forward Touch to original setter");
+    check(callback_ok&&exec_calls==3,"mobile callbacks preserve context/frame in both navigation builds");
+    for(const auto policy:{NavigationPolicy::ForceTouch,NavigationPolicy::PreserveRequest}) {
+        navigation_policy=policy;navigation_calls=0;bool errors_ok=true;
+        for(unsigned type=0;type<256;++type) {
+            expected_navigation_type=policy==NavigationPolicy::ForceTouch?2:static_cast<uint8_t>(type);
+            navigation(&context,static_cast<uint8_t>(type));errors_ok&=GetLastError()==0x4000u+expected_navigation_type;
+        }
+        check(callback_ok&&navigation_calls==256&&errors_ok,
+            "navigation policies forward all input bytes once with original context and last error");
+    }
+    navigation_policy=build_navigation_policy;
 }
 void hook_tests() {
-    {
+    for(const auto policy:{NavigationPolicy::ForceTouch,NavigationPolicy::PreserveRequest}) {
+        city_diagnostics::State diagnostics;city_diagnostics::active=&diagnostics;
+        struct ObservationCleanup {~ObservationCleanup(){city_diagnostics::active=nullptr;}} observation_cleanup;
         Fixture f;auto module=f.snapshot();auto plan=discover(module);Hooks hooks;
         using Predicate=bool(*)();auto predicate=reinterpret_cast<Predicate>(f.base+Fixture::predicate);
         check(!predicate(),"fixture native bool initially false");
-        hooks.install(module,plan,prepare_callbacks(f.base,plan));
+        hooks.install(module,plan,prepare_callbacks(f.base,plan,policy));
         check(hooks.code_published&&predicate(),"native direct calls become true");
         uint8_t result{};reinterpret_cast<Exec>(f.live<uintptr_t>(0xa0d8))(nullptr,nullptr,&result);
         check(result==1,"installed reflection callback returns true");
         std::array<uint8_t,0x400> object{};
-        reinterpret_cast<Navigation>(f.live<uintptr_t>(Fixture::vtable+0x3a0))(object.data(),0);
-        check(object[0x14b]==2,"installed navigation callback uses original game setter");
+        const auto setter=reinterpret_cast<Navigation>(f.live<uintptr_t>(Fixture::vtable+0x3a0));
+        setter(object.data(),0);
+        check(object[0x14b]==(policy==NavigationPolicy::ForceTouch?2:0),"installed navigation callback respects its published policy");
+        setter(object.data(),1);
+        check(object[0x14b]==(policy==NavigationPolicy::ForceTouch?2:1),"gamepad requests are preserved only in the native-navigation experiment");
+        object[0x148]=1;object[0x14b]=9;setter(object.data(),2);
+        check(object[0x14b]==9,"both policies preserve the original setter lock instead of writing the category field");
+        check(diagnostics.navigation_calls==3&&diagnostics.requested==2&&diagnostics.forwarded==2&&
+            diagnostics.before==9&&diagnostics.after==9,
+            "live callback diagnostics retain the forwarded argument and readback even when the game setter is locked");
+        check(diagnostics.navigation_requested_counts[0]==1&&diagnostics.navigation_requested_counts[1]==1&&
+            diagnostics.navigation_requested_counts[2]==1&&diagnostics.navigation_forwarded_counts[2]==
+                (policy==NavigationPolicy::ForceTouch?3u:1u),
+            "navigation histograms observe original requests separately from the active forwarding policy");
         MEMORY_BASIC_INFORMATION code{},table{};
         VirtualQuery(reinterpret_cast<void*>(f.base+Fixture::predicate),&code,sizeof(code));
         VirtualQuery(reinterpret_cast<void*>(f.base+Fixture::vtable),&table,sizeof(table));

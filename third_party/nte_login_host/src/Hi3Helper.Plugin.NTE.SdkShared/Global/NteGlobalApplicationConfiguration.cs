@@ -38,8 +38,17 @@ internal sealed class NteOverseasApplicationConfiguration : IDisposable
                 throw new NteGlobalLaunchException("GlobalSdkUnsupported");
             using PEReader pe = new(new MemoryStream(image, false));
             int keyRva = region.Sdk.ConfigurationKeyRva;
-            var section = pe.PEHeaders.SectionHeaders.Single(s => keyRva >= s.VirtualAddress && keyRva + 24 <= s.VirtualAddress + s.SizeOfRawData);
-            key = Convert.FromBase64String(Encoding.ASCII.GetString(image, section.PointerToRawData + keyRva - section.VirtualAddress, 24));
+            int storedBytes = region.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16 ? 16 : 24;
+            var section = pe.PEHeaders.SectionHeaders.Single(s => keyRva >= s.VirtualAddress && keyRva + storedBytes <= s.VirtualAddress + s.SizeOfRawData);
+            int keyOffset = section.PointerToRawData + keyRva - section.VirtualAddress;
+            if (region.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16)
+            {
+                key = new byte[16];
+                for (int i = 0; i < key.Length; i++) key[i] = (byte)(image[keyOffset + i] ^ 0x5A);
+            }
+            else
+                key = Convert.FromBase64String(Encoding.ASCII.GetString(image, keyOffset, 24));
+            if (key.Length != 16) throw new InvalidDataException("Unsupported global application configuration.");
             resource = ProbeBootConfig.ReadStaticResource(Path.Combine(platform, "ResData", region.AppId + ".dat"), "/" + region.AppId + "/globalsdkconfig.json");
             using JsonDocument json = JsonDocument.Parse(resource);
             JsonElement config = json.RootElement.GetProperty("base");

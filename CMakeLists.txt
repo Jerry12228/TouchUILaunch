@@ -14,6 +14,11 @@ endif()
 option(TOUCHUI_ENABLE_EXTERNAL_SAMPLES "Register tests that read supplied game samples" OFF)
 set(TOUCHUI_ZZZ_SAMPLE_ROOT "" CACHE PATH "Directory containing versioned ZZZ sample folders")
 set(TOUCHUI_SR_SAMPLE "" CACHE FILEPATH "Optional SR GameAssembly.dll for read-only resolution")
+set(TOUCHUI_DIAGNOSTIC_BUILD_ID "development" CACHE STRING "Identifier written into opt-in diagnostic logs")
+if(NOT TOUCHUI_DIAGNOSTIC_BUILD_ID MATCHES "^[A-Za-z0-9_.-]+$")
+  message(FATAL_ERROR "Diagnostic build ID must use only letters, digits, dots, underscores and hyphens")
+endif()
+option(TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION "Replace NTE navigation requests with Touch (developer experiment)" ON)
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/EHsc;/utf-8>")
@@ -21,6 +26,8 @@ add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/EHsc;/utf-8>")
 # Header-only modules remain in the service directory that owns them. Every
 # target consumes this explicit, project-local include surface.
 add_library(TouchUIHeaders INTERFACE)
+target_compile_definitions(TouchUIHeaders INTERFACE TOUCHUI_DIAGNOSTIC_BUILD_ID="${TOUCHUI_DIAGNOSTIC_BUILD_ID}")
+target_compile_definitions(TouchUIHeaders INTERFACE TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=$<BOOL:${TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION}>)
 target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/launcher/include"
@@ -37,6 +44,7 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ef/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/ap/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/na/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
@@ -67,10 +75,12 @@ add_library(TouchUISR INTERFACE)
 target_link_libraries(TouchUISR INTERFACE TouchUIProcess)
 add_library(TouchUIWW INTERFACE)
 target_link_libraries(TouchUIWW INTERFACE TouchUIHeaders)
+add_library(TouchUIAP INTERFACE)
+target_link_libraries(TouchUIAP INTERFACE TouchUIHeaders)
 
 add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
-  games/ak/src/payload.cpp games/pp/src/payload.cpp games/na/src/payload.cpp)
+  games/ak/src/payload.cpp games/pp/src/payload.cpp games/ap/src/payload.cpp games/na/src/payload.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
 target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
@@ -78,7 +88,7 @@ add_library(TouchUINTE INTERFACE)
 target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64)
 
 add_executable(TouchUILaunch launcher/src/launcher.cpp)
-target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW user32 bcrypt shell32 advapi32 ole32 wintrust version)
+target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW TouchUIAP user32 bcrypt shell32 advapi32 ole32 wintrust version)
 
 add_executable(TouchStateTests games/zzz/tests/touch_state_tests.cpp)
 target_link_libraries(TouchStateTests PRIVATE TouchUIHeaders)
@@ -120,6 +130,8 @@ target_link_libraries(NteTests PRIVATE TouchUINTE MinHook)
 add_dependencies(NteTests TouchUILaunchPayload)
 add_executable(NteInputTests games/nte/tests/input_tests.cpp)
 target_link_libraries(NteInputTests PRIVATE TouchUINTE MinHook user32)
+add_executable(NteCitySkillTests games/nte/tests/city_skill_tests.cpp)
+target_link_libraries(NteCitySkillTests PRIVATE TouchUINTE MinHook)
 add_executable(NteRelayTests games/nte/tests/relay_tests.cpp)
 target_link_libraries(NteRelayTests PRIVATE TouchUIHeaders RemoteLoaderStubs user32 psapi)
 add_dependencies(NteRelayTests TouchUILaunchPayload LoaderRejectFixture LoaderSuccessFixture)
@@ -145,6 +157,25 @@ target_link_libraries(PPApiFixture PRIVATE TouchUIHeaders)
 add_dependencies(PetitPlanetTests PPApiFixture)
 add_executable(PetitPlanetPointerTests games/pp/tests/pp_pointer_tests.cpp)
 target_link_libraries(PetitPlanetPointerTests PRIVATE TouchUIHeaders MinHook user32)
+
+add_executable(AzurPromiliaTests games/ap/tests/ap_tests.cpp)
+target_link_libraries(AzurPromiliaTests PRIVATE TouchUIAP)
+
+# The synthetic client and its private GameAssembly must stay out of dist
+# and out of the loader search path for other fixtures.
+add_library(APSceneFixture SHARED games/ap/tests/ap_scene_fixture.cpp)
+target_link_libraries(APSceneFixture PRIVATE TouchUIAP)
+add_executable(APSceneHost games/ap/tests/ap_scene_host.cpp)
+target_link_libraries(APSceneHost PRIVATE TouchUIAP APSceneFixture user32)
+set_target_properties(APSceneFixture APSceneHost PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ap-fixture")
+set_target_properties(APSceneFixture PROPERTIES OUTPUT_NAME GameAssembly)
+set_target_properties(APSceneHost PROPERTIES OUTPUT_NAME AzurPromilia)
+add_dependencies(APSceneHost TouchUILaunchPayload)
+
+add_executable(APLaunchTests games/ap/tests/ap_launch_tests.cpp)
+target_link_libraries(APLaunchTests PRIVATE TouchUIAP psapi)
+add_dependencies(APLaunchTests APSceneHost TouchUILaunchPayload)
 
 add_executable(NexusAnimaTests games/na/tests/na_tests.cpp)
 target_link_libraries(NexusAnimaTests PRIVATE TouchUIHeaders MinHook user32)
@@ -176,7 +207,9 @@ add_test(NAME MemoryReader COMMAND MemoryReaderTests)
 add_test(NAME NTE COMMAND NteTests)
 set_tests_properties(NTE PROPERTIES TIMEOUT 30)
 add_test(NAME NTEInput COMMAND NteInputTests)
-set_tests_properties(NTEInput PROPERTIES TIMEOUT 30)
+set_tests_properties(NTEInput PROPERTIES TIMEOUT 45)
+add_test(NAME NTECitySkill COMMAND NteCitySkillTests)
+set_tests_properties(NTECitySkill PROPERTIES TIMEOUT 30)
 add_test(NAME NTERelay COMMAND NteRelayTests)
 set_tests_properties(NTERelay PROPERTIES TIMEOUT 120)
 add_test(NAME LoaderDiagnostics COMMAND LoaderTests)
@@ -195,6 +228,13 @@ add_test(NAME PetitPlanet COMMAND PetitPlanetTests)
 set_tests_properties(PetitPlanet PROPERTIES TIMEOUT 30)
 add_test(NAME PetitPlanetPointer COMMAND PetitPlanetPointerTests)
 set_tests_properties(PetitPlanetPointer PROPERTIES TIMEOUT 30)
+add_test(NAME AzurPromilia COMMAND AzurPromiliaTests)
+set_tests_properties(AzurPromilia PROPERTIES TIMEOUT 30)
+add_test(NAME APSceneSelection COMMAND APSceneHost "$<TARGET_FILE:TouchUILaunchPayload>" normal)
+add_test(NAME APSceneAmbiguity COMMAND APSceneHost "$<TARGET_FILE:TouchUILaunchPayload>" ambiguous)
+set_tests_properties(APSceneSelection APSceneAmbiguity PROPERTIES TIMEOUT 20)
+add_test(NAME APLaunch COMMAND APLaunchTests)
+set_tests_properties(APLaunch PROPERTIES TIMEOUT 60)
 
 if(TOUCHUI_ENABLE_EXTERNAL_SAMPLES)
   if(TOUCHUI_SR_SAMPLE)

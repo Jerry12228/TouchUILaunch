@@ -1,5 +1,6 @@
 #pragma once
 #include "win_util.hpp"
+#include "build_identity.hpp"
 #include <fstream>
 #include <iostream>
 #include <streambuf>
@@ -65,7 +66,8 @@ public:
         std::cout.rdbuf(&out_);std::cerr.rdbuf(&err_);
         SYSTEMTIME time{};GetLocalTime(&time);
         std::cout<<"\nLauncher session "<<time.wYear<<"-"<<time.wMonth<<"-"<<time.wDay<<" "<<time.wHour<<":"<<time.wMinute<<":"<<time.wSecond
-            <<" PID="<<GetCurrentProcessId()<<"\nLauncher log: "<<utf8(path_.wstring())<<std::endl;
+            <<" PID="<<GetCurrentProcessId()<<"\nBuild: "<<touchui::diagnostic_build_id
+            <<"\nLauncher log: "<<utf8(path_.wstring())<<std::endl;
     }
     void stage(std::string_view text) {stage_=text;if(enabled_)std::cout<<"Stage: "<<stage_<<std::endl;}
     const std::filesystem::path& path()const{return path_;}

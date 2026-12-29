@@ -78,7 +78,8 @@ inline bool within(const std::filesystem::path& file,const std::filesystem::path
 inline bool launcher_name(const std::filesystem::path& path) {
     const auto name=path.filename().wstring();
     return _wcsicmp(name.c_str(),L"NTEGlobalLauncher.exe")==0||_wcsicmp(name.c_str(),L"NTEGlobalGame.exe")==0||
-        _wcsicmp(name.c_str(),L"NTEGame.exe")==0;
+        _wcsicmp(name.c_str(),L"NTEGame.exe")==0||_wcsicmp(name.c_str(),L"NTELauncher.exe")==0||
+        _wcsicmp(name.c_str(),L"NTEUpdate.exe")==0||_wcsicmp(name.c_str(),L"NTEGlobalUpdate.exe")==0;
 }
 inline std::filesystem::path image_path(HANDLE process) {
     wchar_t text[32768]{};DWORD size=32768;
