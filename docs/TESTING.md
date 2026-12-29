@@ -129,8 +129,10 @@ are logged without command-line arguments.
 To inspect an installed login plan without starting vendor software, run
 `NteRelayTests --plan <HTGame.exe> <package directory> CN` from the build's
 Release directory. The package must include the login host. The host's
-`--verify-installation <installation root> CN` separately checks SDK profiles
-as file data and the installed resource version; an unknown pair returns
+`--verify-installation <root> CN|Global [--game-executable <absolute HTGame.exe>]`
+checks SDK files and the selected edition's resource version offline. Multiple
+installed editions require an explicit selection. Both regions return 1 for
+failed installation checks and 2 for usage errors. An unknown CN pair reports
 `CnUnsupportedSdk`. Neither check proves real-game UI or authentication support.
 `NteRelayTests --official-plan <HTGame.exe>` separately checks the installed
 official executable and common installation root without creating a process.
@@ -513,7 +515,9 @@ Run `scripts/test.ps1 -NteLoginHost` to add offline SDK/resource checks and an
 actual owned .NET Process.Start relay fixture to the native suite. These checks
 need no game/account/network. Its short-lived console leaf uses CreateNoWindow
 with redirected output, and checks that the relay preserves the no-console
-flag, avoiding Windows Terminal handoff races. Use `--verify-installation <root> Global` on the
+flag, avoiding Windows Terminal handoff races. The suite checks the configured
+diagnostic build ID in the packaged EXE, payload DLL and managed host.
+Use `--verify-installation <root> Global` on the
 host for read-only installed SDK/config checks. This does not test authentication.
 The public `--nte-region CN|Global` selects the independent SDK host region;
 CN and Global have separate login protocols. See NTE_INTERNALS.md for live

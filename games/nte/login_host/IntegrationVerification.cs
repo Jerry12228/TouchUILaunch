@@ -104,64 +104,120 @@ internal static class IntegrationVerification
             Reject(() => NteGameLayout.Resolve(fixtureRoot, Path.Combine(fixtureRoot, "outside", NteRegionDefinition.GameExecutableRelativePath)));
             Reject(() => NteGameLayout.Resolve(fixtureRoot, Path.Combine(fixtureRoot, "hd", "HTGame.exe")));
             Reject(() => NteHostLaunchOptions.Parse(["--game-root", fixtureRoot, "--game-executable", "relative.exe"]));
+            string hd = Path.Combine(fixtureRoot, "hd", NteRegionDefinition.GameExecutableRelativePath);
+            string uhd = Path.Combine(fixtureRoot, "uhd", NteRegionDefinition.GameExecutableRelativePath);
+            void WriteConfig(string edition, string xml)
+            {
+                string dir = Path.Combine(fixtureRoot, NteRegionDefinition.CnLauncherDirectory, "UserData", "Patcher", edition, "PatcherSDK");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "config.xml"), xml);
+            }
+            string VersionFor(string? executable) =>
+                ProbeEnvironment.ResolveInstalledVersion(fixtureRoot, NteRegionDefinition.CN, executable);
+
+            WriteConfig("", "<config><LocalBranch>PC_160_FHD</LocalBranch></config>");
+            WriteConfig("hd", "<config><LocalBranch>PC_160_HD</LocalBranch><!--<ResVersion>1.5.5</ResVersion>--><ResVersion> 1.6.6 </ResVersion></config>");
+            Check(VersionFor(hd) == "1.6.6");
+            Reject(() => VersionFor(null));
+            Reject(() => VersionFor(legacy));
+            Reject(() => VersionFor(uhd));
+            WriteConfig("uhd", "<config><LocalBranch>PC_160_UHD</LocalBranch><ResVersion>1.6.7</ResVersion></config>");
+            WriteConfig("", "<config><LocalBranch>PC_160</LocalBranch><ResVersion>1.6.5</ResVersion></config>");
+            Check(VersionFor(uhd) == "1.6.7" && VersionFor(legacy) == "1.6.5" && VersionFor(hd) == "1.6.6");
+            File.WriteAllText(Path.Combine(fixtureRoot, ".collapse_nte_config"), "GameVersion=1.4.1");
+            foreach (string xml in new[]
+            {
+                "<config/>",
+                "<config><Extra><ResVersion>1.6.4</ResVersion></Extra></config>",
+                "<config><LocalBranch>PC_160_UHD</LocalBranch><ResVersion>1.6.7</ResVersion></config>",
+                "<config><ResVersion>0.0.0</ResVersion></config>",
+                "<config><ResVersion>1.6.5</ResVersion><ResVersion>1.6.6</ResVersion></config>",
+                "<!DOCTYPE config><config><ResVersion>1.6.5</ResVersion></config>",
+                "<config><ResVersion>1.6.5</ResVersion>"
+            })
+            {
+                WriteConfig("hd", xml);
+                Reject(() => VersionFor(hd));
+            }
+
+            void VerifyArguments(string[] args, int status, string detail)
+            {
+                using var errors = new StringWriter();
+                Check(VerifyInstallation(args, TextWriter.Null, errors) == status &&
+                    errors.ToString().Contains(detail, StringComparison.Ordinal));
+            }
+            foreach (string region in new[] { "CN", "Global" })
+            {
+                VerifyArguments(["--verify-installation", fixtureRoot, region], 1, "--game-executable");
+                VerifyArguments(["--verify-installation", fixtureRoot, region, "--game-executable", hd], 1, "SDK profile");
+                VerifyArguments(["--verify-installation", fixtureRoot, region, "--game-executable", "relative"], 2, "Usage");
+                VerifyArguments(["--verify-installation", fixtureRoot, region, "--game-executable",
+                    Path.Combine(fixtureRoot, "outside", "HTGame.exe")], 1, "client layout");
+            }
+            VerifyArguments(["--verify-installation", fixtureRoot, "Unknown"], 2, "Usage");
+            VerifyArguments(["--verify-installation", fixtureRoot, "Global", "--game-executable"], 2, "Usage");
             File.Delete(legacy);
             Reject(() => NteGameLayout.Resolve(fixtureRoot, legacy));
-            string hdExecutable = Path.Combine(fixtureRoot, "hd", NteRegionDefinition.GameExecutableRelativePath);
-            string fhdPatcher = Path.Combine(fixtureRoot, NteRegionDefinition.CnLauncherDirectory,
-                NteRegionDefinition.PatcherSdkRelativePath);
-            string hdPatcher = Path.Combine(fixtureRoot, NteRegionDefinition.CnLauncherDirectory,
-                "UserData/Patcher/hd/PatcherSDK");
-            Directory.CreateDirectory(fhdPatcher); Directory.CreateDirectory(hdPatcher);
-            File.WriteAllText(Path.Combine(fhdPatcher, "config.xml"), "<Config LocalBranch=\"PC_160_FHD\" />");
-            File.WriteAllText(Path.Combine(hdPatcher, "config.xml"), "<Config><ResVersion>1.6.6</ResVersion></Config>");
-            Check(ProbeEnvironment.ResolveInstalledVersion(fixtureRoot, NteRegionDefinition.CN, hdExecutable) == "1.6.6");
-            Check(ProbeEnvironment.ResolveInstalledVersion(fixtureRoot, NteRegionDefinition.CN) == "1.6.6");
+            File.Delete(hd);
+            Check(VersionFor(null) == "1.6.7");
         }
         finally { Directory.Delete(fixtureRoot, true); }
         environment.Remove("anchor_w");
         Reject(() => plan.CreateStartInfo("TouchUILaunch.Fixture", "00112233445566778899aabbccddeeff", environment));
         Check(!NteLoginPreferences.DefaultPath.Contains("Collapse", StringComparison.OrdinalIgnoreCase));
         Check(!OverseasAccountStore.DirectoryFor(global).Contains("Collapse", StringComparison.OrdinalIgnoreCase));
-        Console.WriteLine($"PASS: {checks} SDK integration checks; no game, network or account access.");
+        Console.WriteLine($"PASS: {checks} SDK integration checks; build {NteHostStartupDiagnostics.BuildId}; no game, network or account access.");
         return 0;
     }
 
-    internal static int VerifyInstallation(string root, string regionName)
+    internal static int VerifyInstallation(string[] args, TextWriter output, TextWriter error)
     {
-        var region = Enum.Parse<NteHostRegion>(regionName);
-        var options = new NteHostLaunchOptions(root, Region: region);
-        if (region == NteHostRegion.CN)
+        if (args.Length is not (3 or 5) || args[0] != "--verify-installation" ||
+            string.IsNullOrWhiteSpace(args[1]) || args[2] is not ("CN" or "Global" or "Taiwan") ||
+            (args.Length == 5 && (args[3] != "--game-executable" || !Path.IsPathFullyQualified(args[4]))))
         {
-            try
+            error.WriteLine("Usage: --verify-installation <root> CN|Global|Taiwan [--game-executable <absolute HTGame.exe>]");
+            return 2;
+        }
+
+        string stage = "client layout";
+        try
+        {
+            string root = Path.GetFullPath(args[1]);
+            var region = Enum.Parse<NteHostRegion>(args[2]);
+            var layout = NteGameLayout.Resolve(root, args.Length == 5 ? args[4] : null);
+            stage = "SDK profile";
+            string protocol;
+            if (region == NteHostRegion.CN)
             {
-                var layout = NteGameLayout.Resolve(root);
                 var selected = NteCnSdkCompatibility.LoadAsync(root, layout.GameExecutable).GetAwaiter().GetResult();
-                string version = ProbeEnvironment.ResolveInstalledVersion(root, NteRegionDefinition.CN, layout.GameExecutable);
-                Console.WriteLine("PASS: installed CN SDK profile " + selected.Profile.ProtocolVersion +
-                    "; resource version " + version + "; no vendor code or authentication executed.");
+                protocol = selected.Profile.ProtocolVersion;
             }
-            catch (NteCnLaunchException error)
+            else
             {
-                Console.Error.WriteLine("FAIL: installed CN SDK profile: " + error.Key + "; no vendor code or authentication executed.");
-                return 1;
+                var options = new NteHostLaunchOptions(root, Region: region, GameExecutable: layout.GameExecutable);
+                _ = NteOverseasLaunchPlan.Create(options);
+                using var config = NteOverseasApplicationConfiguration.Load(root, region);
+                protocol = config.Region.Protocol.Version;
             }
-            catch (Exception error) when (error is InvalidDataException or FileNotFoundException or ArgumentException)
-            {
-                Console.Error.WriteLine("FAIL: installed CN resource version: " + error.GetType().Name +
-                    "; no vendor code or authentication executed.");
-                return 1;
-            }
+            stage = "resource version";
+            string version = ProbeEnvironment.ResolveInstalledVersion(root, NteRegionDefinition.From(region), layout.GameExecutable);
+            string edition = layout.Edition.Length == 0 ? "default" : layout.Edition;
+            output.WriteLine($"PASS: installed {region} SDK {protocol}; client {edition}; resource version {version}; no vendor code or authentication executed.");
+            return 0;
         }
-        else
+        catch (NteGameLayout.AmbiguousClientException)
         {
-            var plan = NteOverseasLaunchPlan.Create(options);
-            using var config = NteOverseasApplicationConfiguration.Load(root, region);
-            string version = ProbeEnvironment.ResolveInstalledVersion(root, config.Region.Installation, plan.GameExecutable);
-            Console.WriteLine("PASS: installed " + config.Region.Name + " SDK " + config.Region.Protocol.Version +
-                "; resource version " + version +
-                "; public application configuration validated; no code executed or authentication requested.");
+            error.WriteLine("FAIL: multiple NTE clients installed. Specify --game-executable <absolute HTGame.exe>.");
         }
-        return 0;
+        catch (NteCnLaunchException ex) { error.WriteLine("FAIL: installed CN SDK profile: " + ex.Key); }
+        catch (NteGlobalLaunchException ex) { error.WriteLine($"FAIL: installed {args[2]} SDK profile: {ex.Key}"); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or
+            ArgumentException or FormatException or System.Security.Cryptography.CryptographicException)
+        {
+            error.WriteLine($"FAIL: installed {args[2]} {stage}: {ex.GetType().Name}");
+        }
+        return 1;
     }
 
     internal static int OwnedChild(string executable, string folder, string report)

@@ -125,7 +125,10 @@ Examples:
 
 For an HD installation, select `path_to_root\hd\Client\...\HTGame.exe`.
 The regional SDK can remain in `path_to_root\NTELauncher`; the selected client
-is preserved. SDK version compatibility is checked separately. Use
+is preserved. Independent login reads the resource version for the selected
+edition only. If multiple editions are installed, check the exact client with
+`nte-login-host\Nte.LoginHost.exe --verify-installation <root> CN --game-executable <absolute HTGame.exe>`.
+Use `Global` for the international client. This check runs offline. Use
 `--nte-official` with an unverified SDK; omit `--nte-region` in that mode.
 CN official mode selects the installed `NTELauncher.exe` bootstrap when present
 and keeps the bridge through its regional updater and game launcher.

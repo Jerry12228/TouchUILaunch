@@ -250,6 +250,13 @@ dependencies change.
 
 ## Optional NTE login host
 
+Pass `-DiagnosticBuildId nte-login-test-r3` to `scripts/full.ps1 -NteLoginHost`
+or `scripts/build.ps1 -NteLoginHost` to label a package. Without a label these
+commands generate one from UTC and the Git revision when available. The
+launcher, payload and relay logs share this ID with the host's `buildId` in
+`runtime.json` and `last-startup.json`. Run `Nte.LoginHost.exe --verify-integration`
+to see the host ID offline.
+
 Build/package with `scripts/build.ps1 -NteLoginHost`; requires .NET 10 SDK and
 NuGet access for the pinned Avalonia packages. `-NteNugetSource` can select a
 local package feed. The published x64 host includes its runtime; keep the entire

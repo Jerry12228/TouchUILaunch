@@ -158,9 +158,12 @@ or unsupported. There is no automatic fallback to a different login route.
 precedes game creation. Older builds incorrectly looked under `hd/NTELauncher`
 for `hd/Client` installations. The current layout plan keeps the SDK root and
 selected client executable separate. A later `CnUnsupportedSdk` is a distinct
-SDK profile rejection for an unknown launcher/bridge pair. HD installs also
-need a readable ResVersion from the HD PatcherSDK config when the default FHD
-file has none. Use `--NTE --nte-official --game <selected HTGame.exe> --log`,
+SDK profile rejection for an unknown launcher/bridge pair. Check the selected
+client with `--verify-installation <root> CN|Global --game-executable <absolute HTGame.exe>`.
+For resource version failures, inspect `config.xml` under the corresponding
+`UserData/Patcher/hd/PatcherSDK`, `UserData/Patcher/uhd/PatcherSDK` or default
+`UserData/Patcher/PatcherSDK` directory. Check the branch and a single valid
+`ResVersion` for that edition. Use `--NTE --nte-official --game <selected HTGame.exe> --log`,
 omitting `--nte-region`, only when testing the official login route.
 
 `No game launch observed from owned NTE launcher within 5 min` means the relay

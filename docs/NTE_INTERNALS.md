@@ -388,9 +388,14 @@ exception type.
 CN retains upstream's separately verified 2.0.8/2.0.9 pairs and adds the
 installed 1.6.6 launcher/bridge pair mapped to protocol 2.0.9.0. The CN backend is
 resolved from NTELauncher rather than a potentially stale GameLauncher.config.
-HD/UHD installs read ResVersion from the matching PatcherSDK config when the
-default FHD file has none. Pairing and resource-version checks are not live
-login acceptance. On 2026-12-29 the user confirmed CN independent login was
+The selected executable determines the only eligible PatcherSDK directory
+under `UserData/Patcher` (default, `hd` or `uhd`). The bounded XML reader
+checks direct child elements, rejects duplicate fields and conflicting
+edition suffixes in `LocalBranch`, and ignores comments. Legacy plugin
+manifests and markers are scoped to the same content directory. The host
+rejects a missing version instead of borrowing another edition's metadata.
+Pairing and resource-version checks do not establish live login acceptance.
+On 2026-12-29 the user confirmed CN independent login was
 normal. Logs from that package show CN HD independent sessions reaching UI
 Ready, and the CN saved-login record updated. Global 2026-12-23 independent
 login was not part of that confirmation.

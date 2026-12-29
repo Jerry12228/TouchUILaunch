@@ -20,7 +20,10 @@ The original refs clone is unchanged.
   storage, authentication 4.1.0/20260917 and device statistics 4.226.0. Public
   APPID/package/service/area were verified as data. Pair checks remain exact.
 - Adds the installed CN 1.6.6 launcher/bridge pair mapped to protocol 2.0.9.0.
-- Reads HD/UHD PatcherSDK ResVersion when the default FHD config has none.
+- Reads the selected edition's PatcherSDK XML with DTD processing disabled.
+  Version fallback metadata stays within the selected content directory.
+  Offline verification accepts an explicit client and distinguishes layout,
+  SDK and resource version failures for both regions.
 - Resolves CN SDK under NTELauncher instead of a stale GameLauncher.config path.
 - Separates the regional SDK root from the exact selected game executable for
   nested HD/UHD content. Uses that edition's Client working directory; rejects
@@ -37,6 +40,7 @@ The original refs clone is unchanged.
   Post-start Global failures record `communication-or-login-failed` and the
   exception type, matching the CN host. Window matching binds the visible
   `UnrealWindow` rather than the first large helper or splash window.
+  Both startup JSON files include the package's diagnostic build ID.
 - Builds a self-contained managed x64 apphost using .NET 10 and Avalonia 11.2.7.
   Assembly identity Nte.LoginHost is retained for Avalonia resource addresses.
 

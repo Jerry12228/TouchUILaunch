@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO.MemoryMappedFiles;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Nte.Login;
 
 internal sealed class ProbeEnvironment : IDisposable
@@ -178,56 +180,46 @@ internal sealed class ProbeEnvironment : IDisposable
     internal static string ResolveInstalledVersion(string gameRoot, NteRegionDefinition definition,
         string? gameExecutable = null)
     {
-        string launcher = Path.Combine(gameRoot, definition.LauncherDirectory);
-        return NteInstalledVersion.Resolve(gameRoot, definition,
-            ReadPatcherResVersion(launcher, gameRoot, gameExecutable));
+        var layout = NteGameLayout.Resolve(gameRoot, gameExecutable);
+        string relative = layout.Edition.Length == 0 ? NteRegionDefinition.PatcherSdkRelativePath
+            : Path.Combine("UserData", "Patcher", layout.Edition, "PatcherSDK");
+        string path = Path.Combine(gameRoot, definition.LauncherDirectory, relative, "config.xml");
+        string version = File.Exists(path) ? ReadPatcherResVersion(path, layout.Edition) : "";
+        // A plugin manifest or marker must belong to this content directory too.
+        return NteInstalledVersion.Resolve(layout.ContentRoot, definition, version);
     }
 
-    // HD/UHD installs keep a separate PatcherSDK config. The default FHD file can
-    // lose ResVersion after a launcher refresh, which previously blocked host startup.
-    private static string ReadPatcherResVersion(string launcher, string gameRoot, string? gameExecutable)
+    private static string ReadPatcherResVersion(string path, string edition)
     {
-        foreach (string relative in PatcherConfigCandidates(gameRoot, gameExecutable))
+        XElement config;
+        try
         {
-            string patcherPath = Path.Combine(launcher, relative, "config.xml");
-            if (!File.Exists(patcherPath)) continue;
-            string patcher = File.ReadAllText(patcherPath);
-            Match match = Regex.Match(patcher, @"<ResVersion>(\d+(?:\.\d+)+)</ResVersion>");
-            if (match.Success) return match.Groups[1].Value;
-        }
-
-        return "";
-    }
-
-    private static IEnumerable<string> PatcherConfigCandidates(string gameRoot, string? gameExecutable)
-    {
-        string preferred = NteRegionDefinition.PatcherSdkRelativePath;
-        if (!string.IsNullOrWhiteSpace(gameExecutable))
-        {
-            try
+            using XmlReader reader = XmlReader.Create(path, new XmlReaderSettings
             {
-                string content = NteGameLayout.ForExecutable(gameRoot, gameExecutable).ContentRoot;
-                string edition = Path.GetFileName(content.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                if (edition.Equals("hd", StringComparison.OrdinalIgnoreCase) ||
-                    edition.Equals("uhd", StringComparison.OrdinalIgnoreCase))
-                    preferred = "UserData/Patcher/" + edition.ToLowerInvariant() + "/PatcherSDK";
-            }
-            catch (ArgumentException)
-            {
-            }
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1024 * 1024
+            });
+            config = XElement.Load(reader);
+        }
+        catch (XmlException error)
+        {
+            throw new InvalidDataException("Invalid PatcherSDK config.xml.", error);
         }
 
-        yield return preferred;
-        foreach (string relative in new[]
+        string Field(string name)
         {
-            NteRegionDefinition.PatcherSdkRelativePath,
-            "UserData/Patcher/hd/PatcherSDK",
-            "UserData/Patcher/uhd/PatcherSDK"
-        })
-        {
-            if (!relative.Equals(preferred, StringComparison.OrdinalIgnoreCase))
-                yield return relative;
+            var fields = config.Elements(name).Take(2).ToArray();
+            if (fields.Length == 0) return "";
+            if (fields.Length != 1 || fields[0].HasElements)
+                throw new InvalidDataException("Ambiguous PatcherSDK metadata.");
+            return fields[0].Value.Trim();
         }
+
+        // Older Global installs may have a branch such as PC_160 without a suffix.
+        string branch = Field("LocalBranch");
+        string suffix = branch[(branch.LastIndexOf('_') + 1)..].ToLowerInvariant();
+        if (suffix is "fhd" or "hd" or "uhd" && suffix != (edition.Length == 0 ? "fhd" : edition))
+            throw new InvalidDataException("PatcherSDK branch disagrees with the selected client.");
+        return Field("ResVersion");
     }
 
     public object ContextEventState => new { supplied = contextEvent != null, signaled = contextEvent?.WaitOne(0) };

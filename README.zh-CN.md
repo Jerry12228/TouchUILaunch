@@ -122,7 +122,9 @@
 ```
 
 HD 安装选择 `path_to_root\hd\Client\...\HTGame.exe`，地区 SDK 可位于
-`path_to_root\NTELauncher`，启动时保留所选客户端。SDK 版本兼容性单独校验；
+`path_to_root\NTELauncher`，独立登录只读取所选画质对应的资源版本。多版本共存时可执行
+`nte-login-host\Nte.LoginHost.exe --verify-installation <安装根目录> CN --game-executable <HTGame.exe 的绝对路径>`
+离线检查所选客户端，国际服将 `CN` 换成 `Global`。
 遇到尚未验证的 SDK，可用 `--nte-official` 走官方登录，此时不带 `--nte-region`。
 国服官方模式优先使用已安装的 `NTELauncher.exe` 引导器，并在地区更新器和游戏启动器间保留中转。
 手机翻页定位不受支持时，记录原因并保留游戏原生翻页，继续初始化移动 UI。

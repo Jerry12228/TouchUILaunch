@@ -5,7 +5,7 @@ namespace Nte.Login;
 
 // The regional SDK belongs to GameRoot; the selected content may live under HD.
 // Keep that exact executable rather than substituting another installed edition.
-internal sealed record NteGameLayout(string ContentRoot, string GameExecutable)
+internal sealed record NteGameLayout(string ContentRoot, string GameExecutable, string Edition)
 {
     internal string ClientDirectory => Path.Combine(ContentRoot, "Client");
 
@@ -16,7 +16,7 @@ internal sealed record NteGameLayout(string ContentRoot, string GameExecutable)
         {
             string content = Path.Combine(root, edition);
             string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
-            if (executable.Equals(selected, StringComparison.OrdinalIgnoreCase)) return new(content, executable);
+            if (executable.Equals(selected, StringComparison.OrdinalIgnoreCase)) return new(content, executable, edition);
         }
 
         throw new ArgumentException("Selected NTE client is outside the installed Client layout.");
@@ -37,10 +37,13 @@ internal sealed record NteGameLayout(string ContentRoot, string GameExecutable)
             string content = Path.Combine(root, edition);
             string executable = Path.Combine(content, NteRegionDefinition.GameExecutableRelativePath);
             if (!File.Exists(executable)) continue;
-            if (found != null) throw new ArgumentException("Multiple NTE clients installed; specify --game-executable.");
-            found = new(content, executable);
+            if (found != null) throw new AmbiguousClientException();
+            found = new(content, executable, edition);
         }
 
         return found ?? throw new FileNotFoundException("Installed NTE client is missing.");
     }
+
+    internal sealed class AmbiguousClientException()
+        : ArgumentException("Multiple NTE clients installed. Specify --game-executable.") { }
 }
