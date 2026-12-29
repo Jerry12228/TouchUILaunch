@@ -19,7 +19,6 @@ if(NOT TOUCHUI_DIAGNOSTIC_BUILD_ID MATCHES "^[A-Za-z0-9_.-]+$")
   message(FATAL_ERROR "Diagnostic build ID must use only letters, digits, dots, underscores and hyphens")
 endif()
 option(TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION "Replace NTE navigation requests with Touch (developer experiment)" ON)
-option(TOUCHUI_NTE_NITSA_PANEL_FIX "Show the Nitsa mobile swing button and hide its PC prompt" OFF)
 
 add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/EHsc;/utf-8>")
@@ -29,7 +28,6 @@ add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/W4;/EHsc;/utf-8>")
 add_library(TouchUIHeaders INTERFACE)
 target_compile_definitions(TouchUIHeaders INTERFACE TOUCHUI_DIAGNOSTIC_BUILD_ID="${TOUCHUI_DIAGNOSTIC_BUILD_ID}")
 target_compile_definitions(TouchUIHeaders INTERFACE TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=$<BOOL:${TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION}>)
-target_compile_definitions(TouchUIHeaders INTERFACE TOUCHUI_NTE_NITSA_PANEL_FIX=$<BOOL:${TOUCHUI_NTE_NITSA_PANEL_FIX}>)
 target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}"
   "${CMAKE_CURRENT_SOURCE_DIR}/launcher/include"

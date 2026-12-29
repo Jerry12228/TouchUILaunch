@@ -6,9 +6,6 @@
 #include "nte_pager.hpp"
 #include "payload_entry.hpp"
 #include <fstream>
-#ifndef TOUCHUI_NTE_NITSA_PANEL_FIX
-#define TOUCHUI_NTE_NITSA_PANEL_FIX 0
-#endif
 
 namespace {
 HMODULE self{};
@@ -37,7 +34,7 @@ DWORD WINAPI initialize(void*) {
             log<<"Build: "<<touchui::diagnostic_build_id<<"; game PID="<<pid
                 <<"; swing_keyboard_override=off"
                 <<"; navigation_policy="<<navigation_policy_name(build_navigation_policy)
-                <<"; nitsa_panel_fix="<<TOUCHUI_NTE_NITSA_PANEL_FIX<<"\n"<<std::flush;
+                <<"; nitsa_panel_fix=1\n"<<std::flush;
             log<<"Early nearby hook buffer="<<(early_buffer.slot()?"reserved":"unavailable")<<"\n"<<std::flush;
         }
         if(activation.configured) {
@@ -72,18 +69,16 @@ DWORD WINAPI initialize(void*) {
             reinterpret_cast<LPCWSTR>(&initialize),&pinned)!=FALSE,"cannot pin callback DLL");
         Hooks hooks;
         hooks.install(*module,plan,callbacks);
-        if constexpr(TOUCHUI_NTE_NITSA_PANEL_FIX!=0) {
-            const auto hud=nitsa_hud::discover(*module,plan);
-            const auto* installed=nitsa_hud::install(*module,hud);
-            if(log.is_open())log<<"Nitsa GSkillPanel display correction installed; cloud predicate RVA=0x"<<std::hex<<hud.predicate
-                <<"; exact UI caller RVA=0x"<<hud.call<<"; panel offset=0x"<<hud.panel_offset
-                <<". Original ability/state checks retained.\n"<<std::flush;
-            if(log.is_open()) {
-                if(installed->prompt_caller)log<<"Nitsa PC swing prompt suppression installed; caller RVA=0x"
-                    <<std::hex<<hud.prompt->call<<"; canvas offset=0x"<<hud.prompt->canvas_offset<<"\n";
-                else log<<"Nitsa PC swing prompt unchanged: "<<(hud.prompt?"live refresh changed":hud.prompt_reason)<<"\n";
-                log<<std::flush;
-            }
+        const auto hud=nitsa_hud::discover(*module,plan);
+        const auto* installed=nitsa_hud::install(*module,hud);
+        if(log.is_open())log<<"Nitsa GSkillPanel display correction installed; cloud predicate RVA=0x"<<std::hex<<hud.predicate
+            <<"; exact UI caller RVA=0x"<<hud.call<<"; panel offset=0x"<<hud.panel_offset
+            <<". Original ability/state checks retained.\n"<<std::flush;
+        if(log.is_open()) {
+            if(installed->prompt_caller)log<<"Nitsa PC swing prompt suppression installed; caller RVA=0x"
+                <<std::hex<<hud.prompt->call<<"; canvas offset=0x"<<hud.prompt->canvas_offset<<"\n";
+            else log<<"Nitsa PC swing prompt unchanged: "<<(hud.prompt?"live refresh changed":hud.prompt_reason)<<"\n";
+            log<<std::flush;
         }
         if(log.is_open()) {
             try {

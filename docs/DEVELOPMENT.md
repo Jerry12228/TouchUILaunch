@@ -269,9 +269,9 @@ acceptance status and ownership details.
 From a clean, committed checkout run
 `./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison NitsaButton`.
 Use `-OutputRoot <directory>` to put build/ and dist/ outside the checkout.
-The default NitsaButton kit enables the HUD correction and normal Touch
-navigation. The optional Navigation comparison varies the setter argument
-with both HUD corrections off. The keyboard A/B experiment has retired.
+The default NitsaButton kit uses normal Touch navigation. The optional
+Navigation comparison varies only the setter argument. Both kits keep the
+Nitsa HUD correction. The keyboard A/B experiment has retired.
 
 The kit verifies each variant and archives its installer-free binaries,
 licenses, matching source and hashes. Existing outputs are rejected. The
