@@ -117,6 +117,10 @@ callers independently of the optional swing input observer. The read-only
 check derives the core mobile predicate from the owner/exec registration even
 if its entry was already detoured. Missing input metadata prints SKIP for the
 observer. The sample check requires both the button and PC prompt matches.
+For older captures without the character layout, use
+`NteCitySkillTests --sample-no-hud <RVA-layout module>`. It requires a
+successful core predicate lookup and a skipped HUD plan with a reason.
+Neither check installs hooks or demonstrates live startup.
 The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
 game fixture, checks pre-main DLL mapping, verifies outside-installation
 rejection for the new roles, and checks that qualified/excluded child paths

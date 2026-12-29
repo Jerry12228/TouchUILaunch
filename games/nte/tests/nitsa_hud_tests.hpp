@@ -205,14 +205,18 @@ inline unsigned run() {
         if(broken==5)f.put<uint8_t>(Fixture::update+11,0x22);
         if(broken==6)f.put<uintptr_t>(Fixture::table+0x870,f.base+Fixture::update);
         if(broken==7)f.put<uint8_t>(f.cloud_call-5,0x84);
-        f.finish();auto module=f.snapshot();touchui::nte::Plan core;core.mobile_predicate=Fixture::predicate;bool rejected{};
-        try{(void)nitsa_hud::discover(module,core);}catch(const std::exception&){rejected=true;}
-        check(rejected,"mismatched Nitsa owner/property/vtable/branch evidence declines the HUD correction");
+        f.finish();auto module=f.snapshot();touchui::nte::Plan core;core.mobile_predicate=Fixture::predicate;
+        std::string reason;
+        check(!nitsa_hud::discover_optional(module,core,reason)&&!reason.empty()&&!nitsa_hud::active.load(),
+            "missing or ambiguous button evidence skips both HUD changes before installation");
     }
     {
         Fixture f;const auto module=f.snapshot();touchui::nte::Plan core;core.mobile_predicate=Fixture::predicate;
-        const auto plan=nitsa_hud::discover(module,core);f.put<uint8_t>(plan.call,0x90);f.sync();bool rejected{};
-        try{nitsa_hud::install(module,plan);}catch(const std::exception&){rejected=true;}
+        std::string reason="previous failure";
+        const auto plan=nitsa_hud::discover_optional(module,core,reason);
+        check(plan&&plan->prompt&&reason.empty(),"supported HUD is always selected and clears previous discovery errors");
+        f.put<uint8_t>(plan->call,0x90);f.sync();bool rejected{};
+        try{nitsa_hud::install(module,*plan);}catch(const std::exception&){rejected=true;}
         check(rejected&&!nitsa_hud::active.load(),"a changed live UI caller rejects the HUD hook before publication");
         cloud_value=false;check(!reinterpret_cast<bool(*)()>(f.base+Fixture::cloud)(),"failed HUD publication leaves the cloud predicate unchanged");
     }

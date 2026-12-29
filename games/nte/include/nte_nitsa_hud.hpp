@@ -169,6 +169,13 @@ inline Plan discover(const ModuleImage& module,const touchui::nte::Plan& core) {
     catch(const std::exception& error){result.prompt_reason=error.what();}
     return result;
 }
+// Only snapshot discovery can decline an unsupported client. Live validation
+// and installation must still propagate failures to the launch coordinator.
+inline std::optional<Plan> discover_optional(const ModuleImage& module,const touchui::nte::Plan& core,std::string& reason) {
+    reason.clear();
+    try {return discover(module,core);}
+    catch(const std::runtime_error& error){reason=error.what();return std::nullopt;}
+}
 struct State {
     using Predicate=bool(*)();uintptr_t caller{},prompt_caller{};std::atomic<void*> original{};
     std::atomic<uint64_t> calls{},original_false{},other_calls{};

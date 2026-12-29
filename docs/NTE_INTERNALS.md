@@ -153,9 +153,12 @@ and tests the separate hint correction. The
 [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
 confirmed r5 on 2026-12-28: the HP-side L Shift icon stayed hidden, both HUD
 corrections installed, and `input_press=4` / `input_release=4` stayed paired,
-with no error or crash reported. Ordinary NTE startup installs both HUD
-paths. A missing or ambiguous button contract still fails initialization;
-a missing hint contract leaves the hint alone and keeps the button correction.
+with no error or crash reported. Ordinary NTE startup checks both HUD paths.
+Missing or ambiguous button evidence in the snapshot skips both corrections,
+logs the reason under `--log` and lets touch initialization continue. A missing
+hint contract leaves the hint alone and keeps the button correction. Once a
+button plan is selected, live validation and installation failures still fail
+startup and trigger owned-child cleanup.
 
 [HUD discovery](../games/nte/include/nte_nitsa_hud.hpp) resolves the native
 `IsCloudGame` predicate via HTOneSDKUtil. The original runs once per call.

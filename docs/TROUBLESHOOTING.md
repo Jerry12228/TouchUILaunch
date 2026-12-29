@@ -172,6 +172,11 @@ and follows regional updater handoffs. Old builds started `NTEGame.exe`
 directly and did not cover the bootstrap/update roles. Existing processes
 remain outside this ownership scope.
 
+`Nitsa HUD correction skipped` means the client did not provide a unique
+button match. Both character HUD changes are skipped and touch initialization
+continues. A separate `Nitsa PC swing prompt unchanged` message means the
+button correction was installed without changing the desktop hint.
+
 `pager allocation size was not validated` means the static phone-paging
 contract was not accepted, as reported in issue #8 for Global 1.6.4. Discovery
 failure now logs `Phone paging correction unavailable; native paging retained`

@@ -137,7 +137,7 @@ void diagnostic_tests() {
         text.find("nav_forwarded2_count=1")!=std::string::npos&&
         text.find("stopped=requested")!=std::string::npos,"diagnostic log distinguishes build, forwarded requests, navigation and original mobile result");
 }
-void sample(const std::filesystem::path& path) {
+void sample(const std::filesystem::path& path,bool expect_hud) {
     std::ifstream file(path,std::ios::binary|std::ios::ate);require(file.good(),"cannot open module sample");
     const auto size=file.tellg();require(size>0&&size<=0x40000000,"invalid module sample size");
     std::vector<uint8_t> bytes(static_cast<size_t>(size));file.seekg(0);file.read(reinterpret_cast<char*>(bytes.data()),size);require(file.good(),"truncated module sample");
@@ -158,7 +158,14 @@ void sample(const std::filesystem::path& path) {
     const auto city=city_skill::discover_optional(module,reason);
     if(city)std::cout<<"PASS: read-only swing input observer discovery; bridge=0x"<<std::hex<<city->bridge<<"; input=0x"<<city->input<<"\n";
     else std::cout<<"SKIP: swing input observer unavailable: "<<reason<<"\n";
-    const auto hud=nitsa_hud::discover(module,core);
+    const auto selected=nitsa_hud::discover_optional(module,core,reason);
+    if(!expect_hud) {
+        require(!selected&&!reason.empty()&&!nitsa_hud::active.load(),"expected unsupported HUD to be skipped");
+        std::cout<<"PASS: read-only Nitsa HUD fallback; original HUD retained: "<<reason<<"\n";
+        return;
+    }
+    require(selected.has_value(),reason);
+    const auto& hud=*selected;
     std::cout<<"PASS: Nitsa panel visibility discovery; cloud=0x"<<std::hex<<hud.predicate<<"; caller=0x"<<hud.call
         <<"; panel offset=0x"<<hud.panel_offset<<"; owner slot=0x"<<hud.owner_slot<<"\n";
     require(hud.prompt.has_value(),hud.prompt_reason);
@@ -168,8 +175,9 @@ void sample(const std::filesystem::path& path) {
 }
 int wmain(int argc,wchar_t** argv) {
     try {
-        if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2]);return 0;}
-        require(argc==1,"usage: NteCitySkillTests [--sample <RVA-layout module>]");
+        if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2],true);return 0;}
+        if(argc==3&&std::wstring_view(argv[1])==L"--sample-no-hud"){sample(argv[2],false);return 0;}
+        require(argc==1,"usage: NteCitySkillTests [--sample|--sample-no-hud <RVA-layout module>]");
         discovery_tests();callback_tests();diagnostic_tests();checks+=nitsa_hud_tests::run();
         std::cout<<"PASS: "<<checks<<" city-skill fixture checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}

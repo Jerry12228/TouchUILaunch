@@ -139,8 +139,9 @@ L Shift prompt on supported layouts and removes special keyboard handling.
 The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
 later confirmed the r5 kit on 2026-12-28: the HP-side L Shift icon stayed
 hidden, both HUD corrections installed, and swing press/release counts stayed
-paired, with no error or crash reported. Ordinary NTE startup now installs
-the same HUD correction.
+paired, with no error or crash reported. Ordinary NTE startup applies the
+same correction on supported layouts. If the button cannot be identified,
+the original character HUD stays in place and touch initialization continues.
 Paging discovery also recognizes the separate widget constructor in the CN
 1.6.6 capture. Swipes work after retrying, but the first swipe after each menu
 open still fails; that defect is deferred.
