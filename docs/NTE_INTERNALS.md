@@ -395,10 +395,11 @@ edition suffixes in `LocalBranch`, and ignores comments. Legacy plugin
 manifests and markers are scoped to the same content directory. The host
 rejects a missing version instead of borrowing another edition's metadata.
 Pairing and resource-version checks do not establish live login acceptance.
-On 2026-12-29 the user confirmed CN independent login was
-normal. Logs from that package show CN HD independent sessions reaching UI
-Ready, and the CN saved-login record updated. Global 2026-12-23 independent
-login was not part of that confirmation.
+On 2026-12-29 the user confirmed independent login on both CN 1.6.6 HD
+and Global 1.6.4 with the r3 login package. The Global run used the
+2026-12-23 SDK pair. Both sessions reached UI Ready and updated their
+regional saved-login records. Both HUD corrections installed, but neither
+session recorded a swing. The r5 reporter test covers the actual gesture.
 
 ### Verification and live acceptance
 
@@ -453,7 +454,7 @@ relay and game logs record this chain. The earlier
 | Global, official relay, international client 1.5.5 | Verified DLL mapping through both launcher stages; world HUD screenshot and user confirmation of normal touch UI/operation. | Detailed multitouch, streaming and scene transitions. |
 | Global, independent SDK host, SDK 2.0.9 | Static configuration/profile validation, real runtime initialization and user-confirmed successful login. | World/basic-touch acceptance for this specific host session was not separately itemized. |
 | Global, independent SDK host, international client 1.6.4, 2026-12-22 launcher | User confirmed the standalone host session was normal; diagnostics recorded `authenticated-identity-delivered`. | `TouchUILaunch` payload UI, world entry and basic touch for this client were not accepted in that reply. |
-| CN 1.6.6 HD, independent SDK host, 2026-12-29 | User confirmed CN independent login was normal. Package logs show independent host creation, HD game creation and UI Ready; the CN saved-login record updated. | Does not by itself itemize world entry, multitouch or streaming. Global 2026-12-23 pair live login is still unrecorded. |
+| CN 1.6.6 HD and Global 1.6.4, r3 independent SDK host, 2026-12-29 | The user confirmed both logins. Both clients reached UI Ready with the selected edition and updated their regional saved-login records. | No separate acceptance of UHD, individual gestures, streaming or the first menu swipe. |
 
 The successful CN game worker was PID 94732, created by login host PID 70900.
 Its log recorded native predicate RVA 0x8CDEC20, navigation slot RVA 0xE87F678,

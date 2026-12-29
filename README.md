@@ -109,7 +109,7 @@ Example:
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |
 | `--NTE` | Yes | Select Neverness to Everness | None |
-| `--game '<path-to-NTE-exe>'` | Yes | Specify the game executable path | String |
+| `--game '<path-to-NTE-exe>'` | Yes | Specify the executable path for the HD or UHD edition you want to launch | String |
 | `--nte-region <region>` | No | Select the NTE client region to launch | `CN` or `Global` |
 | `--nte-official` | No | Use the official launcher to start the game. Run this launcher first, then start the game from the official launcher while this launcher is waiting. | None |
 | `--nte-launcher <path-to-exe>` | No | Specify the official launcher path when it cannot be found automatically in official relay mode | String |
@@ -122,32 +122,6 @@ Examples:
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
-
-For an HD installation, select `path_to_root\hd\Client\...\HTGame.exe`.
-The regional SDK can remain in `path_to_root\NTELauncher`; the selected client
-is preserved. Independent login reads the resource version for the selected
-edition only. If multiple editions are installed, check the exact client with
-`nte-login-host\Nte.LoginHost.exe --verify-installation <root> CN --game-executable <absolute HTGame.exe>`.
-Use `Global` for the international client. This check runs offline. Use
-`--nte-official` with an unverified SDK; omit `--nte-region` in that mode.
-CN official mode selects the installed `NTELauncher.exe` bootstrap when present
-and keeps the bridge through its regional updater and game launcher.
-If phone paging discovery is unsupported, startup retains native paging and
-logs the reason. Visible UI and character skills still require in-game testing.
-CN 1.6.6 HD official-relay startup, mobile UI and basic touch were user-confirmed
-on 2026-12-23. The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
-confirmed Nitsa's independent touch button and repeated swings in the r4 test kit.
-The [r5 test kit](docs/NTE_INTERNALS.md#nitsa-swing-hud) also hides the redundant
-L Shift prompt on supported layouts and removes special keyboard handling.
-The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
-later confirmed the r5 kit on 2026-12-28: the HP-side L Shift icon stayed
-hidden, both HUD corrections installed, and swing press/release counts stayed
-paired, with no error or crash reported. Ordinary NTE startup applies the
-same correction on supported layouts. If the button cannot be identified,
-the original character HUD stays in place and touch initialization continues.
-Paging discovery also recognizes the separate widget constructor in the CN
-1.6.6 capture. Swipes work after retrying, but the first swipe after each menu
-open still fails; that defect is deferred.
 
 ### Arknights: Endfield
 
@@ -223,15 +197,13 @@ Example:
 
 ### Petit Planet known issues and acceptance
 
-- The user confirmed touch UI selection for PC 1.0.0 and improved simultaneous joystick/camera operation and dragging with Moonlight/Sunshine native touch.
 - Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
 - Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
+- The CN server intermittently kicks players out of the game. This is linked to the multitouch fix, though the exact cause is still unknown.
 
 ## TODO
 
 - Support more games
-
-One dream: to someday be capable of maintaining this project myself (an agriculture student's fantasy).
 
 ## Build
 

@@ -107,7 +107,7 @@
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
 | `--NTE` | 必要 | 指定目标游戏为异环 | 无 |
-| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径（自行选择HD或UHD） | 字符串 |
 | `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
 | `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操作为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
 | `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
@@ -121,25 +121,6 @@
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
-HD 安装选择 `path_to_root\hd\Client\...\HTGame.exe`，地区 SDK 可位于
-`path_to_root\NTELauncher`，独立登录只读取所选画质对应的资源版本。多版本共存时可执行
-`nte-login-host\Nte.LoginHost.exe --verify-installation <安装根目录> CN --game-executable <HTGame.exe 的绝对路径>`
-离线检查所选客户端，国际服将 `CN` 换成 `Global`。
-遇到尚未验证的 SDK，可用 `--nte-official` 走官方登录，此时不带 `--nte-region`。
-国服官方模式优先使用已安装的 `NTELauncher.exe` 引导器，并在地区更新器和游戏启动器间保留中转。
-手机翻页定位不受支持时，记录原因并保留游戏原生翻页，继续初始化移动 UI。
-实际界面及角色技能仍需进入游戏验证。
-2026-12-23 已由用户确认国服 1.6.6 HD 官方启动链路、UI 切换及基本触控正常；
-[#8 报告者](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
-已确认 r4 测试包的妮夏独立触控按钮可多次摆荡。
-[r5 测试包](docs/NTE_INTERNALS.md#nitsa-swing-hud) 移除了摆荡专用键盘处理，
-在支持的客户端上隐藏血条旁的 L Shift 提示。
-[#8 报告者](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
-于 2026-12-28 确认 r5 通过：血条旁 L Shift 图标已隐藏，两项修正均已安装，
-摆荡按下与松开计数成对，没有报错或崩溃。普通异环启动会在支持的客户端上应用同一套界面修正。
-如果无法可靠定位妮夏按钮，启动器会保留原有角色界面并继续初始化基础触控。
-已补充识别国服 1.6.6 的独立翻页控件构造函数；目前重试滑动可翻页，每次打开后的首次滑动
-仍失败，该问题按用户要求暂缓。
 
 ### 明日方舟：终末地
 
@@ -217,16 +198,13 @@ HD 安装选择 `path_to_root\hd\Client\...\HTGame.exe`，地区 SDK 可位于
 
 ### 星布谷地已知问题与实测范围
 
-- PC 1.0.0 的触控 UI 切换已由用户确认，Moonlight／Sunshine 原生触摸下的摇杆与视角同时操作及拖动有所改善。
 - 鼠标和触控拖动目前仍有相近程度的视角晃动，原因未定，按用户要求暂时搁置；不标记为已修复。
 - 本机触屏没有单独验收结果，最终发布包也未另行进行实机复测。详见 [0.6.0 发布说明](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md)。
+- 国服星布谷地服务器不定时踢出，原因未知，但是明确和多指触控修复有关
 
 ## TODO
 
 - 支持更多游戏
-
-一个梦想：有一天能有能力自己维护这个项目（一个农学生的幻想）
-
 
 ## 构建
 

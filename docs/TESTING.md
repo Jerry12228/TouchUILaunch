@@ -499,9 +499,10 @@ and successful UI installation. Global official-relay HUD/basic controls had
 already been confirmed by screenshot/user feedback; independent Global login
 was subsequently confirmed. These results do not imply separate acceptance of
 multitouch, streaming, scene transitions or independent Global world/touch.
-On 2026-12-29 the user confirmed CN independent login was normal. CN 1.6.6
-HD logs show independent host startup and UI Ready. Global 2026-12-23 live
-login was not part of that confirmation.
+On 2026-12-29 the user confirmed both r3 independent login tests passed on
+CN 1.6.6 HD and Global 1.6.4 (2026-12-23 SDK pair). Both sessions reached
+UI Ready and installed both HUD corrections. Neither recorded a swing.
+The separate r5 test by the issue #8 reporter covers Nitsa's swing.
 See [the live acceptance table](NTE_INTERNALS.md#accepted-live-scenarios--2026-11-27)
 for evidence and the preserved Global relay session.
 
