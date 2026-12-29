@@ -89,6 +89,26 @@ struct PagerFixture:InputFixture {
         functions.emplace_back(0x4a00,0x4a13);finish();
     }
 };
+struct SeparatePagerFixture:PagerFixture {
+    static constexpr uintptr_t control_table=0x7b80;
+    SeparatePagerFixture() {
+        // Different allocation size/member offsets from the real client, with
+        // a shared header and a separate widget constructor rather than inlining.
+        emit(0x4100,{0xb9,0x10,0x02,0,0,0xe8,0,0,0,0,0x49,0x89,0xc6,
+            0xc7,0x40,8,1,0,0,0,0x49,0x8d,0x4e,0x10,0xc7,0x40,12,1,0,0,0,
+            0x48,0x8d,0x05,0,0,0,0,0x49,0x89,0x06,0xe8,0,0,0,0,0xc3});
+        rel(0x4106,0x410a,0x4e80);rel(0x4122,0x4126,control_table);rel(0x412a,0x412e,0x4200);
+        put<uintptr_t>(control_table,base+0x4e80);put<uintptr_t>(control_table+8,base+0x4e80);
+        emit(0x4200,{0x48,0x89,0xcb,0xe8,0,0,0,0,0x48,0x8d,0x05,0,0,0,0,
+            0x66,0xc7,0x83,0x68,1,0,0,0,0,0x48,0x89,0x03,0xc3});
+        rel(0x4204,0x4208,0x4e80);rel(0x420b,0x420f,table);
+        for(auto& function:functions) {
+            if(function.first==0x4100)function.second=0x412f;
+            if(function.first==0x4200)function.second=0x421c;
+        }
+        finish();
+    }
+};
 struct ListFixture:PagerFixture {
     static constexpr uintptr_t list_table=0x7e00,list_name=0x7d00;
     ListFixture() {
@@ -128,11 +148,39 @@ void fixture_leave(uintptr_t widget,uintptr_t event) {
 }
 void pager_tests() {
     PagerFixture f;auto module=f.snapshot();auto plan=pager::discover(module);
+    std::string reason="old failure";
+    const auto optional=pager::discover_optional(module,reason);
+    check(optional&&optional->vtable==plan.vtable&&reason.empty(),"supported pager retains its validated correction plan");
+    {
+        SeparatePagerFixture separate;auto image=separate.snapshot();const auto selected=pager::discover(image);
+        check(selected.size==plan.size&&selected.vtable==plan.vtable&&selected.originals==plan.originals&&
+            selected.base_constructor==plan.base_constructor,"separate shared allocation and primary constructor retain the same validated pager ABI");
+    }
+    for(const auto corrupted:{0x4110,0x411b,0x4117,0x4128,0x421a}) {
+        SeparatePagerFixture bad;
+        bad.put<uint8_t>(corrupted,corrupted==0x421a?7:0);bad.finish();auto image=bad.snapshot();
+        rejects([&]{pager::discover(image);},"invalid shared header, widget adjustment, control vtable or primary owner rejected");
+    }
+    {
+        SeparatePagerFixture bad;
+        bad.emit(0x4129,{0xb9,0,0,0,0,0xe8,0,0,0,0,0xc3});bad.rel(0x412f,0x4133,0x4200);
+        for(auto& function:bad.functions)if(function.first==0x4100)function.second=0x4134;
+        bad.finish();auto image=bad.snapshot();
+        rejects([&]{pager::discover(image);},"constructor argument clobber is rejected even with valid shared headers and control table");
+    }
     check(plan.vtable==PagerFixture::table&&plan.size==0x200&&plan.enabled==PagerFixture::enabled&&plan.active==PagerFixture::armed&&
         plan.pressed==PagerFixture::pressed&&plan.touch==PagerFixture::touch&&plan.pointer==PagerFixture::pointer&&
         plan.delta==16&&plan.drag_flags==0x132&&plan.capture_query==0x4a00&&plan.capture_return==0x451f&&
         plan.weak_offset==0x144&&plan.start_delegate==0x30&&plan.weak_valid==0x4c00&&plan.weak_resolve==0x4c10&&plan.broadcast_start==0x4c20,
         "pager fields and table are derived from construction and touch handlers");
+    {
+        PagerFixture bad;bad.put<uint32_t>(0x4201,0);bad.finish();auto image=bad.snapshot();
+        const auto before=bad.live<uintptr_t>(PagerFixture::table+0xe8);
+        check(!pager::discover_optional(image,reason)&&reason=="NTE: pager allocation size was not validated",
+            "unsupported pager allocation degrades with the exact discovery reason");
+        check(bad.live<uintptr_t>(PagerFixture::table+0xe8)==before,
+            "skipped pager discovery leaves native callbacks unchanged");
+    }
     {
         PagerFixture bad;bad.text(PagerFixture::type_name,"OtherPagerType");bad.finish();auto image=bad.snapshot();
         rejects([&]{pager::discover(image);},"missing pager type rejected");
@@ -304,6 +352,9 @@ void window_thread_test() {
         const auto replacement=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,game_type.lpszClassName,L"",WS_POPUP|WS_VISIBLE,
             -32000,-32000,1,1,nullptr,nullptr,type.hInstance,nullptr);
         ready.set_value({window,replacement});
+        // Visible windows can exist before the owning thread pumps. Sleep does
+        // not dispatch sent messages, so the handshake must outlast this gap.
+        Sleep(6000);
         if(window){MSG message{};while(GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);}}
         if(IsWindow(replacement))DestroyWindow(replacement);
         if(IsWindow(window))DestroyWindow(window);
@@ -345,6 +396,21 @@ void window_thread_test() {
     check(records.find("# initial_window=")!=std::string::npos&&records.find("# rebind_window=")!=std::string::npos&&
         records.find("# stopped=requested")!=std::string::npos,"trace records window rebinding and an explicit termination reason");
 }
+void key_trace_tests() {
+    input_trace::State state;
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_SHIFT,0x002a0001);
+    input_trace::inspect(state,'D',nullptr,WM_KEYUP,VK_LSHIFT,static_cast<LPARAM>(0xc02a0001u));
+    input_trace::inspect(state,'Q',nullptr,WM_SYSKEYDOWN,0x57,0x00110001);
+    input_trace::inspect(state,'D',nullptr,WM_SYSKEYUP,0x57,static_cast<LPARAM>(0xc0110001u));
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_SHIFT,0x00360001);
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,VK_RSHIFT,0x00360001);
+    input_trace::inspect(state,'Q',nullptr,WM_KEYDOWN,0x41,0x001e0001);
+    input_trace::inspect(state,'Q',nullptr,WM_CHAR,0x57,0);
+    input_trace::inspect(state,'Q',nullptr,WM_INPUT,0,0);
+    check(state.count==0&&state.seen==0,"the own-window trace ignores keyboard and raw input");
+    input_trace::inspect(state,'D',nullptr,WM_LBUTTONDOWN,0,0);
+    check(state.count==1&&state.records[0].kind=='M',"pointer diagnostics remain available");
+}
 void sample(const std::filesystem::path& path) {
     std::ifstream file(path,std::ios::binary|std::ios::ate);require(file.good(),"cannot open captured module");
     const auto length=file.tellg();require(length>=4096&&length<=0x40000000,"invalid captured module size");
@@ -364,7 +430,7 @@ void sample(const std::filesystem::path& path) {
 int wmain(int argc,wchar_t** argv) {
     try {
         if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2]);return 0;}
-        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();pager_tests();list_tests();window_thread_test();
+        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();pager_tests();list_tests();key_trace_tests();window_thread_test();
         std::cout<<"PASS: "<<checks<<" NTE input configuration checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}
 }

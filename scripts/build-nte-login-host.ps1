@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([string]$DistDir = 'dist', [string]$NugetSource = '')
+param(
+    [string]$DistDir = 'dist',
+    [string]$NugetSource = '',
+    [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$DiagnosticBuildId = ('nte-login-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff'))
+)
 $ErrorActionPreference = 'Stop'
 $nativeRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $vendor = Join-Path $nativeRoot 'third_party\nte_login_host'
@@ -11,7 +15,8 @@ try {
     if ($NugetSource) { foreach ($source in $NugetSource.Split(';')) { $restore += @('--source', $source) } }
     & dotnet @restore
     if ($LASTEXITCODE) { throw 'NTE login host package restore failed' }
-    & dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -o (Join-Path $dist 'nte-login-host')
+    & dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -o (Join-Path $dist 'nte-login-host') `
+        "-p:InformationalVersion=$DiagnosticBuildId" -p:IncludeSourceRevisionInInformationalVersion=false
     if ($LASTEXITCODE) { throw 'NTE login host build failed' }
 } finally { Pop-Location }
 New-Item -ItemType Directory -Path (Join-Path $dist 'licenses\nte_login_host') -Force | Out-Null

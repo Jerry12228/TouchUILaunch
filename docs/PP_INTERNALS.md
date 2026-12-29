@@ -228,6 +228,10 @@ show similar wobble and explicitly deferred further investigation. Preserve
 this as the current baseline; do not classify the residual issue as proven
 touch-specific or as evidence that control-mode switching failed.
 
+The maintainer also reports that the CN server intermittently kicks players
+out of the game with the multitouch fix. The exact cause remains unknown.
+There is no verified workaround for these disconnects or the camera wobble.
+
 ### Input provenance audit and diagnostic build — 2026-12-05
 
 The accepted preview does **not** establish whether the fingers reached the UI

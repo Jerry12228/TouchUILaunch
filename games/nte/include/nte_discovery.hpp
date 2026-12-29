@@ -63,9 +63,9 @@ struct Registrations {
     std::vector<Registration> native;
     std::map<std::string,std::vector<uintptr_t>> constructors;
 };
-inline Registrations registrations(const ModuleImage& module) {
+inline Registrations registrations(const ModuleImage& module,const std::set<std::string>& wanted=
+    {"IsMobileCloudGameOperation","IsMobilePlatform","VehicleIsMobilePlatform","InputTypePin"}) {
     const auto& image=module.image();
-    const std::set<std::string> wanted={"IsMobileCloudGameOperation","IsMobilePlatform","VehicleIsMobilePlatform","InputTypePin"};
     std::map<uint64_t,std::string> strings;
     for(const auto& s:image.sections)if(!s.code()&&(s.flags&IMAGE_SCN_MEM_READ)) {
         auto bytes=image.view(s.rva,s.size);

@@ -107,7 +107,7 @@
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
 | `--NTE` | 必要 | 指定目标游戏为异环 | 无 |
-| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径（自行选择HD或UHD） | 字符串 |
 | `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
 | `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操作为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
 | `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
@@ -120,6 +120,7 @@
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
+
 
 ### 明日方舟：终末地
 
@@ -197,16 +198,13 @@
 
 ### 星布谷地已知问题与实测范围
 
-- PC 1.0.0 的触控 UI 切换已由用户确认，Moonlight／Sunshine 原生触摸下的摇杆与视角同时操作及拖动有所改善。
 - 鼠标和触控拖动目前仍有相近程度的视角晃动，原因未定，按用户要求暂时搁置；不标记为已修复。
 - 本机触屏没有单独验收结果，最终发布包也未另行进行实机复测。详见 [0.6.0 发布说明](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md)。
+- 国服星布谷地服务器不定时踢出，原因未知，但是明确和多指触控修复有关
 
 ## TODO
 
 - 支持更多游戏
-
-一个梦想：有一天能有能力自己维护这个项目（一个农学生的幻想）
-
 
 ## 构建
 

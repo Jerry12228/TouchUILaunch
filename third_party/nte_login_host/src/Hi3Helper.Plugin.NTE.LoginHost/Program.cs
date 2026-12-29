@@ -10,7 +10,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args is ["--verify-integration"]) return IntegrationVerification.Run();
-        if (args is ["--verify-installation", var root, var region]) return IntegrationVerification.VerifyInstallation(root, region);
+        if (args is ["--verify-installation", ..]) return IntegrationVerification.VerifyInstallation(args, Console.Out, Console.Error);
         if (args is ["--verify-owned-child", var executable, var folder, var report])
             return IntegrationVerification.OwnedChild(executable, folder, report);
         // Browser callbacks only forward to the already running host. They do

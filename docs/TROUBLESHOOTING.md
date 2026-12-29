@@ -154,12 +154,50 @@ phase and failure keys, not account files. `sdk-environment-acknowledged`,
 Use `--nte-official` for the official relay while an SDK profile is unverified
 or unsupported. There is no automatic fallback to a different login route.
 
+`Selected NTE region's installed SDK files are missing` at argument validation
+precedes game creation. Older builds incorrectly looked under `hd/NTELauncher`
+for `hd/Client` installations. The current layout plan keeps the SDK root and
+selected client executable separate. A later `CnUnsupportedSdk` is a distinct
+SDK profile rejection for an unknown launcher/bridge pair. Check the selected
+client with `--verify-installation <root> CN|Global --game-executable <absolute HTGame.exe>`.
+For resource version failures, inspect `config.xml` under the corresponding
+`UserData/Patcher/hd/PatcherSDK`, `UserData/Patcher/uhd/PatcherSDK` or default
+`UserData/Patcher/PatcherSDK` directory. Check the branch and a single valid
+`ResVersion` for that edition. Use `--NTE --nte-official --game <selected HTGame.exe> --log`,
+omitting `--nte-region`, only when testing the official login route.
+
+`No game launch observed from owned NTE launcher within 5 min` means the relay
+never transferred the selected game's creation handle; it does not establish
+that no game ran outside the instrumented chain. Compare the controller's
+`NTE official launcher` path and the bridge's own image with each new child's
+path/classification. CN starts from its installed `NTELauncher.exe` when present
+and follows regional updater handoffs. Old builds started `NTEGame.exe`
+directly and did not cover the bootstrap/update roles. Existing processes
+remain outside this ownership scope.
+
+`Nitsa HUD correction skipped` means the client did not provide a unique
+button match. Both character HUD changes are skipped and touch initialization
+continues. A separate `Nitsa PC swing prompt unchanged` message means the
+button correction was installed without changing the desktop hint.
+
+`pager allocation size was not validated` means the static phone-paging
+contract was not accepted, as reported in issue #8 for Global 1.6.4. Discovery
+failure now logs `Phone paging correction unavailable; native paging retained`
+and permits mobile UI initialization to finish. No pager hooks are installed
+in that case. A failure during actual pager installation remains fatal.
+
 `native bool prologue is unsupported` occurs after DLL mapping, during UI
 discovery. Its RVA and bounded `entry` bytes identify an unrecognized native
 entry, not an injection failure. Current support handles the observed Global
 stack-only entry and CN saved-RBX frame via different publication methods;
 other forms remain rejected. Restart with an adapted build; do not reinject or
 skip the entry validation in an already running game.
+
+`window-thread touch configuration did not complete` means the payload found
+an Unreal window and finished static discovery, but the owning thread did not
+run the configuration hook within 30 seconds. The same log line now records
+`sent`, `hung` and `win32`. This is a startup handshake failure, not an SDK
+pairing rejection. UI Ready is still required before login or touch acceptance.
 
 The direct loader verifies the full module path. Its thread exit value truncates
 a module handle and can contain a termination status, so nonzero never proves

@@ -37,6 +37,13 @@ int fixture(int argc,wchar_t** argv) {
         check(WaitForSingleObject(child.info.hProcess,20000)==WAIT_OBJECT_0,"middle launcher completes");
         DWORD exit{};check(GetExitCodeProcess(child.info.hProcess,&exit)&&exit==0,"middle launcher result");return 0;
     }
+    if(mode==L"cn-chain"&&(name==L"NTELauncher.exe"||name==L"NTEUpdate.exe")) {
+        check(GetModuleHandleW(payload_filename)!=nullptr,"CN bootstrap and updater receive the bridge before main");
+        const auto next=name==L"NTELauncher.exe"?L"NTEUpdate.exe":L"NTEGame.exe";
+        game::Child child;child.start(folder/next,false,L"--fixture cn-chain "+quote(folder)+L" "+quote(report));
+        check(WaitForSingleObject(child.info.hProcess,20000)==WAIT_OBJECT_0,"CN bridge child completes");
+        DWORD exit{};check(GetExitCodeProcess(child.info.hProcess,&exit)&&exit==0,"CN bridge child assertions");return 0;
+    }
     const bool unrelated=mode==L"unrelated";
     const bool missing=mode==L"missing";
     const auto exe=folder/(unrelated?L"Other.exe":missing?L"Missing.exe":L"HTGame.exe");
@@ -72,11 +79,12 @@ void run(const fs::path& managed_host={}) {
     const auto folder=directory/(L"nte relay fixture 中文 "+std::to_wstring(GetCurrentProcessId()));
     check(fs::create_directory(folder),"exclusive fixture directory");
     struct Cleanup {fs::path path;~Cleanup(){std::error_code error;fs::remove_all(path,error);}} cleanup{folder};
-    for(const auto name:{L"NTEGlobalLauncher.exe",L"NTEGlobalGame.exe",L"HTGame.exe",L"Other.exe"})fs::copy_file(own,folder/name);
+    for(const auto name:{L"NTEGlobalLauncher.exe",L"NTEGlobalGame.exe",L"NTELauncher.exe",L"NTEUpdate.exe",L"NTEGame.exe",L"HTGame.exe",L"Other.exe"})
+        fs::copy_file(own,folder/name);
     fs::create_directory(folder/L"NTEGlobal");
     fs::copy_file(directory/L"LoaderSuccessFixture.dll",folder/L"NTEGlobal"/L"WPGameClientSDK_64.dll");
     check(sdk_for(folder/L"HTGame.exe")==folder/L"NTEGlobal"/L"WPGameClientSDK_64.dll","discover installed SDK without launching official software");
-    for(const auto mode:{L"nested",L"normal",L"unrelated",L"reject",L"missing",L"inactive"}) {
+    for(const auto mode:{L"nested",L"cn-chain",L"normal",L"unrelated",L"reject",L"missing",L"inactive"}) {
         const auto report=folder/(std::wstring(mode)+L".txt");
         const auto key=L"Local\\NteRelayTests."+std::to_wstring(GetCurrentProcessId())+L"."+mode;
         relay::Session session(key,true);
@@ -84,9 +92,11 @@ void run(const fs::path& managed_host={}) {
         relay::copy(session.mapping->root,folder.wstring());
         relay::copy(session.mapping->payload,(directory/payload_filename).wstring());
         InterlockedExchange(&session.mapping->active,1);
+        const auto mode_view=std::wstring_view(mode);
+        session.mapping->logging=mode_view==L"cn-chain"||mode_view==L"unrelated";
         Handle job(CreateJobObjectW(nullptr,nullptr));check(job.value!=nullptr,"owned fixture job");
         struct StopJob {HANDLE job;~StopJob(){TerminateJobObject(job,2);}} stop{job};
-        game::Child child;child.start(folder/L"NTEGlobalLauncher.exe",true,
+        game::Child child;child.start(folder/(mode_view==L"cn-chain"?L"NTELauncher.exe":L"NTEGlobalLauncher.exe"),true,
             L"--fixture "+std::wstring(mode)+L" "+quote(folder)+L" "+quote(report));
         check(AssignProcessToJobObject(job,child.info.hProcess)!=FALSE,"fixture descendants tracked");
         relay::Startup startup(child.info.dwProcessId,session,relay::Role::Bridge);
@@ -99,20 +109,31 @@ void run(const fs::path& managed_host={}) {
         DWORD exit{};check(GetExitCodeProcess(child.info.hProcess,&exit)&&exit==0,"owned bridge fixture passes child assertions");
         check(fs::exists(report),"fixture outcome report");
         if(std::wstring_view(mode)==L"reject")check(relay::read(session.mapping->state)==relay::Failed,"load rejection reaches controller");
-        else if(std::wstring_view(mode)==L"nested"||std::wstring_view(mode)==L"normal")check(relay::read(session.mapping->game_pid)!=0,"launcher propagated game identity");
+        else if(mode_view==L"nested"||mode_view==L"normal"||mode_view==L"cn-chain")check(relay::read(session.mapping->game_pid)!=0,"launcher propagated game identity");
         else check(relay::read(session.mapping->state)==relay::Waiting,"unrelated, missing and inactive children do not activate UI");
         JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
         check(QueryInformationJobObject(job,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)&&
             accounting.ActiveProcesses==0,"no owned fixture descendants leaked");
         Handle game_handle(reinterpret_cast<HANDLE>(InterlockedExchange64(&session.mapping->game_handle,0)));
-        if(std::wstring_view(mode)==L"nested"||std::wstring_view(mode)==L"normal")
+        if(mode_view==L"nested"||mode_view==L"normal"||mode_view==L"cn-chain")
             check(game_handle.value&&WaitForSingleObject(game_handle,0)==WAIT_OBJECT_0,"controller receives observation handle from owned game creation");
+        if(session.mapping->logging) {
+            std::ifstream file(directory/L"logs"/(L"nte-relay-"+std::to_wstring(child.info.dwProcessId)+L".log"));
+            const std::string messages((std::istreambuf_iterator<char>(file)),{});
+            check(messages.find(mode_view==L"cn-chain"?" role=launcher path=":" role=excluded path=")!=std::string::npos,
+                "diagnostics identify both qualifying and excluded new child paths");
+            check(messages.find("--fixture")==std::string::npos,"relay diagnostics omit child command lines");
+        }
         std::wcout<<L"PASS: relay scenario "<<mode<<L"\n";
     }
     auto config=relay::Shared{};relay::copy(config.root,folder.wstring());relay::copy(config.game,(folder/L"HTGame.exe").wstring());
     check(!relay::classify(config,folder.parent_path()/L"NTEGlobalGame.exe"),"launcher outside installation rejected");
     check(!relay::classify(config,folder/L"other"/L"HTGame.exe"),"different game path rejected");
     check(!relay::classify(config,folder/L"Browser.exe"),"unrelated official helper excluded");
+    for(const auto name:{L"NTELauncher.exe",L"NTEUpdate.exe",L"NTEGlobalUpdate.exe"}) {
+        check(relay::classify(config,folder/name)==relay::Role::Bridge,"known regional bootstrap/updater qualifies inside installation");
+        check(!relay::classify(config,folder.parent_path()/name),"regional bootstrap/updater outside installation is excluded");
+    }
     relay::copy(config.login_host,(folder.parent_path()/L"Nte.LoginHost.exe").wstring());
     check(relay::classify(config,config.login_host)==relay::Role::Bridge,"explicit SDK host outside installation accepted");
     check(!relay::classify(config,folder/L"Nte.LoginHost.exe"),"same host filename at different path rejected");
@@ -124,6 +145,10 @@ void run(const fs::path& managed_host={}) {
         fs::copy_file(own,client);fs::copy_file(own,launcher);
         check(relay::same_path(launcher_for(client),launcher),"official mode locates installed regional launcher");
         check(relay::same_path(installation_root(client,launcher),root),"regional official launcher shares exact installation root");
+        if(std::wstring_view(region)==L"CN") {
+            fs::copy_file(own,root/L"NTELauncher.exe");
+            check(relay::same_path(launcher_for(client),root/L"NTELauncher.exe"),"CN discovers the official bootstrap before the game launcher");
+        }
     }
     {
         const auto client=folder/L"Client/WindowsNoEditor/HT/Binaries/Win64/HTGame.exe";
@@ -133,6 +158,7 @@ void run(const fs::path& managed_host={}) {
         fs::copy_file(own,package/L"nte-login-host/Nte.LoginHost.exe");
         const auto plan=login_host_for(client,package);
         check(plan.region==L"Global"&&relay::same_path(plan.root,folder),"global installed layout auto-detected");
+        check(relay::same_path(plan.game,client),"legacy client path is retained by the login plan");
         check(plan.arguments(L"-example=\"a b\"").find(L"--game-arguments")!=std::wstring::npos,"SDK host receives safely quoted game extras");
         fs::create_directory(folder/L"NTELauncher");fs::copy_file(own,folder/L"NTELauncher/NTEGame.exe");
         fs::copy_file(directory/L"LoaderSuccessFixture.dll",folder/L"NTELauncher/WPGameClientSDK_64.dll");
@@ -141,6 +167,23 @@ void run(const fs::path& managed_host={}) {
         check(login_host_for(client,package,L"CN").region==L"CN","CN explicitly selected without starting vendor software");
         rejected=false;try{login_host_for(client,package,L"invalid");}catch(const std::exception&){rejected=true;}
         check(rejected,"unknown direct login region rejected");
+        for(const auto edition:{L"hd",L"uhd"}) {
+            const auto selected=folder/edition/L"Client/WindowsNoEditor/HT/Binaries/Win64/HTGame.exe";
+            fs::create_directories(selected.parent_path());fs::copy_file(own,selected);
+            const auto nested=login_host_for(selected,package,L"CN");
+            check(relay::same_path(nested.root,folder)&&relay::same_path(nested.game,selected),
+                "nested content uses the parent SDK without changing the selected edition");
+            check(nested.arguments(L"").find(elevation::parameters({L"--game-executable",selected.wstring()}))!=std::wstring::npos,
+                "exact selected client path is safely forwarded to the managed host");
+            check(relay::same_path(launcher_for(selected),folder/L"NTEGlobalLauncher.exe"),
+                "official ancestor discovery accepts nested content");
+            rejected=false;try{login_host_for(selected,package);}catch(const std::exception&){rejected=true;}
+            check(rejected,"nested content preserves ambiguous region rejection");
+        }
+        const auto other=folder/L"unrelated/Client/WindowsNoEditor/HT/Binaries/Win64/HTGame.exe";
+        fs::create_directories(other.parent_path());fs::copy_file(own,other);
+        rejected=false;try{login_host_for(other,package,L"CN");}catch(const std::exception&){rejected=true;}
+        check(rejected,"unrecognized content directory does not borrow an ancestor SDK");
     }
     if(!managed_host.empty()) {
         relay::Session session(L"Local\\NteRelayTests.Managed."+std::to_wstring(GetCurrentProcessId()),true);
@@ -199,6 +242,16 @@ void run(const fs::path& managed_host={}) {
 }
 int wmain(int argc,wchar_t** argv) {
     try {
+        if(argc==3&&std::wstring_view(argv[1])==L"--official-plan") {
+            const auto game=fs::absolute(argv[2]),launcher=launcher_for(game);
+            std::wcout<<L"PASS: read-only official plan; launcher="<<launcher
+                <<L"; installation root="<<installation_root(game,launcher)<<L"\n";return 0;
+        }
+        if(argc==5&&std::wstring_view(argv[1])==L"--plan") {
+            const auto plan=login_host_for(fs::absolute(argv[2]),fs::absolute(argv[3]),argv[4]);
+            std::wcout<<L"PASS: read-only login plan; SDK root="<<plan.root<<L"; selected game="<<plan.game
+                <<L"; region="<<plan.region<<L"\n";return 0;
+        }
         for(int i=1;i<argc;++i)if(std::wstring_view(argv[i])==L"--fixture") {
             if(i!=1) {
                 check(i==4&&std::wstring_view(argv[1])==L"/Game/LoginAndCreate/Map/Updater/Updater_P"&&

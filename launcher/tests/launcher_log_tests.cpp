@@ -33,6 +33,7 @@ void test() {
                   "phase and error flushed before shutdown");
             check(text.find("resolver stdout marker")!=std::string::npos&&text.find("resolver stderr marker")!=std::string::npos,"stdout and stderr both persisted");
             check(text.find(launcher_log::utf8(log.wstring()))!=std::string::npos,"log path encoded as UTF-8");
+            check(text.find(std::string("Build: ")+touchui::diagnostic_build_id)!=std::string::npos,"diagnostic build identity persisted");
         }
         check(std::cout.rdbuf()==console.output.rdbuf()&&std::cerr.rdbuf()==console.error.rdbuf(),"stream buffers restored on exit");
         check(console.error.str().find("ERROR:")!=std::string::npos,"error remains visible to CLI consumers");

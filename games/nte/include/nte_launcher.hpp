@@ -1,4 +1,5 @@
 #pragma once
+#include "nte_navigation_policy.hpp"
 #include "nte_relay.hpp"
 #include "game.hpp"
 #include "nte_startup.hpp"
@@ -11,15 +12,15 @@ inline std::filesystem::path launcher_for(const std::filesystem::path& game,cons
     auto launcher=requested;
     if(launcher.empty()) {
         for(auto folder=game.parent_path();folder!=folder.root_path();folder=folder.parent_path()) {
-            for(const auto name:{L"NTEGlobalLauncher.exe",L"NTEGlobalGame.exe",L"NTEGame.exe",
-                L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTEGame.exe"}) {
+            for(const auto name:{L"NTEGlobalLauncher.exe",L"NTELauncher.exe",L"NTEGlobalGame.exe",L"NTEGame.exe",
+                L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTELauncher.exe",L"NTELauncher/NTEGame.exe"}) {
                 if(std::filesystem::is_regular_file(folder/name)){launcher=folder/name;break;}
             }
             if(!launcher.empty())break;
         }
     }
     loader::require(!launcher.empty()&&std::filesystem::is_regular_file(launcher)&&relay::launcher_name(launcher),
-        "Official NTE launcher not found; specify --nte-launcher <NTEGlobalLauncher.exe or NTEGlobalGame.exe>");
+        "Official NTE launcher not found; specify --nte-launcher <NTELauncher.exe, NTEGlobalLauncher.exe or regional game launcher>");
     // Validate before UAC. No executing the file to discover its architecture.
     std::ifstream file(launcher,std::ios::binary);IMAGE_DOS_HEADER dos{};IMAGE_NT_HEADERS64 nt{};
     file.read(reinterpret_cast<char*>(&dos),sizeof(dos));
@@ -105,7 +106,9 @@ inline void launch_mobile(const std::filesystem::path& game_path,const std::file
             limits.BasicLimitInformation.LimitFlags=0;
             loader::require(SetInformationJobObject(job.handle,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=FALSE,
                 "Cannot release owned NTE launch cleanup after successful initialization");
-            stage("NTE: mobile predicates installed; navigation requests Touch (experimental)");
+            stage(build_navigation_policy==NavigationPolicy::ForceTouch?
+                "NTE: mobile predicates installed; navigation requests Touch (experimental)":
+                "NTE: mobile predicates installed; navigation preserves game requests (experimental)");
             if(host)stage("NTE: SDK login host remains active; UI Ready does not confirm login or world entry");
             job.released=true;child.release();return;
         }

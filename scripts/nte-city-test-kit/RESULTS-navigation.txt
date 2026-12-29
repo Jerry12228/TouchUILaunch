@@ -1,0 +1,24 @@
+Build ID (copy from BUILD-ID.txt):
+Server / game version / HD or UHD / touch source:
+Resolution / Windows scaling / time zone:
+Third-party components (keep the same for both variants):
+
+Startup / mobile layout / new errors:
+Keyboard-only phase, before touching the screen (local time):
+F1 / B / ESC / Enter hints visible:
+Normal-character W / Left Shift:
+Nitsa independent circle button below aiming icon, on the ground:
+Nitsa button/icon after jumping:
+
+After touching the screen (local time):
+Keyboard hints changed / flickered:
+Independent swing circle appeared / brightened / stayed absent:
+Touch independent swing button press / hold / release and result:
+HP-side L Shift prompt (separate from independent button):
+Touch joystick and W movement / swing steering:
+Landing / switching characters / reopening HUD:
+Other movement / evade / camera / menu touch regressions:
+Screenshot or video names and local times:
+
+Return each variant's Collect-Logs ZIP for success or failure.
+The first swipe after reopening ESC remains a known, deferred issue.

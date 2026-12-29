@@ -1,4 +1,5 @@
 #include "nte_relay.hpp"
+#include "build_identity.hpp"
 #include "MinHook.h"
 #include <fstream>
 #include <mutex>
@@ -12,7 +13,7 @@ std::ofstream log;
 std::mutex log_mutex;
 void record(const std::string& message) {
     std::lock_guard lock(log_mutex);
-    if(log.is_open())log<<message<<"\n"<<std::flush;
+    if(log.is_open())log<<"tick="<<GetTickCount64()<<" "<<message<<"\n"<<std::flush;
 }
 BOOL WINAPI create_process(LPCWSTR application,LPWSTR command,LPSECURITY_ATTRIBUTES process_attributes,
     LPSECURITY_ATTRIBUTES thread_attributes,BOOL inherit,DWORD flags,LPVOID environment,LPCWSTR directory,
@@ -27,12 +28,16 @@ BOOL WINAPI create_process(LPCWSTR application,LPWSTR command,LPSECURITY_ATTRIBU
     try {
         const auto path=image_path(information->hProcess);
         const auto role=classify(session->mapping.data(),path);
+        if(session->mapping->logging) {
+            const auto utf8=path.u8string();
+            record("New owned child PID="+std::to_string(information->dwProcessId)+
+                (role?*role==Role::Game?" role=game":" role=launcher":" role=excluded")+
+                " path="+std::string(reinterpret_cast<const char*>(utf8.data()),utf8.size()));
+        }
         if(role) {
             loader::require(session->alive(),"NTE relay session ended during child creation");
             if(*role==Role::Game)loader::require(InterlockedCompareExchange(&session->mapping->game_pid,
                 static_cast<LONG>(information->dwProcessId),0)==0,"NTE relay already owns a game launch");
-            record("New owned child PID="+std::to_string(information->dwProcessId)+
-                (*role==Role::Game?" role=game":" role=launcher"));
             Startup context(information->dwProcessId,*session,*role);
             context.load(information->hProcess,session->mapping->payload);
             record("Verified DLL mapping and startup handshake for PID="+std::to_string(information->dwProcessId));
@@ -64,6 +69,7 @@ void install(HMODULE self,std::unique_ptr<Session> context) {
         std::filesystem::create_directories(folder);
         log.open(folder/(L"nte-relay-"+std::to_wstring(GetCurrentProcessId())+L".log"),std::ios::app);
         loader::require(log.good(),"Cannot create NTE relay log");
+        record(std::string("Build: ")+touchui::diagnostic_build_id+"; relay PID="+std::to_string(GetCurrentProcessId()));
     }
     HMODULE pinned{};
     loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
@@ -73,7 +79,9 @@ void install(HMODULE self,std::unique_ptr<Session> context) {
     loader::require(target&&MH_CreateHook(reinterpret_cast<void*>(target),reinterpret_cast<void*>(&create_process),
         reinterpret_cast<void**>(&original))==MH_OK,"Cannot prepare CreateProcessW trampoline");
     loader::require(MH_EnableHook(reinterpret_cast<void*>(target))==MH_OK,"Cannot enable NTE process hook");
-    record("CreateProcessW relay ready; only new children with configured paths qualify");
+    const auto utf8=image_path(GetCurrentProcess()).u8string();
+    record("CreateProcessW relay ready; image="+std::string(reinterpret_cast<const char*>(utf8.data()),utf8.size())+
+        "; only new children with configured paths qualify");
 }
 }
 Activation activate(HMODULE self,GamePreparation prepare_game,void* preparation_context) {

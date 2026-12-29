@@ -111,6 +111,7 @@ public:
     void install(const ModuleImage& module,const Plan& plan,const Callbacks& callbacks) {
         require(!attempted_,"hook installation may only be attempted once");attempted_=true;
         const auto base=module.base;
+        const bool detour=plan.native_patch==NativePatch::SavedRegisterDetour;
         const std::array<const Function*,3> functions={&plan.cloud,&plan.util_mobile,&plan.navigation_mobile};
         const auto unchanged=[&](uintptr_t rva,size_t size) {
             std::vector<uint8_t> now(size);
@@ -136,7 +137,7 @@ public:
         auto* at=reinterpret_cast<void*>(base+plan.mobile_predicate);
         bool detour_prepared{},detour_attempted{};MEMORY_BASIC_INFORMATION native_page{};
         try {
-            if(plan.native_patch==NativePatch::SavedRegisterDetour) {
+            if(detour) {
                 require(VirtualQuery(at,&native_page,sizeof(native_page))==sizeof(native_page),"cannot query native bool page");
                 const auto initialized=MH_Initialize();
                 require(initialized==MH_OK||initialized==MH_ERROR_ALREADY_INITIALIZED,"cannot initialize native predicate detour");
@@ -147,7 +148,7 @@ public:
                 detour_prepared=true;
             }
             for(auto& p:pointers_)exchange(p,false);
-            if(plan.native_patch==NativePatch::SavedRegisterDetour) {
+            if(detour) {
                 unchanged(plan.mobile_predicate,16);
                 // MinHook relocates complete instructions and adjusts suspended
                 // callers' RIPs. A two-byte PUSH cannot use our four-byte CAS.

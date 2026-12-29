@@ -109,7 +109,7 @@ Example:
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |
 | `--NTE` | Yes | Select Neverness to Everness | None |
-| `--game '<path-to-NTE-exe>'` | Yes | Specify the game executable path | String |
+| `--game '<path-to-NTE-exe>'` | Yes | Specify the executable path for the HD or UHD edition you want to launch | String |
 | `--nte-region <region>` | No | Select the NTE client region to launch | `CN` or `Global` |
 | `--nte-official` | No | Use the official launcher to start the game. Run this launcher first, then start the game from the official launcher while this launcher is waiting. | None |
 | `--nte-launcher <path-to-exe>` | No | Specify the official launcher path when it cannot be found automatically in official relay mode | String |
@@ -197,15 +197,13 @@ Example:
 
 ### Petit Planet known issues and acceptance
 
-- The user confirmed touch UI selection for PC 1.0.0 and improved simultaneous joystick/camera operation and dragging with Moonlight/Sunshine native touch.
 - Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
 - Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
+- The CN server intermittently kicks players out of the game. This is linked to the multitouch fix, though the exact cause is still unknown.
 
 ## TODO
 
 - Support more games
-
-One dream: to someday be capable of maintaining this project myself (an agriculture student's fantasy).
 
 ## Build
 

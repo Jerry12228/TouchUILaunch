@@ -3,6 +3,7 @@
 #include "nte_input_trace.hpp"
 #include "MinHook.h"
 #include <intrin.h>
+#include <optional>
 
 namespace touchui::nte::pager {
 // Preserve native event arguments and reply buffers. The paging correction
@@ -26,6 +27,56 @@ inline std::vector<dx::Ins> body(const ModuleImage& module,uintptr_t at,size_t l
     }
     return result;
 }
+struct SeparateConstruction {int32_t size{};uintptr_t constructor{};};
+inline std::optional<SeparateConstruction> separate_construction(const ModuleImage& module,const std::vector<dx::Ins>& helper) {
+    const auto& image=module.image();size_t allocation{};
+    while(allocation<helper.size()&&!helper[allocation].call())++allocation;
+    if(!allocation||allocation==helper.size())return {};
+    const auto& size=helper[allocation-1];
+    if(size.h.opcode!=0xb9||size.h.rex_w||size.h.p_66||size.h.rex_b||size.imm()<=32||size.imm()>=0x4000)return {};
+    std::set<int> owners={0};bool strong{},weak{},object_argument{},control_table{};
+    for(size_t i=allocation+1;i<helper.size();++i) {
+        const auto& ins=helper[i];
+        if(ins.call()) {
+            const auto target=ins.relative(image);
+            if(strong&&weak&&object_argument&&control_table&&module.code(target)&&module.function_start(target)==target)
+                return SeparateConstruction{static_cast<int32_t>(size.imm())-16,target};
+            return {};
+        }
+        if(object_argument) {
+            const bool header_write=ins.h.opcode==0xc7&&ins.h.modrm_reg==0&&owners.contains(ins.base())&&
+                ins.index()==dx::none&&(ins.disp()==8||ins.disp()==12)&&ins.imm()==1;
+            const bool table_address=ins.h.opcode==0x8d&&ins.base()==dx::rip&&ins.reg()!=1;
+            const bool table_write=ins.mov_store()&&owners.contains(ins.base())&&ins.index()==dx::none&&ins.disp()==0;
+            if(!header_write&&!table_address&&!table_write&&!ins.nop())return {};
+        }
+        if(ins.h.opcode==0xc7&&!ins.h.rex_w&&!ins.h.p_66&&ins.h.modrm_reg==0&&ins.imm()==1&&
+            owners.contains(ins.base())&&ins.index()==dx::none) {
+            strong|=ins.disp()==8;weak|=ins.disp()==12;
+        }
+        for(int destination=0;destination<16;++destination)for(int source=0;source<16;++source)if(ins.mov(destination,source,true)) {
+            const bool owned=owners.contains(source);
+            owners.erase(destination);if(owned)owners.insert(destination);
+            if(destination==1)object_argument=false;
+        }
+        if(ins.h.opcode==0x8d) {
+            if(ins.reg()==1)object_argument=ins.h.rex_w&&owners.contains(ins.base())&&ins.index()==dx::none&&ins.disp()==16;
+            owners.erase(ins.reg());
+            if(ins.base()==dx::rip&&i+1<helper.size()) {
+                const auto address=ins.storage(image);
+                const auto& store=helper[i+1];
+                if(module.data(address,16)&&!(image.section(address,16)->flags&IMAGE_SCN_MEM_WRITE)&&
+                    store.mov_store()&&store.reg()==ins.reg()&&owners.contains(store.base())&&store.index()==dx::none&&store.disp()==0)
+                    control_table=true;
+            }
+        }
+        if((ins.h.opcode>=0xb8&&ins.h.opcode<=0xbf)||ins.zero(ins.reg())) {
+            const auto destination=ins.h.opcode>=0xb8&&ins.h.opcode<=0xbf?int(ins.h.opcode-0xb8+8*ins.h.rex_b):ins.reg();
+            owners.erase(destination);if(destination==1)object_argument=false;
+        }
+    }
+    return {};
+}
 inline Plan discover(const ModuleImage& module) {
     const auto& image=module.image();std::set<uintptr_t> names;
     constexpr std::string_view name="SHTPageScrollBox";
@@ -48,16 +99,31 @@ inline Plan discover(const ModuleImage& module) {
     const auto helper=body(module,make_shared,128);uintptr_t allocate{};
     for(const auto& ins:helper)if(ins.call()){allocate=ins.relative(image);break;}
     require(module.code(allocate),"pager allocator is unavailable");
-    const auto constructor=body(module,allocate,256);Plan plan;std::set<uintptr_t> tables;
+    const auto separate=separate_construction(module,helper);
+    const auto constructor=body(module,separate?separate->constructor:allocate,256);Plan plan;std::set<uintptr_t> tables;
+    if(separate)plan.size=separate->size;
+    std::set<int> self={1};
     for(size_t i=0;i<constructor.size();++i) {
         const auto& ins=constructor[i];
-        if(ins.call())plan.base_constructor=ins.relative(image);
-        if(ins.h.opcode==0xb9&&!ins.h.rex_w&&ins.imm()>32&&ins.imm()<0x4000)plan.size=static_cast<int32_t>(ins.imm())-16;
+        for(int destination=0;destination<16;++destination)for(int source=0;source<16;++source)if(ins.mov(destination,source,true)) {
+            const bool owned=self.contains(source);self.erase(destination);if(owned)self.insert(destination);
+        }
+        if(ins.call()) {
+            plan.base_constructor=ins.relative(image);
+            for(const auto reg:{0,1,2,8,9,10,11})self.erase(reg);
+        }
+        if(!separate&&ins.h.opcode==0xb9&&!ins.h.rex_w&&ins.imm()>32&&ins.imm()<0x4000)plan.size=static_cast<int32_t>(ins.imm())-16;
         if(ins.h.opcode==0x8d&&ins.base()==dx::rip&&i+1<constructor.size()) {
-            const auto& store=constructor[i+1];
-            if(store.mov_store()&&store.reg()==ins.reg()&&store.disp()==16&&store.index()==dx::none&&store.base()>=0) {
-                const auto table=ins.storage(image);
-                if(module.data(table,0x100)&&!(image.section(table,0x100)->flags&IMAGE_SCN_MEM_WRITE))tables.insert(table);
+            for(size_t next=i+1;next<constructor.size()&&next<=i+(separate?3:1);++next) {
+                const auto& store=constructor[next];
+                if(store.mov_store()&&store.reg()==ins.reg()&&store.disp()==(separate?0:16)&&store.index()==dx::none&&
+                    (separate?self.contains(store.base()):store.base()>=0)) {
+                    const auto table=ins.storage(image);
+                    if(module.data(table,0x100)&&!(image.section(table,0x100)->flags&IMAGE_SCN_MEM_WRITE))tables.insert(table);
+                    break;
+                }
+                if(!separate||store.h.opcode!=0xc7||store.h.modrm_reg!=0||!self.contains(store.base())||
+                    store.index()!=dx::none||store.disp()<=0||store.disp()+4>plan.size)break;
             }
         }
     }
@@ -140,6 +206,10 @@ inline Plan discover(const ModuleImage& module) {
     require(plan.enabled!=plan.active&&plan.pressed>plan.enabled&&plan.pressed>plan.active,
         "pager touch members overlap");
     return plan;
+}
+inline std::optional<Plan> discover_optional(const ModuleImage& module,std::string& reason) {
+    try {auto plan=pager::discover(module);reason.clear();return plan;}
+    catch(const std::exception& error){reason=error.what();return std::nullopt;}
 }
 struct State {
     uintptr_t base{};Plan plan;std::array<bool,8> installed{};

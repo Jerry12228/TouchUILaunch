@@ -250,6 +250,13 @@ dependencies change.
 
 ## Optional NTE login host
 
+Pass `-DiagnosticBuildId nte-login-test-r3` to `scripts/full.ps1 -NteLoginHost`
+or `scripts/build.ps1 -NteLoginHost` to label a package. Without a label these
+commands generate one from UTC and the Git revision when available. The
+launcher, payload and relay logs share this ID with the host's `buildId` in
+`runtime.json` and `last-startup.json`. Run `Nte.LoginHost.exe --verify-integration`
+to see the host ID offline.
+
 Build/package with `scripts/build.ps1 -NteLoginHost`; requires .NET 10 SDK and
 NuGet access for the pinned Avalonia packages. `-NteNugetSource` can select a
 local package feed. The published x64 host includes its runtime; keep the entire
@@ -263,3 +270,18 @@ host for read-only installed SDK/config checks. This does not test authenticatio
 The public `--nte-region CN|Global` selects the independent SDK host region;
 CN and Global have separate login protocols. See NTE_INTERNALS.md for live
 acceptance status and ownership details.
+
+## Labelled NTE city-skill test kit
+
+From a clean, committed checkout run
+`./scripts/build-nte-city-test-kit.ps1 -KitId <unique-id> -Comparison NitsaButton`.
+Use `-OutputRoot <directory>` to put build/ and dist/ outside the checkout.
+The default NitsaButton kit uses normal Touch navigation. The optional
+Navigation comparison varies only the setter argument. Both kits keep the
+Nitsa HUD correction. The keyboard A/B experiment has retired.
+
+The kit verifies each variant and archives its installer-free binaries,
+licenses, matching source and hashes. Existing outputs are rejected. The
+build ID is embedded in the launcher and DLL and written to opt-in logs.
+Testers use Run-Test.cmd for the official route and Collect-Logs.cmd for
+feedback. No independent login host is packaged.

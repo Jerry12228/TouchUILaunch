@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO.MemoryMappedFiles;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 using Nte.Login;
 
 internal sealed class ProbeEnvironment : IDisposable
@@ -55,7 +57,7 @@ internal sealed class ProbeEnvironment : IDisposable
     public ProbeEnvironment(string gameRoot, bool supplyHostContext, bool supplyStartupContext = false,
         bool useOwnExecutable = false,
         string? hostExecutable = null, string launcherDirectoryName = NteRegionDefinition.CnLauncherDirectory,
-        string? applicationId = null)
+        string? applicationId = null, string? gameExecutable = null)
     {
         NteRegionDefinition definition = NteRegionDefinition.FromLauncherDirectory(launcherDirectoryName);
         if (applicationId != null && applicationId != definition.AppId)
@@ -77,12 +79,9 @@ internal sealed class ProbeEnvironment : IDisposable
             ];
         string configuration = File.ReadAllText(Path.Combine(launcher, "Config/Config.ini"));
         appId = applicationId ?? Regex.Match(configuration, @"(?m)^OneAppId=(\d+)\s*$").Groups[1].Value;
-        string patcherPath = Path.Combine(launcher, NteRegionDefinition.PatcherSdkRelativePath, "config.xml");
-        string patcher = File.Exists(patcherPath) ? File.ReadAllText(patcherPath) : "";
         if (appId != definition.AppId)
             throw new InvalidDataException("Official public application metadata is missing.");
-        version = NteInstalledVersion.Resolve(gameRoot, definition,
-            Regex.Match(patcher, @"<ResVersion>(\d+(?:\.\d+)+)</ResVersion>").Groups[1].Value);
+        version = ResolveInstalledVersion(gameRoot, definition, gameExecutable);
         window = new(definition.LoginNotification);
         // The probe owns these objects exclusively. The baseline table is empty;
         // host-context mode supplies public application metadata below. Neither
@@ -176,6 +175,51 @@ internal sealed class ProbeEnvironment : IDisposable
         }
 
         return values;
+    }
+
+    internal static string ResolveInstalledVersion(string gameRoot, NteRegionDefinition definition,
+        string? gameExecutable = null)
+    {
+        var layout = NteGameLayout.Resolve(gameRoot, gameExecutable);
+        string relative = layout.Edition.Length == 0 ? NteRegionDefinition.PatcherSdkRelativePath
+            : Path.Combine("UserData", "Patcher", layout.Edition, "PatcherSDK");
+        string path = Path.Combine(gameRoot, definition.LauncherDirectory, relative, "config.xml");
+        string version = File.Exists(path) ? ReadPatcherResVersion(path, layout.Edition) : "";
+        // A plugin manifest or marker must belong to this content directory too.
+        return NteInstalledVersion.Resolve(layout.ContentRoot, definition, version);
+    }
+
+    private static string ReadPatcherResVersion(string path, string edition)
+    {
+        XElement config;
+        try
+        {
+            using XmlReader reader = XmlReader.Create(path, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1024 * 1024
+            });
+            config = XElement.Load(reader);
+        }
+        catch (XmlException error)
+        {
+            throw new InvalidDataException("Invalid PatcherSDK config.xml.", error);
+        }
+
+        string Field(string name)
+        {
+            var fields = config.Elements(name).Take(2).ToArray();
+            if (fields.Length == 0) return "";
+            if (fields.Length != 1 || fields[0].HasElements)
+                throw new InvalidDataException("Ambiguous PatcherSDK metadata.");
+            return fields[0].Value.Trim();
+        }
+
+        // Older Global installs may have a branch such as PC_160 without a suffix.
+        string branch = Field("LocalBranch");
+        string suffix = branch[(branch.LastIndexOf('_') + 1)..].ToLowerInvariant();
+        if (suffix is "fhd" or "hd" or "uhd" && suffix != (edition.Length == 0 ? "fhd" : edition))
+            throw new InvalidDataException("PatcherSDK branch disagrees with the selected client.");
+        return Field("ResVersion");
     }
 
     public object ContextEventState => new { supplied = contextEvent != null, signaled = contextEvent?.WaitOne(0) };

@@ -48,7 +48,8 @@ internal sealed class OverseasGameLoginHost(NteHostLaunchOptions options, LoginW
         configuration = NteOverseasApplicationConfiguration.Load(root, options.Region);
         NteHostStartupDiagnostics.Phase("compatibility-accepted");
         context = new(root, true, useOwnExecutable: true, hostExecutable: Environment.ProcessPath!,
-            launcherDirectoryName: region.LauncherDirectory, applicationId: region.AppId);
+            launcherDirectoryName: region.LauncherDirectory, applicationId: region.AppId,
+            gameExecutable: plan.GameExecutable);
         context.GameWindowChanged += window.NotifySdkGeometryChanged;
         context.LoginRequested += window.NotifySdkLoginRequested;
         // The global SDK uses 101 for logout and 102 for account switching.
@@ -103,8 +104,9 @@ internal sealed class OverseasGameLoginHost(NteHostLaunchOptions options, LoginW
 
             window.Attach(game.Id);
             await ServeAsync(pipe, game.Id);
-        }, async _ =>
+        }, async error =>
         {
+            NteHostStartupDiagnostics.Phase("communication-or-login-failed", error);
             window.CancelForGameExit();
             await Task.WhenAny(window.ShowFailureAsync(Localization.LoginText.Get("GlobalCommunicationFailed")), exit);
             if (!exit.IsCompleted) window.Hide();
@@ -173,10 +175,12 @@ internal sealed class OverseasGameLoginHost(NteHostLaunchOptions options, LoginW
                             _ = ProbeCallbackTransport.FromRegistration(registration, context!.WindowHandle);
                             NteGlobalPipeTransport callback = new(pipe, region);
                             nint gameWindow = await WaitForGameWindowAsync(clientId, lifetime.Token);
+                            NteHostStartupDiagnostics.Phase("sdk-game-window-found");
                             // Show first-use disclosure before supplying device
                             // measurements or allowing any automatic account login.
                             if (!await window.EnsureNoticeAsync(true, lifetime.Token)) return;
                             await callback.BindGameWindowAsync(gameWindow, clientId, lifetime.Token);
+                            NteHostStartupDiagnostics.Phase("sdk-window-bound");
                             await callback.SendWindowsPlatformAsync(lifetime.Token);
                             await callback.SendLanguageAsync(region.HostRegion == NteHostRegion.Taiwan ? "zh-TW" : Localization.LoginText.Culture.Name, lifetime.Token);
                             await callback.SendClientContextAsync(lifetime.Token);

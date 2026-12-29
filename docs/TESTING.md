@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are twenty-four default CTest registrations in
+There are twenty-five default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -67,7 +67,8 @@ There are twenty-four default CTest registrations in
 | `LauncherLog` | `LauncherLogTests` | Opt-in logs, default silence, Unicode paths, captured streams, restoration, error-dialog policy |
 | `MemoryReader` | `MemoryReaderTests` | Raw offsets versus RVAs, cross-page reads, BSS slots, owned snapshots, module retention, invalid headers/protection rejection |
 | `NTE` | `NteTests` | Synthetic UE registrations, owner and bool ABI validation, pending/ambiguous metadata, chained unwind, actual atomic and saved-register detours with concurrent callers, early buffer reuse and trampoline lifetime, ownership CAS, allocation/protection/cache failures; real payload worker failure handshake in the owned test process |
-| `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
+| `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake after a delayed message pump, and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
+| `NTECitySkill` | `NteCitySkillTests` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
 | `PayloadDispatch` | `PayloadDispatchTests` | Verify exclusive ZZZ/NTE/EF/AK/PP/AP worker startup in owned fixtures, including wrong processes, mixed or partial activation and quiet activation |
@@ -103,6 +104,39 @@ interactive Windows error dialogs. This is local to the synthetic test process
 tree; production launcher/game error modes are not changed. Each expected
 failure is printed before execution to identify a stalled step.
 
+NTE layout fixtures cover legacy, HD and UHD paths, exact executable forwarding,
+the selected content's working directory, and ambiguous/outside-layout rejection.
+Pager fixtures cover an unsupported allocation contract returning no correction
+plan while retaining the original callback slots. Installation errors remain
+outside this optional-discovery boundary.
+Separate-constructor pager fixtures use a different synthetic allocation and
+reject invalid shared counts, object adjustment, control-table write and primary
+vtable owner. Captured-module sample checks still perform no hook installation.
+`NteCitySkillTests --sample <RVA-layout module>` checks the two Nitsa HUD
+callers independently of the optional swing input observer. The read-only
+check derives the core mobile predicate from the owner/exec registration even
+if its entry was already detoured. Missing input metadata prints SKIP for the
+observer. The sample check requires both the button and PC prompt matches.
+For older captures without the character layout, use
+`NteCitySkillTests --sample-no-hud <RVA-layout module>`. It requires a
+successful core predicate lookup and a skipped HUD plan with a reason.
+Neither check installs hooks or demonstrates live startup.
+The relay also executes an owned four-stage CN bootstrap/updater/game-launcher/
+game fixture, checks pre-main DLL mapping, verifies outside-installation
+rejection for the new roles, and checks that qualified/excluded child paths
+are logged without command-line arguments.
+
+To inspect an installed login plan without starting vendor software, run
+`NteRelayTests --plan <HTGame.exe> <package directory> CN` from the build's
+Release directory. The package must include the login host. The host's
+`--verify-installation <root> CN|Global [--game-executable <absolute HTGame.exe>]`
+checks SDK files and the selected edition's resource version offline. Multiple
+installed editions require an explicit selection. Both regions return 1 for
+failed installation checks and 2 for usage errors. An unknown CN pair reports
+`CnUnsupportedSdk`. Neither check proves real-game UI or authentication support.
+`NteRelayTests --official-plan <HTGame.exe>` separately checks the installed
+official executable and common installation root without creating a process.
+
 Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp),
 [process tests](../common/process/mobile_tests.cpp),
 [touch state](../games/zzz/tests/touch_state_tests.cpp),
@@ -110,6 +144,13 @@ Test sources: [GI discovery/joystick tests](../games/gi/tests/gi_touch_tests.cpp
 [elevation](../common/windows/tests/elevation_tests.cpp),
 [logging](../launcher/tests/launcher_log_tests.cpp), and
 [memory reader](../games/zzz/tests/memory_tests.cpp).
+
+The [NTE test kit](DEVELOPMENT.md#labelled-nte-city-skill-test-kit) defaults
+to NitsaButton. The 2026-12-28 r5 character retest confirmed that the HP-side
+L Shift icon stayed hidden and that swing press/release counts stayed paired,
+with no error or crash reported. The optional Navigation comparison checks
+forwarding separately. Window fixtures verify that keyboard messages produce
+no trace records.
 
 Bridge tests compile the production payload with `TOUCHUI_BRIDGE_TESTING=1`
 into a separate object target. They exercise forwarding, source deduplication,
@@ -458,6 +499,10 @@ and successful UI installation. Global official-relay HUD/basic controls had
 already been confirmed by screenshot/user feedback; independent Global login
 was subsequently confirmed. These results do not imply separate acceptance of
 multitouch, streaming, scene transitions or independent Global world/touch.
+On 2026-12-29 the user confirmed both r3 independent login tests passed on
+CN 1.6.6 HD and Global 1.6.4 (2026-12-23 SDK pair). Both sessions reached
+UI Ready and installed both HUD corrections. Neither recorded a swing.
+The separate r5 test by the issue #8 reporter covers Nitsa's swing.
 See [the live acceptance table](NTE_INTERNALS.md#accepted-live-scenarios--2026-11-27)
 for evidence and the preserved Global relay session.
 
@@ -471,7 +516,9 @@ Run `scripts/test.ps1 -NteLoginHost` to add offline SDK/resource checks and an
 actual owned .NET Process.Start relay fixture to the native suite. These checks
 need no game/account/network. Its short-lived console leaf uses CreateNoWindow
 with redirected output, and checks that the relay preserves the no-console
-flag, avoiding Windows Terminal handoff races. Use `--verify-installation <root> Global` on the
+flag, avoiding Windows Terminal handoff races. The suite checks the configured
+diagnostic build ID in the packaged EXE, payload DLL and managed host.
+Use `--verify-installation <root> Global` on the
 host for read-only installed SDK/config checks. This does not test authentication.
 The public `--nte-region CN|Global` selects the independent SDK host region;
 CN and Global have separate login protocols. See NTE_INTERNALS.md for live

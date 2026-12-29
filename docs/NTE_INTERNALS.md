@@ -4,7 +4,8 @@ NTE support enables the client's existing mobile UI and Touch navigation.
 The official relay and independent SDK host both load the shared payload before
 the newly created game's main thread runs. CN independent login/world/basic
 touch and Global official-relay HUD/basic operation have user acceptance from
-2026-11-27. Global independent-host login was also confirmed. Detailed evidence
+2026-11-27. Global independent-host login was also confirmed, including the
+2026-12-25 standalone retest on international client 1.6.4. Detailed evidence
 and the limits of each result are recorded below.
 The packed third-party NTETool DLL's consumer path remains unrecovered; this
 implementation follows independently observed client behavior.
@@ -54,7 +55,9 @@ mapped, a normal `RtlExitUserThread` bootstrap initializes the process loader.
 No executable remote stub is used by this relay path.
 
 The same DLL has a bridge role in `NTEGlobalLauncher.exe`, `NTEGlobalGame.exe`,
-and `NTEGame.exe`, restricted to the configured installation directory. A pinned
+`NTEGame.exe`, `NTELauncher.exe`, `NTEUpdate.exe` and `NTEGlobalUpdate.exe`,
+restricted to the configured installation directory. CN discovery prefers its
+installed `NTELauncher.exe` bootstrap to starting `NTEGame.exe` directly. A pinned
 MinHook v1.3.4 trampoline intercepts `kernel32!CreateProcessW`. It calls the
 original with `CREATE_SUSPENDED`, classifies the actual new child's full path,
 and propagates the DLL to qualifying launcher children or the exact configured
@@ -90,6 +93,17 @@ the original calling thread. It does not call UE from the worker or write the
 input enum field directly. A setter call must occur before this can change
 the current navigation category.
 
+The developer-only `TOUCHUI_NTE_FORCE_TOUCH_NAVIGATION=OFF` build experiment
+keeps the same callback ownership but forwards the game's requested byte
+unchanged to that original setter. It does not force keyboard/mouse, remove
+the mobile predicates, call a setter from the worker, or write the enum field.
+The default remains ON. Launcher, worker, city log and package manifest identify
+the selected policy; diagnostics record requested and actually forwarded
+arguments plus setter before/after readback and category counters. A natural
+Touch request can therefore still select Touch in the preserve-request build.
+Keyboard hints and Nitsa's independent button must be accepted visually;
+successful argument forwarding alone does not establish either result.
+
 The native C++ predicate also has direct callers that bypass reflection.
 Discovery selects the installation method from its validated entry instructions,
 not a region/version RVA table. The previously verified Global entry is a
@@ -121,14 +135,79 @@ cleanup until UI Ready. The DLL remains pinned
 in launcher processes; after coordination ends its hook forwards calls without
 propagating to further children.
 
+With logging enabled, the controller reports the selected official executable.
+Each bridge records its own image and every newly created child's PID, full
+image path and launcher/game/excluded classification. Child command lines and
+SDK frames are not logged. Excluded children still receive no DLL. This
+distinguishes an unrecognized intermediate process from no observed creation;
+the five-minute timeout alone does not prove that no game ran elsewhere.
+
 ## Native touch and mouse fallback
+
+### Nitsa swing HUD
+
+The [issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8104313358)
+confirmed repeated swings with the independent mobile button in r4. The
+HP-side PC prompt remained visible. The r5 kit removes the keyboard exception
+and tests the separate hint correction. The
+[issue #8 reporter](https://github.com/Jerry12228/TouchUILaunch/issues/8#issuecomment-8161074685)
+confirmed r5 on 2026-12-28: the HP-side L Shift icon stayed hidden, both HUD
+corrections installed, and `input_press=4` / `input_release=4` stayed paired,
+with no error or crash reported. Ordinary NTE startup checks both HUD paths.
+Missing or ambiguous button evidence in the snapshot skips both corrections,
+logs the reason under `--log` and lets touch initialization continue. A missing
+hint contract leaves the hint alone and keeps the button correction. Once a
+button plan is selected, live validation and installation failures still fail
+startup and trigger owned-child cleanup.
+
+[HUD discovery](../games/nte/include/nte_nitsa_hud.hpp) resolves the native
+`IsCloudGame` predicate via HTOneSDKUtil. The original runs once per call.
+The callback returns true at two verified UI return addresses and forwards
+the original result everywhere else. Neither address selects a gameplay action.
+
+- The skill controller method requires the NitsaLogicObj class guard, the
+  GSkill query, the reflected GSkillPanel offset, mobile check and original
+  ability/visibility route. This enables the existing button. A missing or
+  ambiguous button contract rejects the requested HUD correction.
+- The second address belongs to HTUI_NitsaMain. Its RefreshRuntimeState
+  registration identifies the character class. An owner vtable callback
+  tail-calls the refresh that checks and loads SwingTraversalCanvas. The
+  mobile path passes Collapsed (1) to the original visibility setter in
+  place of the desktop SelfHitTestInvisible (4). The resolver checks the
+  null branch, both predicates, visibility selection and setter. It rechecks
+  the live slot, callback and refresh prefix before publication. A missing,
+  ambiguous or stale hint contract leaves the hint alone and retains r4's
+  button correction. The worker reports this separately when logging.
+
+The single predicate detour and original trampoline stay pinned. Failure
+after an enable attempt uses owned-child cleanup. The native mobile predicate
+now returns true uniformly for both supported entry forms. There is no
+exception for keyboard press/release and no collection of W or Shift events,
+register operands or keyboard eligibility. The game's ordinary input handling
+remains in control.
+
+With `--log`, [swing discovery](../games/nte/include/nte_city_skill.hpp)
+follows HTCharacterSwingState.K2_InputSwing and checks bool/controller
+forwarding. The optional [observer](../games/nte/include/nte_city_diagnostics.hpp)
+passes each input edge to the original once with its context and last error.
+Missing input metadata leaves the HUD usable. The bounded log records input
+entry/return counts and sampled entry integrity, mobile and navigation counters,
+and separate `nitsa_panel_calls`, `nitsa_prompt_enabled`, `nitsa_prompt_calls`
+and original-false counts. A prompt visit records a UI decision. The r5
+character retest confirmed hidden HP-side prompt visibility and paired
+press/release counts; streaming and a separate left-Shift key check were not
+recorded. The writer stops after one hour or 8192 snapshots.
+
+### Slate configuration
 
 NTE 0.3.1 enables its touch corrections during ordinary startup, with or without
 `--log`. No experimental environment variables or extra game arguments are
-required. The UI Ready result includes validated input configuration and phone
-paging installation. Failure of required discovery/installation uses the
-coordinator's existing owned-child cleanup. Optional recording does not select
-another touch implementation.
+required. The UI Ready result includes validated input configuration. Phone
+paging discovery is optional: an unsupported static contract is logged and
+leaves native paging unchanged. Installation runs only after complete discovery;
+installation failure still uses the coordinator's owned-child cleanup rather
+than continuing with partially published hooks. Optional recording does not
+select another touch implementation.
 
 [input configuration](../games/nte/include/nte_input.hpp) uses the same immutable
 main-module capture as UI discovery. It locates the UTF-16 configuration names,
@@ -145,7 +224,11 @@ storage before enabling duplicate-mouse filtering by compare/exchange. It never
 writes `bTouchFallbackToMouse`; the tested value remains `1`. A previous combined
 experiment that disabled fallback broke movement, skills and camera. The
 command-line ini override did not change the live flag and is not a workaround.
-The pinned handshake context survives a possible timeout.
+The pinned handshake context survives a possible timeout. The worker keeps that
+hook installed and retries the sent configuration message for up to 30 seconds,
+because a visible Unreal window can exist before its thread pumps. Success is
+the hook completion flag. A remaining failure records whether the last wait
+returned, whether Windows considered the window hung, and the Win32 error.
 
 [phone paging](../games/nte/include/nte_pager.hpp) follows the unique
 `SHTPageScrollBox` construction helper to its derived vtable. Allocation size,
@@ -153,6 +236,20 @@ mouse-enter gating, touch-start fallback and inherited movement checks validate
 the member/event offsets and eight explicit input-slot ABI assumptions. The
 callbacks retain original arguments and FReply buffers, and compare/exchange
 only verified previous slot values. Partial rollback preserves later writers.
+
+Construction discovery accepts the earlier combined allocation/constructor
+and the separately emitted widget constructor observed in CN 1.6.6. The latter
+requires a bounded ECX allocation size, strong/weak shared-header initialization,
+the same allocation adjusted by 16 for the constructor argument, and a readonly
+control-table store. The unwind-confirmed widget constructor must publish its
+primary readonly vtable through the saved `this` pointer; only bounded member
+initializers may separate the table address from that store. The same complete
+touch/capture/member contracts are then required. No client RVA or size table
+selects this path. The CN 1.6.6 capture, a preserved CN capture and the Global
+1.5.5 capture pass read-only discovery; gesture behavior requires a fresh live session.
+The subsequent CN 1.6.6 game PID 166036 recorded successful paging and list
+installation at runtime, then UI Ready. ESC gesture acceptance for that new
+session is separate from installation and the earlier basic-touch acceptance.
 
 The inherited pre-drag path checks capture across pointers, while established
 drags query the actual event user/pointer. A pinned MinHook callback changes only
@@ -236,6 +333,12 @@ CN runs, but does not prove every intermittent `MH_ERROR_MEMORY_ALLOC` is fixed.
 starts the bundled self-contained `nte-login-host/Nte.LoginHost.exe`, rather
 than bare HTGame. `nte_login_host.hpp` resolves the exact installed Client
 layout and region before elevation; ambiguous installations require a region.
+The legacy `Client/.../HTGame.exe` layout and nested `hd/Client/...` or
+`uhd/Client/...` content share the regional SDK in the installation root. The
+native plan passes that root and the exact selected executable separately;
+the managed host uses the selected edition's `Client` working directory.
+It never substitutes another installed edition. Without an explicit executable,
+multiple installed editions are rejected. Nested UHD has fixture coverage only.
 The optional component is built with `scripts/build.ps1 -NteLoginHost` and
 verified with `scripts/test.ps1 -NteLoginHost`.
 
@@ -267,26 +370,81 @@ Local accounts/preferences/DPAPI entropy/object names use TouchUILaunch rather
 than upstream app storage. Region file switching and the upstream native plugin
 loader are disabled; installed game files are never changed.
 
-Global's existing 2.0.8 pair remains supported. The installed 2.0.9 pair has its
+Global's existing 2.0.8 pair remains supported. The earlier 2.0.9 pair has its
 own exact launcher/bridge hashes, configuration key RVA 0xFAD728 and registration
-version 2.0.9.0. Public app configuration was independently verified as data;
-the runtime still rejects any mismatched pair or registration version. This is
-an SDK compatibility table and is not used by the touch UI memory resolver.
-CN retains upstream's separately verified 2.0.8/2.0.9 pairs. The CN backend is
+version 2.0.9.0. The 2026-12-22 launcher refresh keeps that 2.0.9 bridge, uses
+configuration key RVA 0x1014A78 with 16-byte XOR 0x5A storage, and reports device
+statistics version 4.226.0. The 2026-12-23 launcher/bridge refresh keeps
+registration 2.0.9.0, the same XOR 0x5A key RVA 0x1014A78, authentication
+4.1.0/20260917 and device statistics 4.226.0, with its own exact hashes.
+Public app configuration was independently verified as data; the runtime still
+rejects any mismatched pair or registration version.
+This is an SDK compatibility table and is not used by the touch UI memory
+resolver.
+The Global host binds the owned client's visible `UnrealWindow`, the same
+class the payload waits for, so a splash or helper HWND is not sent as the
+game window. Post-start communication failures record a sanitized phase and
+exception type.
+CN retains upstream's separately verified 2.0.8/2.0.9 pairs and adds the
+installed 1.6.6 launcher/bridge pair mapped to protocol 2.0.9.0. The CN backend is
 resolved from NTELauncher rather than a potentially stale GameLauncher.config.
+The selected executable determines the only eligible PatcherSDK directory
+under `UserData/Patcher` (default, `hd` or `uhd`). The bounded XML reader
+checks direct child elements, rejects duplicate fields and conflicting
+edition suffixes in `LocalBranch`, and ignores comments. Legacy plugin
+manifests and markers are scoped to the same content directory. The host
+rejects a missing version instead of borrowing another edition's metadata.
+Pairing and resource-version checks do not establish live login acceptance.
+On 2026-12-29 the user confirmed independent login on both CN 1.6.6 HD
+and Global 1.6.4 with the r3 login package. The Global run used the
+2026-12-23 SDK pair. Both sessions reached UI Ready and updated their
+regional saved-login records. Both HUD corrections installed, but neither
+session recorded a swing. The r5 reporter test covers the actual gesture.
 
 ### Verification and live acceptance
 
 Offline integration checks validate four registration contracts, wrong
 PID/length/command rejection, mixed SDK pairs, argument round trips, Global
-platform environment and account-store isolation. The installed Global 2.0.9
-configuration verification sends no auth requests and runs no vendor code.
+platform environment and account-store isolation. The installed Global
+configuration verification, including the 2026-12-22 and 2026-12-23 refreshes,
+sends no auth requests and runs no vendor code.
 Native fixtures cover exact helper path classification, CN/Global selection,
 ambiguous-region rejection, managed game creation, early mapping and owned
 handle transfer. Synthetic entry-hook tests cover both atomic Global publication
 and saved-register detours with concurrent callers, competing hook ownership,
 pre-enable rollback and post-publication failure lifetime. The full optional
 host suite also checks embedded resources without authenticating.
+
+### CN 1.6.6 HD official-relay acceptance — 2026-12-23
+
+After the first retest timed out with no relayed game handle, the CN path was
+changed to prefer the installed `NTELauncher.exe` bootstrap and to include the
+known regional bootstrap/updater roles. The next owned session recorded:
+
+```text
+TouchUILaunch.exe (elevated controller PID 142540)
+  -> NTELauncher.exe (PID 11088, bridge Ready)
+     -> NTEGame.exe (PID 145404, bridge Ready)
+        -> NTEUpdate.exe (PID 171092, bridge Ready)
+        -> hd/Client/.../HTGame.exe (PID 53244, UI Ready)
+```
+
+The game worker resolved its native predicate at RVA `0x91E3570` and navigation
+slot at `0xF1DCA18`, installed the saved-register detour and enabled duplicate-
+mouse filtering on window thread 52804 while preserving fallback `1`. Pager
+discovery rejected the allocation contract; the optional path retained native
+paging and reached Ready. These RVAs are evidence for this run, not production
+lookup values.
+
+After resource verification, the user confirmed: “正常启动了，UI切换成功，触控正常”.
+This accepts startup, mobile UI selection and basic touch for this CN HD
+official-relay session. It does not establish independent login SDK support,
+UHD/Global compatibility, paging correction or a detailed gesture checklist.
+That session did not cover the later [Nitsa swing HUD](#nitsa-swing-hud) work.
+
+The local test package is `dist/nte-cn-1.6.6-relay-testing/`; its own launcher,
+relay and game logs record this chain. The earlier
+`dist/nte-cn-1.6.6-testing/` timeout is a separate failed attempt.
 
 ### Accepted live scenarios — 2026-11-27
 
@@ -295,6 +453,8 @@ host suite also checks embedded resources without authenticating.
 | CN, independent SDK host, SDK 2.0.9 | Exact installed SDK pair matched; runtime logs show saved-register detour and UI Ready. After the fix, the user confirmed the requested login/world/basic-touch retest passed. | No separate control-by-control multitouch, streaming or scene-transition record. |
 | Global, official relay, international client 1.5.5 | Verified DLL mapping through both launcher stages; world HUD screenshot and user confirmation of normal touch UI/operation. | Detailed multitouch, streaming and scene transitions. |
 | Global, independent SDK host, SDK 2.0.9 | Static configuration/profile validation, real runtime initialization and user-confirmed successful login. | World/basic-touch acceptance for this specific host session was not separately itemized. |
+| Global, independent SDK host, international client 1.6.4, 2026-12-22 launcher | User confirmed the standalone host session was normal; diagnostics recorded `authenticated-identity-delivered`. | `TouchUILaunch` payload UI, world entry and basic touch for this client were not accepted in that reply. |
+| CN 1.6.6 HD and Global 1.6.4, r3 independent SDK host, 2026-12-29 | The user confirmed both logins. Both clients reached UI Ready with the selected edition and updated their regional saved-login records. | No separate acceptance of UHD, individual gestures, streaming or the first menu swipe. |
 
 The successful CN game worker was PID 94732, created by login host PID 70900.
 Its log recorded native predicate RVA 0x8CDEC20, navigation slot RVA 0xE87F678,

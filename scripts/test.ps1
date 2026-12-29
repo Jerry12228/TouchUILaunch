@@ -66,6 +66,19 @@ if ($LASTEXITCODE) { throw 'CTest failed' }
 if ($NteLoginHost) {
     $hostExe = Join-Path $dist 'nte-login-host\Nte.LoginHost.exe'
     Assert-File $hostExe 'NTE independent login host'
+    $id = Select-String -LiteralPath (Join-Path $build 'CMakeCache.txt') -Pattern '^TOUCHUI_DIAGNOSTIC_BUILD_ID:STRING=(.+)$'
+    if (-not $id) { throw 'Missing native diagnostic build ID' }
+    $expectedId = $id.Matches[0].Groups[1].Value
+    foreach ($name in 'TouchUILaunch.exe', 'TouchUILaunch.dll') {
+        $bytes = [IO.File]::ReadAllBytes((Join-Path $dist $name))
+        if ([Text.Encoding]::ASCII.GetString($bytes).IndexOf($expectedId, [StringComparison]::Ordinal) -lt 0) {
+            throw "$name is missing the configured diagnostic build ID $expectedId"
+        }
+    }
+    $hostDll = Join-Path $dist 'nte-login-host\Nte.LoginHost.dll'
+    if ([Diagnostics.FileVersionInfo]::GetVersionInfo($hostDll).ProductVersion -cne $expectedId) {
+        throw "NTE login host build ID does not match $expectedId"
+    }
     $hostTest = Start-Process -FilePath $hostExe -ArgumentList '--verify-integration' -WindowStyle Hidden -Wait -PassThru
     if ($hostTest.ExitCode) { throw 'NTE SDK offline integration checks failed' }
     $resourceTest = Start-Process -FilePath $hostExe -ArgumentList '--verify-resources' -WindowStyle Hidden -Wait -PassThru
