@@ -41,7 +41,8 @@ internal sealed class GameLoginHost(NteHostLaunchOptions options, LoginWindow wi
         string sdkPath = validated.BridgePath;
         using Mutex instance = new(false, @"Local\TouchUILaunch.NTE.LoginHost." + NteRegionDefinition.CnAppId, out bool created);
         if (!created) throw new NteCnLaunchException("CnLoginHostRunning");
-        context = new(root, true, useOwnExecutable: true, hostExecutable: Environment.ProcessPath!);
+        context = new(root, true, useOwnExecutable: true, hostExecutable: Environment.ProcessPath!,
+            gameExecutable: executable);
         context.GameWindowChanged += window.NotifySdkGeometryChanged;
         context.LoginRequested += window.NotifySdkLoginRequested;
         context.LogoutRequested += () => ui.Post(_ => window.OnSdkLogout(), null);

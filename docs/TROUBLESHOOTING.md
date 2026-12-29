@@ -158,9 +158,10 @@ or unsupported. There is no automatic fallback to a different login route.
 precedes game creation. Older builds incorrectly looked under `hd/NTELauncher`
 for `hd/Client` installations. The current layout plan keeps the SDK root and
 selected client executable separate. A later `CnUnsupportedSdk` is a distinct
-SDK profile rejection; the inspected CN 1.6.6 pair is unverified. Use
-`--NTE --nte-official --game <selected HTGame.exe> --log`, omitting
-`--nte-region`, to test the official login route.
+SDK profile rejection for an unknown launcher/bridge pair. HD installs also
+need a readable ResVersion from the HD PatcherSDK config when the default FHD
+file has none. Use `--NTE --nte-official --game <selected HTGame.exe> --log`,
+omitting `--nte-region`, only when testing the official login route.
 
 `No game launch observed from owned NTE launcher within 5 min` means the relay
 never transferred the selected game's creation handle; it does not establish
@@ -183,6 +184,12 @@ entry, not an injection failure. Current support handles the observed Global
 stack-only entry and CN saved-RBX frame via different publication methods;
 other forms remain rejected. Restart with an adapted build; do not reinject or
 skip the entry validation in an already running game.
+
+`window-thread touch configuration did not complete` means the payload found
+an Unreal window and finished static discovery, but the owning thread did not
+run the configuration hook within 30 seconds. The same log line now records
+`sent`, `hung` and `win32`. This is a startup handshake failure, not an SDK
+pairing rejection. UI Ready is still required before login or touch acceptance.
 
 The direct loader verifies the full module path. Its thread exit value truncates
 a module handle and can contain a termination status, so nonzero never proves

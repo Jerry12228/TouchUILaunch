@@ -55,7 +55,7 @@ internal sealed class ProbeEnvironment : IDisposable
     public ProbeEnvironment(string gameRoot, bool supplyHostContext, bool supplyStartupContext = false,
         bool useOwnExecutable = false,
         string? hostExecutable = null, string launcherDirectoryName = NteRegionDefinition.CnLauncherDirectory,
-        string? applicationId = null)
+        string? applicationId = null, string? gameExecutable = null)
     {
         NteRegionDefinition definition = NteRegionDefinition.FromLauncherDirectory(launcherDirectoryName);
         if (applicationId != null && applicationId != definition.AppId)
@@ -77,12 +77,9 @@ internal sealed class ProbeEnvironment : IDisposable
             ];
         string configuration = File.ReadAllText(Path.Combine(launcher, "Config/Config.ini"));
         appId = applicationId ?? Regex.Match(configuration, @"(?m)^OneAppId=(\d+)\s*$").Groups[1].Value;
-        string patcherPath = Path.Combine(launcher, NteRegionDefinition.PatcherSdkRelativePath, "config.xml");
-        string patcher = File.Exists(patcherPath) ? File.ReadAllText(patcherPath) : "";
         if (appId != definition.AppId)
             throw new InvalidDataException("Official public application metadata is missing.");
-        version = NteInstalledVersion.Resolve(gameRoot, definition,
-            Regex.Match(patcher, @"<ResVersion>(\d+(?:\.\d+)+)</ResVersion>").Groups[1].Value);
+        version = ResolveInstalledVersion(gameRoot, definition, gameExecutable);
         window = new(definition.LoginNotification);
         // The probe owns these objects exclusively. The baseline table is empty;
         // host-context mode supplies public application metadata below. Neither
@@ -176,6 +173,61 @@ internal sealed class ProbeEnvironment : IDisposable
         }
 
         return values;
+    }
+
+    internal static string ResolveInstalledVersion(string gameRoot, NteRegionDefinition definition,
+        string? gameExecutable = null)
+    {
+        string launcher = Path.Combine(gameRoot, definition.LauncherDirectory);
+        return NteInstalledVersion.Resolve(gameRoot, definition,
+            ReadPatcherResVersion(launcher, gameRoot, gameExecutable));
+    }
+
+    // HD/UHD installs keep a separate PatcherSDK config. The default FHD file can
+    // lose ResVersion after a launcher refresh, which previously blocked host startup.
+    private static string ReadPatcherResVersion(string launcher, string gameRoot, string? gameExecutable)
+    {
+        foreach (string relative in PatcherConfigCandidates(gameRoot, gameExecutable))
+        {
+            string patcherPath = Path.Combine(launcher, relative, "config.xml");
+            if (!File.Exists(patcherPath)) continue;
+            string patcher = File.ReadAllText(patcherPath);
+            Match match = Regex.Match(patcher, @"<ResVersion>(\d+(?:\.\d+)+)</ResVersion>");
+            if (match.Success) return match.Groups[1].Value;
+        }
+
+        return "";
+    }
+
+    private static IEnumerable<string> PatcherConfigCandidates(string gameRoot, string? gameExecutable)
+    {
+        string preferred = NteRegionDefinition.PatcherSdkRelativePath;
+        if (!string.IsNullOrWhiteSpace(gameExecutable))
+        {
+            try
+            {
+                string content = NteGameLayout.ForExecutable(gameRoot, gameExecutable).ContentRoot;
+                string edition = Path.GetFileName(content.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                if (edition.Equals("hd", StringComparison.OrdinalIgnoreCase) ||
+                    edition.Equals("uhd", StringComparison.OrdinalIgnoreCase))
+                    preferred = "UserData/Patcher/" + edition.ToLowerInvariant() + "/PatcherSDK";
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+
+        yield return preferred;
+        foreach (string relative in new[]
+        {
+            NteRegionDefinition.PatcherSdkRelativePath,
+            "UserData/Patcher/hd/PatcherSDK",
+            "UserData/Patcher/uhd/PatcherSDK"
+        })
+        {
+            if (!relative.Equals(preferred, StringComparison.OrdinalIgnoreCase))
+                yield return relative;
+        }
     }
 
     public object ContextEventState => new { supplied = contextEvent != null, signaled = contextEvent?.WaitOne(0) };

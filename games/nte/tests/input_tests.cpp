@@ -352,6 +352,9 @@ void window_thread_test() {
         const auto replacement=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,game_type.lpszClassName,L"",WS_POPUP|WS_VISIBLE,
             -32000,-32000,1,1,nullptr,nullptr,type.hInstance,nullptr);
         ready.set_value({window,replacement});
+        // Visible windows can exist before the owning thread pumps. Sleep does
+        // not dispatch sent messages, so the handshake must outlast this gap.
+        Sleep(6000);
         if(window){MSG message{};while(GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);}}
         if(IsWindow(replacement))DestroyWindow(replacement);
         if(IsWindow(window))DestroyWindow(window);

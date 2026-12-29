@@ -1,6 +1,7 @@
 #pragma once
 #include "nte_discovery.hpp"
 #include <atomic>
+#include <string>
 
 namespace touchui::nte::input {
 struct Plan {uintptr_t singleton{},vtable{},duplicate_cvar{};int32_t fallback_offset{};};
@@ -188,10 +189,24 @@ inline Result install_on_window_thread(uintptr_t base,const Plan& plan,HWND wind
         reinterpret_cast<LPCWSTR>(&configure_hook),&module)!=FALSE,"cannot pin touch configuration callback");
     const auto hook=SetWindowsHookExW(WH_CALLWNDPROC,configure_hook,module,thread);
     require(hook!=nullptr,"cannot install window-thread touch configuration hook");
-    DWORD_PTR ignored{};
-    const bool sent=SendMessageTimeoutW(window,state->message,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,5000,&ignored)!=0;
+    // Startup Unreal threads can miss a single 5 s wait while SDK or loading
+    // work is still running. Keep the hook installed and retry inside the
+    // remaining UI-init budget. Completion is the hook flag, not one wait.
+    const auto deadline=GetTickCount64()+30000;
+    bool sent=false;DWORD last_error=ERROR_SUCCESS;
+    while(!state->finished.load(std::memory_order_acquire)&&GetTickCount64()<deadline) {
+        if(!IsWindow(window)){last_error=ERROR_INVALID_WINDOW_HANDLE;break;}
+        DWORD_PTR ignored{};
+        SetLastError(ERROR_SUCCESS);
+        sent=SendMessageTimeoutW(window,state->message,0,0,SMTO_BLOCK,1000,&ignored)!=0;
+        last_error=GetLastError();
+        if(!sent&&!state->finished.load(std::memory_order_acquire))Sleep(50);
+    }
+    const bool finished=state->finished.load(std::memory_order_acquire);
+    const bool hung=IsWindow(window)&&IsHungAppWindow(window);
     const bool removed=UnhookWindowsHookEx(hook)!=FALSE;
-    require(sent&&state->finished.load(std::memory_order_acquire),"window-thread touch configuration did not complete");
+    require(finished,std::string("window-thread touch configuration did not complete; sent=")+
+        (sent?"1":"0")+"; hung="+(hung?"1":"0")+"; win32="+std::to_string(last_error));
     require(removed,"cannot remove window-thread touch configuration hook");
     require(state->error.empty(),state->error);return state->result;
 }

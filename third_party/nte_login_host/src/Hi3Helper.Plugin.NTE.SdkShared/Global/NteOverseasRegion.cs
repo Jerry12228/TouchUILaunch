@@ -1,9 +1,12 @@
 namespace Nte.Login;
 
+internal enum NteOverseasKeyStorage { Base64Ascii24, Xor5ARaw16 }
+
 // Keep all image-dependent layout and wire versions in the same verified
 // profile. Supporting a new image requires choosing the complete contract.
 internal sealed record NteOverseasSdkProfile(string ImageSha256, string BridgeSha256, NteSdkProtocol Protocol,
-    int ConfigurationKeyRva, string AuthenticationVersion, string AuthenticationServerVersion, string DeviceStatisticsVersion);
+    int ConfigurationKeyRva, string AuthenticationVersion, string AuthenticationServerVersion, string DeviceStatisticsVersion,
+    NteOverseasKeyStorage ConfigurationKeyStorage = NteOverseasKeyStorage.Base64Ascii24);
 
 internal sealed class NteOverseasRegion
 {
@@ -17,6 +20,18 @@ internal sealed class NteOverseasRegion
         "71F809AA59EDD26881B71C89002FEA57C62B31A9D8295ABC4E17BF40D3CF2F6C",
         "1D6EFB3600C46839015363F3CE3B31EB9BEB92668A54DA2A76480BB63FB00DDE", NteSdkProtocol.Overseas209,
         0xFAD728, "4.1.0", "20260917", "4.186.0"));
+    // Installed Global launcher refreshed 2026-12-22; bridge remains the 2.0.9 image.
+    internal static NteOverseasRegion Global209Updated { get; } = new(NteRegionDefinition.Global, "com.hottagames.nte",
+        "https://mapi.pwsdk.com", "global-sg", "pwsdk.com", "https://i.pwsdk.com", "Global", new(
+        "A9904E3B59244C71D24EE10DBAED4FDF4D55D595E7919B688521783E53E11B32",
+        "1D6EFB3600C46839015363F3CE3B31EB9BEB92668A54DA2A76480BB63FB00DDE", NteSdkProtocol.Overseas209,
+        0x1014A78, "4.1.0", "20260917", "4.226.0", NteOverseasKeyStorage.Xor5ARaw16));
+    // Installed Global launcher/bridge refreshed 2026-12-23; protocol remains 2.0.9.0.
+    internal static NteOverseasRegion Global209Refresh { get; } = new(NteRegionDefinition.Global, "com.hottagames.nte",
+        "https://mapi.pwsdk.com", "global-sg", "pwsdk.com", "https://i.pwsdk.com", "Global", new(
+        "84E58044F527F663FE0BE17D59DECAC32CA9B092817C8F8B30071DE5E507C07B",
+        "1610B33E082B0A991ED077A10787D420BBAC0B7C7EB6FA6F0E2195D3C854B767", NteSdkProtocol.Overseas209,
+        0x1014A78, "4.1.0", "20260917", "4.226.0", NteOverseasKeyStorage.Xor5ARaw16));
 
     internal static NteOverseasRegion ForInstallation(NteHostRegion region, string root)
     {
@@ -29,7 +44,7 @@ internal sealed class NteOverseasRegion
 
     internal static NteOverseasRegion Resolve(NteHostRegion region, string imageHash, string bridgeHash)
     {
-        foreach (var candidate in new[] { Global, Global209, Taiwan })
+        foreach (var candidate in new[] { Global, Global209, Global209Updated, Global209Refresh, Taiwan })
             if (candidate.HostRegion == region && candidate.ImageSha256.Equals(imageHash, StringComparison.OrdinalIgnoreCase) &&
                 candidate.BridgeSha256.Equals(bridgeHash, StringComparison.OrdinalIgnoreCase)) return candidate;
         throw new NteGlobalLaunchException("GlobalSdkUnsupported");

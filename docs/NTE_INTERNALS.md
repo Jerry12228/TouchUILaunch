@@ -4,7 +4,8 @@ NTE support enables the client's existing mobile UI and Touch navigation.
 The official relay and independent SDK host both load the shared payload before
 the newly created game's main thread runs. CN independent login/world/basic
 touch and Global official-relay HUD/basic operation have user acceptance from
-2026-11-27. Global independent-host login was also confirmed. Detailed evidence
+2026-11-27. Global independent-host login was also confirmed, including the
+2026-12-25 standalone retest on international client 1.6.4. Detailed evidence
 and the limits of each result are recorded below.
 The packed third-party NTETool DLL's consumer path remains unrecovered; this
 implementation follows independently observed client behavior.
@@ -220,7 +221,11 @@ storage before enabling duplicate-mouse filtering by compare/exchange. It never
 writes `bTouchFallbackToMouse`; the tested value remains `1`. A previous combined
 experiment that disabled fallback broke movement, skills and camera. The
 command-line ini override did not change the live flag and is not a workaround.
-The pinned handshake context survives a possible timeout.
+The pinned handshake context survives a possible timeout. The worker keeps that
+hook installed and retries the sent configuration message for up to 30 seconds,
+because a visible Unreal window can exist before its thread pumps. Success is
+the hook completion flag. A remaining failure records whether the last wait
+returned, whether Windows considered the window hung, and the Win32 error.
 
 [phone paging](../games/nte/include/nte_pager.hpp) follows the unique
 `SHTPageScrollBox` construction helper to its derived vtable. Allocation size,
@@ -362,23 +367,38 @@ Local accounts/preferences/DPAPI entropy/object names use TouchUILaunch rather
 than upstream app storage. Region file switching and the upstream native plugin
 loader are disabled; installed game files are never changed.
 
-Global's existing 2.0.8 pair remains supported. The installed 2.0.9 pair has its
+Global's existing 2.0.8 pair remains supported. The earlier 2.0.9 pair has its
 own exact launcher/bridge hashes, configuration key RVA 0xFAD728 and registration
-version 2.0.9.0. Public app configuration was independently verified as data;
-the runtime still rejects any mismatched pair or registration version. This is
-an SDK compatibility table and is not used by the touch UI memory resolver.
-CN retains upstream's separately verified 2.0.8/2.0.9 pairs. The CN backend is
+version 2.0.9.0. The 2026-12-22 launcher refresh keeps that 2.0.9 bridge, uses
+configuration key RVA 0x1014A78 with 16-byte XOR 0x5A storage, and reports device
+statistics version 4.226.0. The 2026-12-23 launcher/bridge refresh keeps
+registration 2.0.9.0, the same XOR 0x5A key RVA 0x1014A78, authentication
+4.1.0/20260917 and device statistics 4.226.0, with its own exact hashes.
+Public app configuration was independently verified as data; the runtime still
+rejects any mismatched pair or registration version.
+This is an SDK compatibility table and is not used by the touch UI memory
+resolver.
+The Global host binds the owned client's visible `UnrealWindow`, the same
+class the payload waits for, so a splash or helper HWND is not sent as the
+game window. Post-start communication failures record a sanitized phase and
+exception type.
+CN retains upstream's separately verified 2.0.8/2.0.9 pairs and adds the
+installed 1.6.6 launcher/bridge pair mapped to protocol 2.0.9.0. The CN backend is
 resolved from NTELauncher rather than a potentially stale GameLauncher.config.
-The installed CN 1.6.6 pair inspected on 2026-12-23 matches neither supported
-profile. Correcting the HD path does not establish independent SDK support;
-use the explicit official relay for live testing until a profile is verified.
+HD/UHD installs read ResVersion from the matching PatcherSDK config when the
+default FHD file has none. Pairing and resource-version checks are not live
+login acceptance. On 2026-12-29 the user confirmed CN independent login was
+normal. Logs from that package show CN HD independent sessions reaching UI
+Ready, and the CN saved-login record updated. Global 2026-12-23 independent
+login was not part of that confirmation.
 
 ### Verification and live acceptance
 
 Offline integration checks validate four registration contracts, wrong
 PID/length/command rejection, mixed SDK pairs, argument round trips, Global
-platform environment and account-store isolation. The installed Global 2.0.9
-configuration verification sends no auth requests and runs no vendor code.
+platform environment and account-store isolation. The installed Global
+configuration verification, including the 2026-12-22 and 2026-12-23 refreshes,
+sends no auth requests and runs no vendor code.
 Native fixtures cover exact helper path classification, CN/Global selection,
 ambiguous-region rejection, managed game creation, early mapping and owned
 handle transfer. Synthetic entry-hook tests cover both atomic Global publication
@@ -424,6 +444,8 @@ relay and game logs record this chain. The earlier
 | CN, independent SDK host, SDK 2.0.9 | Exact installed SDK pair matched; runtime logs show saved-register detour and UI Ready. After the fix, the user confirmed the requested login/world/basic-touch retest passed. | No separate control-by-control multitouch, streaming or scene-transition record. |
 | Global, official relay, international client 1.5.5 | Verified DLL mapping through both launcher stages; world HUD screenshot and user confirmation of normal touch UI/operation. | Detailed multitouch, streaming and scene transitions. |
 | Global, independent SDK host, SDK 2.0.9 | Static configuration/profile validation, real runtime initialization and user-confirmed successful login. | World/basic-touch acceptance for this specific host session was not separately itemized. |
+| Global, independent SDK host, international client 1.6.4, 2026-12-22 launcher | User confirmed the standalone host session was normal; diagnostics recorded `authenticated-identity-delivered`. | `TouchUILaunch` payload UI, world entry and basic touch for this client were not accepted in that reply. |
+| CN 1.6.6 HD, independent SDK host, 2026-12-29 | User confirmed CN independent login was normal. Package logs show independent host creation, HD game creation and UI Ready; the CN saved-login record updated. | Does not by itself itemize world entry, multitouch or streaming. Global 2026-12-23 pair live login is still unrecorded. |
 
 The successful CN game worker was PID 94732, created by login host PID 70900.
 Its log recorded native predicate RVA 0x8CDEC20, navigation slot RVA 0xE87F678,

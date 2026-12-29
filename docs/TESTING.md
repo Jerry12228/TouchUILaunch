@@ -67,7 +67,7 @@ There are twenty-five default CTest registrations in
 | `LauncherLog` | `LauncherLogTests` | Opt-in logs, default silence, Unicode paths, captured streams, restoration, error-dialog policy |
 | `MemoryReader` | `MemoryReaderTests` | Raw offsets versus RVAs, cross-page reads, BSS slots, owned snapshots, module retention, invalid headers/protection rejection |
 | `NTE` | `NteTests` | Synthetic UE registrations, owner and bool ABI validation, pending/ambiguous metadata, chained unwind, actual atomic and saved-register detours with concurrent callers, early buffer reuse and trampoline lifetime, ownership CAS, allocation/protection/cache failures; real payload worker failure handshake in the owned test process |
-| `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
+| `NTEInput` | `NteInputTests` | Named Slate/CVar discovery with a synthetic field offset; valid LOCK prefix traversal while ordinary matching remains strict; malformed/ambiguous/stale state rejection; read-only observation helper and filtering that preserves fallback; readonly storage rejection; owned-window thread handshake after a delayed message pump, and startup-window replacement; pager/list semantic discovery and original reply forwarding without diagnostics; scoped capture-query isolation, missing-start notification, geometry/offset metrics and later-owner preservation |
 | `NTECitySkill` | `NteCitySkillTests` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
@@ -126,8 +126,8 @@ To inspect an installed login plan without starting vendor software, run
 `NteRelayTests --plan <HTGame.exe> <package directory> CN` from the build's
 Release directory. The package must include the login host. The host's
 `--verify-installation <installation root> CN` separately checks SDK profiles
-as file data; an unknown pair returns `CnUnsupportedSdk`. Neither check proves
-real-game UI or authentication support.
+as file data and the installed resource version; an unknown pair returns
+`CnUnsupportedSdk`. Neither check proves real-game UI or authentication support.
 `NteRelayTests --official-plan <HTGame.exe>` separately checks the installed
 official executable and common installation root without creating a process.
 
@@ -493,6 +493,9 @@ and successful UI installation. Global official-relay HUD/basic controls had
 already been confirmed by screenshot/user feedback; independent Global login
 was subsequently confirmed. These results do not imply separate acceptance of
 multitouch, streaming, scene transitions or independent Global world/touch.
+On 2026-12-29 the user confirmed CN independent login was normal. CN 1.6.6
+HD logs show independent host startup and UI Ready. Global 2026-12-23 live
+login was not part of that confirmation.
 See [the live acceptance table](NTE_INTERNALS.md#accepted-live-scenarios--2026-11-27)
 for evidence and the preserved Global relay session.
 

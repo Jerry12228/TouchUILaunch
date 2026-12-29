@@ -15,6 +15,7 @@ internal static class IntegrationVerification
         {
             try { action(); } catch (InvalidDataException) { checks++; return; }
             catch (NteGlobalLaunchException) { checks++; return; }
+            catch (NteCnLaunchException) { checks++; return; }
             catch (FileNotFoundException) { checks++; return; }
             catch (ArgumentException) { checks++; return; }
             throw new InvalidOperationException("Invalid contract accepted.");
@@ -37,8 +38,35 @@ internal static class IntegrationVerification
         var global = NteOverseasRegion.Global209;
         Check(NteOverseasRegion.Resolve(NteHostRegion.Global, global.ImageSha256.ToLowerInvariant(), global.BridgeSha256) == global);
         Check(global.Protocol == NteSdkProtocol.Overseas209 && global.Sdk.ConfigurationKeyRva == 0xFAD728);
+        Check(global.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Base64Ascii24);
         Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Global, global.ImageSha256, NteOverseasRegion.Global.BridgeSha256));
         Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Taiwan, global.ImageSha256, global.BridgeSha256));
+        var updated = NteOverseasRegion.Global209Updated;
+        Check(NteOverseasRegion.Resolve(NteHostRegion.Global, updated.ImageSha256.ToLowerInvariant(), updated.BridgeSha256) == updated);
+        Check(updated.Protocol == NteSdkProtocol.Overseas209 && updated.Sdk.ConfigurationKeyRva == 0x1014A78);
+        Check(updated.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16);
+        Check(updated.Sdk.DeviceStatisticsVersion == "4.226.0" && updated.BridgeSha256 == global.BridgeSha256);
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Global, updated.ImageSha256, NteOverseasRegion.Global.BridgeSha256));
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Global, NteOverseasRegion.Global.ImageSha256, updated.BridgeSha256));
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Taiwan, updated.ImageSha256, updated.BridgeSha256));
+        var refresh = NteOverseasRegion.Global209Refresh;
+        Check(NteOverseasRegion.Resolve(NteHostRegion.Global, refresh.ImageSha256.ToLowerInvariant(), refresh.BridgeSha256) == refresh);
+        Check(refresh.Protocol == NteSdkProtocol.Overseas209 && refresh.Sdk.ConfigurationKeyRva == 0x1014A78);
+        Check(refresh.Sdk.ConfigurationKeyStorage == NteOverseasKeyStorage.Xor5ARaw16);
+        Check(refresh.Sdk.DeviceStatisticsVersion == "4.226.0" && refresh.BridgeSha256 != updated.BridgeSha256);
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Global, refresh.ImageSha256, updated.BridgeSha256));
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Global, updated.ImageSha256, refresh.BridgeSha256));
+        Reject(() => NteOverseasRegion.Resolve(NteHostRegion.Taiwan, refresh.ImageSha256, refresh.BridgeSha256));
+        var cn166 = NteCnSdkCompatibility.Resolve(
+            "19160814B9C544C884A162BE4D6D8F9887A93C4D6CAE08140070FA22FAC50939",
+            "9231743B73291749A7DB951771074F72B18CF73DC1422037064772415A89280D");
+        Check(cn166.Protocol == NteSdkProtocol.Cn209);
+        Reject(() => NteCnSdkCompatibility.Resolve(
+            "19160814B9C544C884A162BE4D6D8F9887A93C4D6CAE08140070FA22FAC50939",
+            "AC9D9551810264594082BBD1704BCA588220DA087F4F8FB8600C41F0135E38C4"));
+        Reject(() => NteCnSdkCompatibility.Resolve(
+            "AF1C6D0DFF6B466E9ED0E1E1565DC26F72C4A1149151A53E749832226AB4FB1F",
+            "9231743B73291749A7DB951771074F72B18CF73DC1422037064772415A89280D"));
         var options = new NteHostLaunchOptions(@"D:\测试 Client", "-example=\"two words\"", Region: NteHostRegion.Global);
         Check(NteHostLaunchOptions.Parse(options.ToArguments()) == options);
         Reject(() => NteHostLaunchOptions.Parse(["--game-root", options.GameRoot, "--region", "bad"]));
@@ -78,6 +106,16 @@ internal static class IntegrationVerification
             Reject(() => NteHostLaunchOptions.Parse(["--game-root", fixtureRoot, "--game-executable", "relative.exe"]));
             File.Delete(legacy);
             Reject(() => NteGameLayout.Resolve(fixtureRoot, legacy));
+            string hdExecutable = Path.Combine(fixtureRoot, "hd", NteRegionDefinition.GameExecutableRelativePath);
+            string fhdPatcher = Path.Combine(fixtureRoot, NteRegionDefinition.CnLauncherDirectory,
+                NteRegionDefinition.PatcherSdkRelativePath);
+            string hdPatcher = Path.Combine(fixtureRoot, NteRegionDefinition.CnLauncherDirectory,
+                "UserData/Patcher/hd/PatcherSDK");
+            Directory.CreateDirectory(fhdPatcher); Directory.CreateDirectory(hdPatcher);
+            File.WriteAllText(Path.Combine(fhdPatcher, "config.xml"), "<Config LocalBranch=\"PC_160_FHD\" />");
+            File.WriteAllText(Path.Combine(hdPatcher, "config.xml"), "<Config><ResVersion>1.6.6</ResVersion></Config>");
+            Check(ProbeEnvironment.ResolveInstalledVersion(fixtureRoot, NteRegionDefinition.CN, hdExecutable) == "1.6.6");
+            Check(ProbeEnvironment.ResolveInstalledVersion(fixtureRoot, NteRegionDefinition.CN) == "1.6.6");
         }
         finally { Directory.Delete(fixtureRoot, true); }
         environment.Remove("anchor_w");
@@ -96,12 +134,21 @@ internal static class IntegrationVerification
         {
             try
             {
-                var selected = NteCnSdkCompatibility.LoadAsync(root).GetAwaiter().GetResult();
-                Console.WriteLine("PASS: installed CN SDK profile " + selected.Profile.ProtocolVersion);
+                var layout = NteGameLayout.Resolve(root);
+                var selected = NteCnSdkCompatibility.LoadAsync(root, layout.GameExecutable).GetAwaiter().GetResult();
+                string version = ProbeEnvironment.ResolveInstalledVersion(root, NteRegionDefinition.CN, layout.GameExecutable);
+                Console.WriteLine("PASS: installed CN SDK profile " + selected.Profile.ProtocolVersion +
+                    "; resource version " + version + "; no vendor code or authentication executed.");
             }
             catch (NteCnLaunchException error)
             {
                 Console.Error.WriteLine("FAIL: installed CN SDK profile: " + error.Key + "; no vendor code or authentication executed.");
+                return 1;
+            }
+            catch (Exception error) when (error is InvalidDataException or FileNotFoundException or ArgumentException)
+            {
+                Console.Error.WriteLine("FAIL: installed CN resource version: " + error.GetType().Name +
+                    "; no vendor code or authentication executed.");
                 return 1;
             }
         }
@@ -109,7 +156,9 @@ internal static class IntegrationVerification
         {
             var plan = NteOverseasLaunchPlan.Create(options);
             using var config = NteOverseasApplicationConfiguration.Load(root, region);
+            string version = ProbeEnvironment.ResolveInstalledVersion(root, config.Region.Installation, plan.GameExecutable);
             Console.WriteLine("PASS: installed " + config.Region.Name + " SDK " + config.Region.Protocol.Version +
+                "; resource version " + version +
                 "; public application configuration validated; no code executed or authentication requested.");
         }
         return 0;
