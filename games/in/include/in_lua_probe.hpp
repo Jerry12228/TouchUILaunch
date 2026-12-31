@@ -353,14 +353,35 @@ inline bool contains_icase(std::string_view hay, std::string_view needle) {
 }
 
 // Decides whether GameplayStatics.GetPlatformName() should return "Android" for a given
-// Lua 5.4 caller stack. Protects Windows PC login/SDK/HotUpdate/downloads/display/shaders
-// while giving all UI, MultiPlatform, Input, HUD, Settings, and Touch/Joystick modules
-// "Android" from their very first initialization call.
+// Lua 5.4 caller stack ("frame0 <- frame1 <- frame2 <- frame3").
+// Inspects the direct non-wrapper caller (skipping PaperGlobalFunctions.lua) so that
+// UI/Setting/CenterInfo/Input modules launched from HotUpdate or SysLogin still receive
+// "Android", while PaperSDK (anywhere in the stack) and direct SDK/HotUpdate/SysLogin/
+// Download/Display callers always stay "Windows".
 inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
     if (lua_stack.empty()) return false;
-    // Hard safety denylist: always keep Windows for SDK, login, hotupdate, downloads, analytics, PC display.
-    static constexpr std::string_view kDeny[] = {
-        "PaperSDK",
+    // PaperSDK anywhere on the stack must always stay Windows (including via BP_PaperMultiPlatformManager).
+    if (contains_icase(lua_stack, "PaperSDK")) return false;
+
+    // Split frames on " <- " and find the first non-wrapper caller frame.
+    std::string_view direct_caller;
+    size_t pos = 0;
+    while (pos < lua_stack.size()) {
+        const size_t sep = lua_stack.find(" <- ", pos);
+        const std::string_view frame = (sep == std::string_view::npos)
+            ? lua_stack.substr(pos)
+            : lua_stack.substr(pos, sep - pos);
+        if (!contains_icase(frame, "PaperGlobalFunctions.lua")) {
+            direct_caller = frame;
+            break;
+        }
+        if (sep == std::string_view::npos) break;
+        pos = sep + 4;
+    }
+    if (direct_caller.empty()) direct_caller = lua_stack;
+
+    // Direct caller denylist: HotUpdate, SysLogin, downloads, analytics, network, PC display, raw data/app.
+    static constexpr std::string_view kDenyDirect[] = {
         "HotUpdate/",
         "SysLogin/",
         "PackageDownload",
@@ -371,19 +392,24 @@ inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
         "PaperNetworkMgr",
         "BinkMedia",
         "DisplaySettingHelper",
+        "PaperDataMgr",
+        "GameAdapter",
     };
-    for (const auto token : kDeny) {
-        if (contains_icase(lua_stack, token)) return false;
+    for (const auto token : kDenyDirect) {
+        if (contains_icase(direct_caller, token)) return false;
     }
-    // Explicit allowlist: UI, MultiPlatform, Input, Settings, HUD, Camera, Touch/Joystick, Ability, Photo.
-    static constexpr std::string_view kAllow[] = {
+
+    // Direct caller allowlist: MultiPlatform, Input, UI, Settings, CenterInfo, X6GameLauncher, HUD/Camera/Touch.
+    static constexpr std::string_view kAllowDirect[] = {
         "BP_PaperMultiPlatformManager",
         "Logics/Input/",
         "Logics/UI/",
         "PaperPanelManager",
+        "Logics/Setting/",
+        "Logics/CenterInfo/",
+        "X6GameLauncher",
         "@UI/",
         "/UI/",
-        "Logics/Setting/",
         "NikkiPlayerController",
         "CameraPlayerSettingProcessor",
         "Logics/Ability/",
@@ -392,8 +418,8 @@ inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
         "UTC",
         "Joystick",
     };
-    for (const auto token : kAllow) {
-        if (contains_icase(lua_stack, token)) return true;
+    for (const auto token : kAllowDirect) {
+        if (contains_icase(direct_caller, token)) return true;
     }
     return false;
 }

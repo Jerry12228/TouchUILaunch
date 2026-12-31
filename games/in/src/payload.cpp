@@ -119,7 +119,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v8(Lua54-selective-platform-routing)");
+                "; mode=pure-UFunction-Func-slot-v9(Lua54-direct-caller-routing)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));

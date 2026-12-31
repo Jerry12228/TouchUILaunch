@@ -489,6 +489,21 @@ void test_synthetic_reflection_and_hooks() {
     check(!lua_probe::should_spoof_platform_for_lua_stack(
         "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/Clothes/ClothesChangeCore.lua"),
         "ClothesChange stays Windows to preserve PC graphics");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@Logics/Setting/SettingModule.lua <- @GameBP/GameMode/NikkiLoginGM_BP_C.lua <- @PaperLuaFramework/HotUpdate/PaperHotUpdateMgr.lua"),
+        "SettingModule init triggered by HotUpdate transition gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @X6GameLauncher.lua <- @PaperLuaFramework/PaperLuaApp.lua"),
+        "X6GameLauncher direct caller gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/CenterInfo/CenterInfoModule.lua <- @UI/SysLogin/Mobile/MobileLoginViewModel.lua"),
+        "CenterInfoModule triggered from SysLogin gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@UI/SysSettings/PC/SettingViewModel.lua <- @UI/SysLogin/Mobile/MobileLoginViewModel.lua"),
+        "SettingViewModel opened from SysLogin gets Android");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Data/PaperDataMgr.lua <- @X6GameLauncher.lua <- @PaperLuaFramework/PaperLuaApp.lua"),
+        "PaperDataMgr direct caller stays Windows");
 }
 }
 
