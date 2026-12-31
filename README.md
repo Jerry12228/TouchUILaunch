@@ -190,7 +190,7 @@ Example:
 | --- | --- | --- | --- |
 | `--IN` | Yes | Select Infinity Nikki | None |
 | `--game '<path-to-X6Game-Win64-Shipping.exe>'` | Yes | Specify the game executable path | String |
-| `--in-launcher '<xstarter.exe, launcher.exe or InfinityNikki.exe>'` | No | Override the auto-detected official entry. Default uses the latest versioned `xstarter.exe -skiplauncher` and does not show the official launcher window | String |
+| `--in-launcher '<xstarter.exe, launcher.exe or InfinityNikki.exe>'` | No | 1. Point to `xstarter.exe` (e.g. `...\1.3.4\xstarter.exe`): automatically passes `-skiplauncher` to skip the official launcher UI.<br>2. Point to `launcher.exe`: opens the visible official launcher window directly (does not search for a sibling `xstarter.exe`).<br>3. Point to `InfinityNikki.exe`: launches directly as the bootstrap entry (without `-skiplauncher`). | String |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments to the official start entry | String |
 
@@ -202,7 +202,7 @@ Pass `--in-launcher` with `launcher.exe` only when the visible official launcher
 
 ### Notes
 
-1. Exit the selected game before launching; for NTE and Infinity Nikki, also exit the official launcher.
+1. Exit the selected game and the official launcher it uses before launching.
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.
@@ -237,7 +237,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield, Arknights, Petit Planet, default AP, and Infinity Nikki use `TouchUILaunch.dll`.
+ZZZ, NTE, Endfield, Arknights, Petit Planet, AP, and Infinity Nikki use `TouchUILaunch.dll`.
 
 NTE direct login also requires an external login host in `nte-login-host/`.
 Build it with:

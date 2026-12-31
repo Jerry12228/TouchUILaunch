@@ -20,7 +20,6 @@
 - [星布谷地](#星布谷地)
 - [蓝色星原](#蓝色星原)
 - [无限暖暖](#无限暖暖)
-- [无限暖暖](#无限暖暖)
 
 ## 使用方法
 
@@ -191,7 +190,7 @@
 |----------|---|---|---|
 | `--IN` | 必要 | 指定目标游戏为无限暖暖 | 无 |
 | `--game '<X6Game-Win64-Shipping.exe 路径>'` | 必要 | 指定游戏路径 | 字符串 |
-| `--in-launcher '<xstarter.exe、launcher.exe 或 InfinityNikki.exe>'` | 可选 | 覆盖自动检测的官方入口。默认使用最新版本目录中的 `xstarter.exe -skiplauncher`，不弹出官启主界面 | 字符串 |
+| `--in-launcher '<xstarter.exe、launcher.exe 或 InfinityNikki.exe>'` | 可选 | 1. 指向 xstarter.exe（如 ...\1.3.4\xstarter.exe）：自动带 -skiplauncher 跳过官启界面启动。<br>2. 指向 launcher.exe：直接打开可见官启主界面（不会再去查找旁边的 xstarter.exe）。<br>3. 指向 InfinityNikki.exe：直接作为引导入口启动（不带 -skiplauncher）。 | 字符串 |
 | `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
 | `--extra '<额外参数>'` | 可选 | 启动时向官方启动入口追加一段参数 | 字符串 |
 
@@ -203,7 +202,7 @@
 
 ### 注意：
 
-1. 请先退出目标游戏；异环和无限暖暖还需退出官方启动器。
+1. 请先退出目标游戏和目标游戏使用的官方启动器。
 2. 日志位于启动器目录中的 `logs/`。异环携带 `--log` 时还会记录有数量与时长上限的输入诊断，供触控／拖动问题排查。
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
@@ -239,7 +238,7 @@
 ```
 
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
-绝区零、异环、终末地、明日方舟、星布谷地、默认蓝色星原和无限暖暖路径均使用 `TouchUILaunch.dll`；
+绝区零、异环、终末地、明日方舟、星布谷地、蓝色星原和无限暖暖路径均使用 `TouchUILaunch.dll`；
 
 异环直接登录需外置登录，位于 `nte-login-host/` ，使用以下命令构建。
 ```powershell
