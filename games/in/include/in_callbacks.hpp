@@ -83,6 +83,7 @@ struct RuntimeState {
     SlotState slots[static_cast<size_t>(SlotId::Count)]{};
     wchar_t target_platform[16]{L"Android"};
     std::atomic<bool> spoof_platform_name{true};
+    std::atomic<bool> lua_caller_selective{false};
     std::atomic<uint64_t> boot_spoof_limit{0};
     std::atomic<bool> auto_arm_on_camera_init{false};
     lua_probe::LiveLuaTracker lua_tracker;
@@ -170,24 +171,33 @@ inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     auto& s = state().slots[static_cast<size_t>(SlotId::PlatformName)];
     if (s.original) s.original(ctx, stack, result);
     const auto call_num = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
-    const auto boot_limit = state().boot_spoof_limit.load(std::memory_order_acquire);
-    const auto paper_calls = state().slots[static_cast<size_t>(SlotId::PaperRouterObserve)].calls.load(std::memory_order_relaxed);
-    const bool in_boot_window = boot_limit > 0 && call_num <= boot_limit && paper_calls == 0;
-    const bool spoof = in_boot_window || state().spoof_platform_name.load(std::memory_order_acquire);
+    const bool selective = state().lua_caller_selective.load(std::memory_order_acquire);
+    char lua_stack[384]{};
+    bool has_lua_stack = false;
+    if (selective || state().on_platform_lua_caller)
+        has_lua_stack = state().lua_tracker.capture_caller_stack(lua_stack, sizeof(lua_stack));
+
+    bool spoof = false;
+    if (selective) {
+        spoof = has_lua_stack && lua_probe::should_spoof_platform_for_lua_stack(lua_stack);
+    } else {
+        const auto boot_limit = state().boot_spoof_limit.load(std::memory_order_acquire);
+        const auto paper_calls = state().slots[static_cast<size_t>(SlotId::PaperRouterObserve)].calls.load(std::memory_order_relaxed);
+        const bool in_boot_window = boot_limit > 0 && call_num <= boot_limit && paper_calls == 0;
+        spoof = in_boot_window || state().spoof_platform_name.load(std::memory_order_acquire);
+    }
     if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
     if (state().on_platform_lua_caller) {
-        char lua_stack[384]{};
-        if (state().lua_tracker.capture_caller_stack(lua_stack, sizeof(lua_stack)))
+        if (has_lua_stack)
             state().on_platform_lua_caller(call_num, spoof, lua_stack);
         else if (call_num <= 5)
             state().on_platform_lua_caller(call_num, spoof, "<no-lua-frame>");
     }
-    if (state().on_first_call && (call_num == 1 || call_num == 10 || call_num == 20 || call_num == 21 || call_num == 100)) {
+    if (state().on_first_call && (call_num == 1 || call_num == 10 || call_num == 100)) {
         state().on_first_call(SlotId::PlatformName,
-            in_boot_window ? "GetPlatformName -> Android (early-boot window)"
-            : spoof ? "GetPlatformName -> Android"
-            : "GetPlatformName (Windows for PaperSDK)");
+            selective ? (spoof ? "GetPlatformName -> Android (Lua-selective)" : "GetPlatformName -> Windows (Lua-selective)")
+            : (spoof ? "GetPlatformName -> Android" : "GetPlatformName -> Windows"));
     }
 }
 
@@ -305,6 +315,20 @@ inline void wrap_platform_key_observe(void* ctx, void* stack, void* result) {
     }
 }
 
+template<SlotId Id>
+inline void wrap_mouse_disable_observe(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(Id)];
+    uint8_t val = 0xFF;
+    const bool got = read_locals_u8(stack, s.ufunction_object, 0, val);
+    if (s.original) s.original(ctx, stack, result);
+    const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (state().on_detail && n <= 20) {
+        char msg[64]{};
+        std::snprintf(msg, sizeof(msg), "bDisable=%s", got ? (val ? "true" : "false") : "?");
+        state().on_detail(Id, msg);
+    }
+}
+
 inline void wrap_set_touch_enable_observe(void* ctx, void* stack, void* result) {
     auto& s = state().slots[static_cast<size_t>(SlotId::SetTouchInputEnableObserve)];
     uint8_t val = 0xFF;
@@ -334,8 +358,8 @@ inline NativeFunc wrapper_for(SlotId id) {
         case SlotId::PaperRouterObserve: return &wrap_paper_router_observe;
         case SlotId::X6InputDeviceType: return &wrap_enum_getter<SlotId::X6InputDeviceType, 4>;      // EX6InputDeviceKeyType::TouchScreen = 4
         case SlotId::PaperInputDeviceType: return &wrap_enum_getter<SlotId::PaperInputDeviceType, 4>; // EPaperInputDeviceKeyType::TouchScreen = 4
-        case SlotId::X6MouseDisableObserve: return &wrap_observe_only<SlotId::X6MouseDisableObserve>;
-        case SlotId::PaperMouseDisableObserve: return &wrap_observe_only<SlotId::PaperMouseDisableObserve>;
+        case SlotId::X6MouseDisableObserve: return &wrap_mouse_disable_observe<SlotId::X6MouseDisableObserve>;
+        case SlotId::PaperMouseDisableObserve: return &wrap_mouse_disable_observe<SlotId::PaperMouseDisableObserve>;
         case SlotId::CameraInputDeviceType: return &wrap_enum_getter<SlotId::CameraInputDeviceType, 3>; // EX6CameraInputDeviceType::TouchScreen = 3
         case SlotId::CameraPlatformType: return &wrap_enum_getter<SlotId::CameraPlatformType, 2>;     // EX6CameraPlatformType::Mobile = 2
         case SlotId::CameraSetInputDeviceObserve: return &wrap_camera_set_input_device;

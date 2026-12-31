@@ -457,6 +457,38 @@ void test_synthetic_reflection_and_hooks() {
     check(lua_probe::walk_lua54_stack_direct_seh(reinterpret_cast<uintptr_t>(fake_l), direct_buf, sizeof(direct_buf)),
         "direct Lua 5.4 CallInfo->Proto walker succeeds without lua_getinfo");
     check(std::string_view(direct_buf) == src_path, "direct walker recovers exact Lua source path");
+
+    // Verify per-Lua-module platform routing policy against real captured Infinity Nikki stacks
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @GameBP/Manager/BP_PaperMultiPlatformManager_C.lua <- @X6GameLauncher.lua"),
+        "BP_PaperMultiPlatformManager init gets Android");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @GameBP/Manager/BP_PaperMultiPlatformManager_C.lua <- @PaperLuaFramework/PaperSDK/PaperSDKMgr.lua"),
+        "BP_PaperMultiPlatformManager called by PaperSDKMgr stays Windows");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/Input/InputModule.lua <- @Logics/Login/LoginModule.lua"),
+        "InputModule gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/UI/UIModule.lua <- @GameBP/Manager/PaperPanelManagerV2.lua"),
+        "UIModule and PaperPanelManagerV2 get Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@Logics/Setting/SettingModule.lua <- @Logics/ModuleServiceAnchor.lua"),
+        "SettingModule gets Android");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/Setting/DisplaySettingHelper.lua <- @Logics/Setting/SettingConfig.lua"),
+        "DisplaySettingHelper stays Windows");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/HotUpdate/PaperHotUpdateMgr.lua <- @PaperLuaFramework/HotUpdate/HotUpdateViewModel.lua"),
+        "HotUpdate stays Windows");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@UI/SysLogin/Mobile/MobileLoginViewModel.lua <- @UI/SysLogin/PC/WBP_Login_PC_C.lua"),
+        "SysLogin stays Windows");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@Logics/PackageDownload/PackageDownloadModule.lua <- @UI/SysLogin/PC/WBP_Login_PC_C.lua"),
+        "PackageDownload stays Windows");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/Clothes/ClothesChangeCore.lua"),
+        "ClothesChange stays Windows to preserve PC graphics");
 }
 }
 

@@ -63,7 +63,7 @@ struct TargetBinding {
 };
 
 constexpr TargetBinding kBindings[] = {
-    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "auto-post-login(Windows->Android)+F8"},
+    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "lua-selective(UI/Input/Settings->Android,SDK/Login->Windows)"},
     {touchui::in::callbacks::SlotId::PreviewPlatformObserve, "GameplayStatics", "GetPlatformNameInEditorPreviewAndRuntime", true, "observe-only"},
     {touchui::in::callbacks::SlotId::X6InputDeviceType, "X6InputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
     {touchui::in::callbacks::SlotId::PaperInputDeviceType, "PaperInputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
@@ -119,7 +119,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v7b(Lua54-direct-walker+api-discovery)");
+                "; mode=pure-UFunction-Func-slot-v8(Lua54-selective-platform-routing)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -202,10 +202,13 @@ DWORD WINAPI initialize(void*) {
         loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
-        // Keep PC boot/login clean while tracing every unique Lua 5.4 caller of GetPlatformName().
+        // Per-Lua-module selective routing from call #1:
+        // UI / BP_PaperMultiPlatformManager / Input / Settings / HUD / Joystick -> "Android";
+        // PaperSDK / HotUpdate / SysLogin / PackageDownload / DisplaySettingHelper -> "Windows".
+        callbacks::state().lua_caller_selective.store(true, std::memory_order_release);
         callbacks::state().boot_spoof_limit.store(0, std::memory_order_release);
         callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
-        callbacks::state().auto_arm_on_camera_init.store(true, std::memory_order_release);
+        callbacks::state().auto_arm_on_camera_init.store(false, std::memory_order_release);
         callbacks::state().lua_tracker.api = lua_probe::discover_lua_debug_api(base, sections);
         if (want_log) {
             callbacks::state().on_first_call = &on_callback_hit;
@@ -270,10 +273,11 @@ DWORD WINAPI initialize(void*) {
             Sleep(50);
             const bool f8_down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
             if (f8_down && !prev_f8) {
-                const bool now_on = !callbacks::state().spoof_platform_name.load(std::memory_order_acquire);
-                callbacks::state().spoof_platform_name.store(now_on, std::memory_order_release);
-                MessageBeep(now_on ? MB_OK : MB_ICONASTERISK);
-                log_line(std::string("[hotkey] F8 -> GetPlatformName spoof=") + (now_on ? "ON (Android)" : "OFF (Windows)"));
+                const bool now_sel = !callbacks::state().lua_caller_selective.load(std::memory_order_acquire);
+                callbacks::state().lua_caller_selective.store(now_sel, std::memory_order_release);
+                callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
+                MessageBeep(now_sel ? MB_OK : MB_ICONASTERISK);
+                log_line(std::string("[hotkey] F8 -> Lua-selective routing=") + (now_sel ? "ON (UI=Android, SDK=Windows)" : "OFF (all Windows)"));
             }
             prev_f8 = f8_down;
 
@@ -284,11 +288,12 @@ DWORD WINAPI initialize(void*) {
 
             if (!logged_window && window_ready(pid)) {
                 logged_window = true;
-                log_line("UnrealWindow detected visible. Log in normally, then press F8 before clicking Enter Game.");
+                log_line("UnrealWindow detected visible (Lua-selective platform routing active).");
             }
             uint64_t total_calls = 0;
             std::ostringstream summary;
-            summary << "Telemetry summary (spoof=" << (callbacks::state().spoof_platform_name.load(std::memory_order_acquire) ? "Android" : "Windows") << "):";
+            summary << "Telemetry summary (mode="
+                << (callbacks::state().lua_caller_selective.load(std::memory_order_acquire) ? "lua-selective" : "windows") << "):";
             for (const auto& b : kBindings) {
                 const auto& s = callbacks::state().slots[static_cast<size_t>(b.id)];
                 if (!s.installed) continue;

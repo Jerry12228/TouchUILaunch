@@ -336,6 +336,68 @@ inline bool format_lua_stack_seh(const LuaDebugApi& api, void* L, char* out, siz
     }
 }
 
+inline bool contains_icase(std::string_view hay, std::string_view needle) {
+    if (needle.empty() || hay.size() < needle.size()) return false;
+    for (size_t i = 0; i + needle.size() <= hay.size(); ++i) {
+        bool match = true;
+        for (size_t j = 0; j < needle.size(); ++j) {
+            unsigned char a = static_cast<unsigned char>(hay[i + j]);
+            unsigned char b = static_cast<unsigned char>(needle[j]);
+            if (a >= 'A' && a <= 'Z') a = static_cast<unsigned char>(a + ('a' - 'A'));
+            if (b >= 'A' && b <= 'Z') b = static_cast<unsigned char>(b + ('a' - 'A'));
+            if (a != b) { match = false; break; }
+        }
+        if (match) return true;
+    }
+    return false;
+}
+
+// Decides whether GameplayStatics.GetPlatformName() should return "Android" for a given
+// Lua 5.4 caller stack. Protects Windows PC login/SDK/HotUpdate/downloads/display/shaders
+// while giving all UI, MultiPlatform, Input, HUD, Settings, and Touch/Joystick modules
+// "Android" from their very first initialization call.
+inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
+    if (lua_stack.empty()) return false;
+    // Hard safety denylist: always keep Windows for SDK, login, hotupdate, downloads, analytics, PC display.
+    static constexpr std::string_view kDeny[] = {
+        "PaperSDK",
+        "HotUpdate/",
+        "SysLogin/",
+        "PackageDownload",
+        "ClothesPackage",
+        "GFManage",
+        "Analytics/",
+        "PerfSceneMonitor",
+        "PaperNetworkMgr",
+        "BinkMedia",
+        "DisplaySettingHelper",
+    };
+    for (const auto token : kDeny) {
+        if (contains_icase(lua_stack, token)) return false;
+    }
+    // Explicit allowlist: UI, MultiPlatform, Input, Settings, HUD, Camera, Touch/Joystick, Ability, Photo.
+    static constexpr std::string_view kAllow[] = {
+        "BP_PaperMultiPlatformManager",
+        "Logics/Input/",
+        "Logics/UI/",
+        "PaperPanelManager",
+        "@UI/",
+        "/UI/",
+        "Logics/Setting/",
+        "NikkiPlayerController",
+        "CameraPlayerSettingProcessor",
+        "Logics/Ability/",
+        "Logics/Combat/",
+        "Logics/Photograph",
+        "UTC",
+        "Joystick",
+    };
+    for (const auto token : kAllow) {
+        if (contains_icase(lua_stack, token)) return true;
+    }
+    return false;
+}
+
 struct LiveLuaTracker {
     LuaDebugApi api;
     std::atomic<uintptr_t> cached_state{0};
@@ -347,22 +409,23 @@ struct LiveLuaTracker {
     }
 
     bool capture_caller_stack(char* out, size_t out_cap) {
-        const auto cached = cached_state.load(std::memory_order_acquire);
-        if (cached && looks_like_lua54_state(cached)) {
-            if (capture_from_state(cached, out, out_cap))
-                return true;
-        }
+        // Scan current C++ thread stack first so active coroutines are preferred over a stale cached state.
         volatile uintptr_t anchor = 0;
         const auto stack_base = reinterpret_cast<uintptr_t>(&anchor);
-        for (size_t off = 0x20; off < 0x2000; off += 8) {
+        for (size_t off = 0x20; off < 0x1800; off += 8) {
             const uintptr_t slot = stack_base + off;
-            if (!discovery::readable_range(slot, 8)) break;
             const uintptr_t cand = *reinterpret_cast<const uintptr_t*>(slot);
+            if (!discovery::is_user_pointer(cand) || (cand & 7u) != 0) continue;
             if (!looks_like_lua54_state(cand)) continue;
             if (capture_from_state(cand, out, out_cap)) {
                 cached_state.store(cand, std::memory_order_release);
                 return true;
             }
+        }
+        const auto cached = cached_state.load(std::memory_order_acquire);
+        if (cached && looks_like_lua54_state(cached)) {
+            if (capture_from_state(cached, out, out_cap))
+                return true;
         }
         return false;
     }
