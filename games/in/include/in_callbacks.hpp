@@ -1,5 +1,6 @@
 #pragma once
 #include "in_discovery.hpp"
+#include "in_lua_probe.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdint>
@@ -84,8 +85,10 @@ struct RuntimeState {
     std::atomic<bool> spoof_platform_name{true};
     std::atomic<uint64_t> boot_spoof_limit{0};
     std::atomic<bool> auto_arm_on_camera_init{false};
+    lua_probe::LiveLuaTracker lua_tracker;
     void (*on_first_call)(SlotId id, const char* detail){};
     void (*on_detail)(SlotId id, const char* detail){};
+    void (*on_platform_lua_caller)(uint64_t call_num, bool spoofed, const char* lua_stack){};
 };
 
 // Safely reads an ASCII preview of a UE FString from a native ProcessEvent FFrame::Locals
@@ -173,6 +176,13 @@ inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     const bool spoof = in_boot_window || state().spoof_platform_name.load(std::memory_order_acquire);
     if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
+    if (state().on_platform_lua_caller && state().lua_tracker.api.ready()) {
+        char lua_stack[384]{};
+        if (state().lua_tracker.capture_caller_stack(lua_stack, sizeof(lua_stack)))
+            state().on_platform_lua_caller(call_num, spoof, lua_stack);
+        else if (call_num <= 5)
+            state().on_platform_lua_caller(call_num, spoof, "<no-lua-frame>");
+    }
     if (state().on_first_call && (call_num == 1 || call_num == 10 || call_num == 20 || call_num == 21 || call_num == 100)) {
         state().on_first_call(SlotId::PlatformName,
             in_boot_window ? "GetPlatformName -> Android (early-boot window)"

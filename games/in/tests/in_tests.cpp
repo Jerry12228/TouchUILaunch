@@ -34,6 +34,26 @@ void fake_enum_exec(void*, void*, void* result) {
 
 void fake_void_exec(void*, void*, void*) {}
 
+int fake_lua_getstack(void*, int level, touchui::in::lua_probe::Lua54Debug* ar) {
+    if (!ar || level < 0 || level >= 2) return 0;
+    ar->event = level;
+    return 1;
+}
+
+int fake_lua_getinfo(void*, const char*, touchui::in::lua_probe::Lua54Debug* ar) {
+    if (!ar) return 0;
+    if (ar->event == 0) {
+        ar->what = "C";
+        ar->source = "=[C]";
+        ar->currentline = -1;
+    } else {
+        ar->what = "Lua";
+        ar->source = "@Game/Script/UI/PlatformMgr.lua";
+        ar->currentline = 42;
+    }
+    return 1;
+}
+
 struct SyntheticNamePool {
     alignas(16) uint8_t pool_storage[0x80]{};
     alignas(16) uint8_t block0[0x10000]{};
@@ -389,6 +409,27 @@ void test_synthetic_reflection_and_hooks() {
         "rollback restores GetPlatformName");
     check(*reinterpret_cast<uintptr_t*>(fn_x6in + 0xD8) == reinterpret_cast<uintptr_t>(&fake_enum_exec),
         "rollback restores X6InputDeviceType");
+
+    // Synthetic Lua 5.4 state + stack capture verification
+    alignas(16) uint8_t fake_l[0x40]{};
+    alignas(16) uint8_t fake_g[0x40]{};
+    alignas(16) uint8_t fake_ci[0x40]{};
+    fake_l[0x08] = 0x08; // LUA_VTHREAD
+    fake_l[0x0A] = 0x00; // LUA_OK
+    *reinterpret_cast<uint16_t*>(fake_l + 0x0C) = 3; // nci
+    *reinterpret_cast<uintptr_t*>(fake_l + 0x18) = reinterpret_cast<uintptr_t>(fake_g);
+    *reinterpret_cast<uintptr_t*>(fake_l + 0x20) = reinterpret_cast<uintptr_t>(fake_ci);
+    check(lua_probe::looks_like_lua54_state(reinterpret_cast<uintptr_t>(fake_l)), "synthetic Lua 5.4 state recognized");
+    fake_l[0x08] = 0x04;
+    check(!lua_probe::looks_like_lua54_state(reinterpret_cast<uintptr_t>(fake_l)), "non-thread Lua object rejected");
+    fake_l[0x08] = 0x08;
+
+    lua_probe::LuaDebugApi fake_api;
+    fake_api.lua_getstack_addr = reinterpret_cast<uintptr_t>(&fake_lua_getstack);
+    fake_api.lua_getinfo_addr = reinterpret_cast<uintptr_t>(&fake_lua_getinfo);
+    char trace_buf[256]{};
+    check(lua_probe::format_lua_stack_seh(fake_api, fake_l, trace_buf, sizeof(trace_buf)), "format_lua_stack_seh succeeds");
+    check(std::string_view(trace_buf) == "@Game/Script/UI/PlatformMgr.lua:42", "formats Lua 5.4 source:line skipping level-0 C wrapper");
 }
 }
 

@@ -181,7 +181,7 @@ target_link_libraries(APLaunchTests PRIVATE TouchUIAP psapi)
 add_dependencies(APLaunchTests APSceneHost TouchUILaunchPayload)
 
 add_executable(InTests games/in/tests/in_tests.cpp)
-target_link_libraries(InTests PRIVATE TouchUIHeaders user32)
+target_link_libraries(InTests PRIVATE TouchUIHeaders Hde64 user32)
 add_dependencies(InTests TouchUILaunchPayload)
 
 foreach(fixture IN ITEMS Success Reject Slow)

@@ -6,6 +6,7 @@
 #include "payload_entry.hpp"
 #include <cstdio>
 #include <mutex>
+#include <set>
 #include <share.h>
 #include <sstream>
 
@@ -13,12 +14,33 @@ namespace {
 HMODULE g_self{};
 FILE* g_log{};
 std::mutex g_log_mutex;
+std::set<std::string> g_seen_lua_callers;
 
 void log_line(const std::string& msg) {
     std::lock_guard lock(g_log_mutex);
     if (!g_log) return;
     std::fprintf(g_log, "tick=%llu %s\n", static_cast<unsigned long long>(GetTickCount64()), msg.c_str());
     std::fflush(g_log);
+}
+
+void on_platform_lua_caller(uint64_t call_num, bool spoofed, const char* lua_stack) {
+    if (!lua_stack || !*lua_stack) return;
+    std::string key(lua_stack);
+    {
+        std::lock_guard lock(g_log_mutex);
+        if (g_seen_lua_callers.size() >= 150 || g_seen_lua_callers.contains(key))
+            return;
+        g_seen_lua_callers.insert(key);
+    }
+    const auto paper_calls = touchui::in::callbacks::state()
+        .slots[static_cast<size_t>(touchui::in::callbacks::SlotId::PaperRouterObserve)]
+        .calls.load(std::memory_order_relaxed);
+    std::ostringstream out;
+    out << "[lua-caller] GetPlatformName #" << call_num
+        << " paper=" << paper_calls
+        << " ret=" << (spoofed ? "Android" : "Windows")
+        << " stack=" << key;
+    log_line(out.str());
 }
 
 void on_callback_hit(touchui::in::callbacks::SlotId id, const char* detail) {
@@ -97,7 +119,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v6(3-phase-boot1..20+CameraInit+LuaProbe)");
+                "; mode=pure-UFunction-Func-slot-v7(Lua54-caller-tracer+CameraInit)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -180,36 +202,27 @@ DWORD WINAPI initialize(void*) {
         loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
-        // 3-phase platform strategy:
-        // 1) Calls 1..20 (before PaperRouter #1): return "Android" so early Lua PlatformMgr caches mobile UI.
-        // 2) PaperRouter #1..#39 (login/patchlist/gosserverlist): return "Windows" so PC SDK succeeds.
-        // 3) First X6PlayerCameraManagerBase.SetX6CameraInputDeviceType onward: return "Android" for world HUD.
-        callbacks::state().boot_spoof_limit.store(20, std::memory_order_release);
+        // Keep PC boot/login clean while tracing every unique Lua 5.4 caller of GetPlatformName().
+        callbacks::state().boot_spoof_limit.store(0, std::memory_order_release);
         callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
         callbacks::state().auto_arm_on_camera_init.store(true, std::memory_order_release);
+        callbacks::state().lua_tracker.api = lua_probe::discover_lua_debug_api(base, sections);
         if (want_log) {
             callbacks::state().on_first_call = &on_callback_hit;
             callbacks::state().on_detail = &on_callback_hit;
-            // Read-only probe for Lua version & traceback anchor in unpacked .rdata.
-            for (const char* needle : {"Lua 5.", "stack traceback:", "LuaJIT"}) {
-                const auto hits = discovery::find_ascii_in_rdata(base, sections, needle, 3);
-                if (!hits.empty()) {
-                    std::ostringstream oss;
-                    oss << "Rdata probe '" << needle << "' hits=" << hits.size() << ":";
-                    for (auto rva : hits) {
-                        char sample[48]{};
-                        if (discovery::readable_range(base + rva, 40)) {
-                            for (int i = 0; i < 40; ++i) {
-                                const char c = *reinterpret_cast<const char*>(base + rva + i);
-                                if (!c) break;
-                                sample[i] = (c >= 0x20 && c < 0x7F) ? c : ' ';
-                            }
-                        }
-                        oss << " " << hex64(rva) << "(\"" << sample << "\")";
-                    }
-                    log_line(oss.str());
-                }
-            }
+            callbacks::state().on_platform_lua_caller = &on_platform_lua_caller;
+            const auto& lapi = callbacks::state().lua_tracker.api;
+            std::ostringstream oss;
+            oss << "Lua 5.4 debug API discovery: tb_str=" << hex64(lapi.traceback_str_rva)
+                << " tb_ref=" << hex64(lapi.traceback_ref_rva)
+                << " slnt_ref=" << hex64(lapi.slnt_ref_rva)
+                << " lua_getstack=" << (lapi.lua_getstack_addr ? hex64(lapi.lua_getstack_addr - base) : "NONE")
+                << " lua_getinfo=" << (lapi.lua_getinfo_addr ? hex64(lapi.lua_getinfo_addr - base) : "NONE")
+                << " calls=[";
+            for (size_t i = 0; i < lapi.candidate_calls.size(); ++i)
+                oss << (i ? "," : "") << hex64(lapi.candidate_calls[i]);
+            oss << "]";
+            log_line(oss.str());
         }
 
         size_t installed_count = 0;
