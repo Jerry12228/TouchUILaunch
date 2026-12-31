@@ -320,14 +320,19 @@ void test_synthetic_reflection_and_hooks() {
     check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PreviewPlatformObserve)].calls.load() == 1,
         "PreviewPlatform observe counter incremented");
 
-    // Call enum getters -> TouchScreen(4), TouchScreen(3), Mobile(2)
+    // Call enum getters -> TouchScreen(4), TouchScreen(3), Mobile(2), plus auto-arm check
+    callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
+    callbacks::state().auto_arm_on_input_query.store(true, std::memory_order_release);
     uint8_t enum_out = 0;
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_x6in + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 4, "X6InputDeviceType returns TouchScreen=4");
+    check(callbacks::state().spoof_platform_name.load(std::memory_order_acquire),
+        "first X6InputDeviceType call auto-arms GetPlatformName -> Android");
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_cam_dev + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 3, "CameraInputDeviceType returns TouchScreen=3");
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_cam_plat + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 2, "CameraPlatformType returns Mobile=2");
+    callbacks::state().auto_arm_on_input_query.store(false, std::memory_order_release);
 
     // Rollback restores original exec pointers cleanly.
     callbacks::rollback_all();

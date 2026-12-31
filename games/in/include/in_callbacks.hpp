@@ -80,6 +80,7 @@ struct RuntimeState {
     SlotState slots[static_cast<size_t>(SlotId::Count)]{};
     wchar_t target_platform[16]{L"Android"};
     std::atomic<bool> spoof_platform_name{true};
+    std::atomic<bool> auto_arm_on_input_query{false};
     void (*on_first_call)(SlotId id, const char* detail){};
 };
 
@@ -126,7 +127,14 @@ inline void wrap_enum_getter(void* ctx, void* stack, void* result) {
         *static_cast<uint8_t*>(result) = ForcedValue;
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
     }
-    note_call(Id);
+    const char* detail = nullptr;
+    if constexpr (Id == SlotId::X6InputDeviceType) {
+        if (state().auto_arm_on_input_query.load(std::memory_order_acquire) &&
+            !state().spoof_platform_name.exchange(true, std::memory_order_acq_rel)) {
+            detail = "auto-armed GetPlatformName -> Android before HUD creation";
+        }
+    }
+    note_call(Id, detail);
 }
 
 template<SlotId Id>

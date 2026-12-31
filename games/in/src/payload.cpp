@@ -41,7 +41,7 @@ struct TargetBinding {
 };
 
 constexpr TargetBinding kBindings[] = {
-    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "gated-F8(Windows->Android)"},
+    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "auto-post-login(Windows->Android)+F8"},
     {touchui::in::callbacks::SlotId::PreviewPlatformObserve, "GameplayStatics", "GetPlatformNameInEditorPreviewAndRuntime", true, "observe-only"},
     {touchui::in::callbacks::SlotId::X6InputDeviceType, "X6InputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
     {touchui::in::callbacks::SlotId::PaperInputDeviceType, "PaperInputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
@@ -97,7 +97,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v3(F8-gated-GetPlatformName+PaperRouter-observe)");
+                "; mode=pure-UFunction-Func-slot-v4(auto-arm-on-GetCurInputDeviceKeyType+F8)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -181,8 +181,10 @@ DWORD WINAPI initialize(void*) {
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
         // Start with GetPlatformName returning "Windows" so PC HotUpdate & PaperSDKCross login succeed;
-        // press F8 after login (before entering the world) to toggle Android platform reporting.
+        // auto-arm to "Android" on the first post-login X6InputProcessorHelper.GetCurInputDeviceKeyType
+        // call (before world HUD creation). F8 remains available as a manual toggle.
         callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
+        callbacks::state().auto_arm_on_input_query.store(true, std::memory_order_release);
         if (want_log) callbacks::state().on_first_call = &on_callback_hit;
 
         size_t installed_count = 0;
