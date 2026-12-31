@@ -20,6 +20,7 @@
 - [星布谷地](#星布谷地)
 - [蓝色星原](#蓝色星原)
 - [无限暖暖](#无限暖暖)
+- [无限暖暖](#无限暖暖)
 
 ## 使用方法
 
@@ -29,7 +30,7 @@
 
    | 发布包 | 压缩包文件名 | 内容与适用场景 |
    | --- | --- | --- |
-   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地、明日方舟、星布谷地、蓝色星原，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
+   | **标准包（Standard）** | `TouchUILaunch-v<version>-win-x64-standard.zip` | 包含 `TouchUILaunch.exe`、共用的 `TouchUILaunch.dll` 和许可证。适合原神、星穹铁道、绝区零、鸣潮、终末地、明日方舟、星布谷地、蓝色星原、无限暖暖，以及通过 `--nte-official` 使用官方启动器启动异环的用户。不包含 `nte-login-host/`。 |
    | **异环独立登录包（NTE Login）** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | 包含标准包的全部内容，另附完整的 `nte-login-host/` 目录、运行时／依赖及其许可证。适合希望不启动官方启动器进程，直接登录国服／国际服异环的用户；也支持标准包的全部使用场景。 |
 
    **如何选择：**希望使用异环默认的独立登录方式，选择**异环独立登录包**；只玩其他游戏，或愿意通过异环官方启动器启动，选择**标准包**。标准包启动异环时必须选择官方中转方式（携带 `--nte-official`，或指定 `--nte-launcher` 路径），缺少登录宿主不会自动切换启动方式。两个包都需要已安装的游戏；异环独立登录仍会使用游戏安装目录内的 SDK 和配置文件。
@@ -198,7 +199,7 @@
 .\TouchUILaunch.exe --IN --game "path_to_root\X6Game\Binaries\Win64\X6Game-Win64-Shipping.exe" --log
 ```
 
-只有需要可见官启主界面时，才把 `--in-launcher` 指向 `launcher.exe`。
+只有需要可见官启主界面时，才把 `--in-launcher` 指向 `launcher.exe`。右上角功能图标下方的文字由游戏内 **设置 → 功能 → 开启功能入口名称显示** 控制，可按需开关。
 
 ### 注意：
 
@@ -238,7 +239,7 @@
 ```
 
 此脚本将打包一个启动器 EXE 和一个共用载荷 DLL。
-绝区零、异环、终末地、明日方舟、星布谷地和默认蓝色星原路径均使用 `TouchUILaunch.dll`；
+绝区零、异环、终末地、明日方舟、星布谷地、默认蓝色星原和无限暖暖路径均使用 `TouchUILaunch.dll`；
 
 异环直接登录需外置登录，位于 `nte-login-host/` ，使用以下命令构建。
 ```powershell

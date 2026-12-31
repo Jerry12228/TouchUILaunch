@@ -29,7 +29,7 @@ Download a package from [Releases](https://github.com/Jerry12228/TouchUILaunch/r
 
    | Package | Release archive name | Contents and when to choose it |
    | --- | --- | --- |
-   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, Azur Promilia, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
+   | **Standard** | `TouchUILaunch-v<version>-win-x64-standard.zip` | Includes `TouchUILaunch.exe`, the shared `TouchUILaunch.dll`, and license notices. Choose this for Genshin Impact, Honkai: Star Rail, ZZZ, Wuthering Waves, Endfield, Arknights, Petit Planet, Azur Promilia, Infinity Nikki, or NTE through the official launcher using `--nte-official`. Does not include `nte-login-host/`. |
    | **NTE Login** | `TouchUILaunch-v<version>-win-x64-nte-login.zip` | Includes everything in Standard plus the complete `nte-login-host/` directory, its runtime/dependencies, and their license notices. Choose this for independent CN/Global NTE login without starting an official launcher process. It also supports every Standard use case. |
 
    **Selection:** if you want NTE's default independent login, choose **NTE Login**. If you only need the other games, or prefer NTE's official launcher, choose **Standard**. Standard users must select the official NTE route with `--nte-official` or an explicit `--nte-launcher` path; omitting the login host does not automatically switch launch modes. Both packages still require an installed game; NTE independent login also uses SDK/configuration files from that installation.
@@ -198,7 +198,7 @@ Example:
 .\TouchUILaunch.exe --IN --game "path_to_root\X6Game\Binaries\Win64\X6Game-Win64-Shipping.exe" --log
 ```
 
-Pass `--in-launcher` with `launcher.exe` only when the visible official launcher path is needed.
+Pass `--in-launcher` with `launcher.exe` only when the visible official launcher path is needed. Top-right HUD icon text labels follow the in-game toggle under **Settings → Features → Show Function Entry Names**.
 
 ### Notes
 
@@ -237,7 +237,7 @@ From the repository root, run:
 ```
 
 This script packages one launcher executable and one shared payload DLL.
-ZZZ, NTE, Endfield, Arknights, Petit Planet and default AP use `TouchUILaunch.dll`.
+ZZZ, NTE, Endfield, Arknights, Petit Planet, default AP, and Infinity Nikki use `TouchUILaunch.dll`.
 
 NTE direct login also requires an external login host in `nte-login-host/`.
 Build it with:

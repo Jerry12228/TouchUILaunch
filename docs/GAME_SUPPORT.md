@@ -18,6 +18,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, zero-MinHook IL2CPP reflection for TouchScreen mode, `OldInput.multiTouchEnabled`, and `EventSystem.current` independent UI pointers; two-finger touch and 1-hour CN run confirmed, residual camera wobble deferred |
 | `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
+| `--IN` | `X6Game-Win64-Shipping.exe` | Required | Official `xstarter.exe -skiplauncher` relay, zero-RVA UE5.4 `UFunction::Func` slot hooks, Lua 5.4 selective platform routing, and touch input/camera mode selection |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
 rejected. The file must exist and its filename must match the selected family.
@@ -46,12 +47,13 @@ commands and distribution instructions.
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
 | `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
 | `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
-| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP/AP payload log |
+| `--in-launcher <exe>` | IN only: override the auto-detected official entry (`xstarter.exe`, `launcher.exe`, or `InfinityNikki.exe`); defaults to latest versioned `xstarter.exe -skiplauncher` |
+| `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP/AP/IN payload log |
 | `--ZZZ --probe` | Read-only GameAssembly file diagnostic and payload-existence check; no launch, injection, or elevation |
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
 | `--help`, `-h` | Print usage without requiring a game or elevation |
 
-Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP/AP is rejected. Unknown or
+Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP/AP/IN is rejected. Unknown or
 incomplete options fail. `--extra` consumes exactly one following launcher
 argument without parsing its contents; quote that value when it contains spaces.
 It is accepted by the read-only ZZZ probe but is not used because no game is
@@ -95,7 +97,7 @@ is neither attached to nor terminated. See
 [process lifetime](ARCHITECTURE.md#launch-and-process-lifetime).
 
 With logging enabled, files reside beside the executable/DLL under `logs/`:
-`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, and for PP `pp-<game-pid>.log`. Both AP modes use only the launcher log.
+`launcher-<launcher-pid>.log`, for ZZZ `touch-<game-pid>.log`, for NTE `nte-<game-pid>.log`, for EF `ef-<game-pid>.log`, for PP `pp-<game-pid>.log`, and for IN `in-<game-pid>.log` (plus `in-relay-<pid>.log`). Both AP modes use only the launcher log.
 An elevated relaunch has a different launcher PID. The payload retains the
 logging event after the launcher exits. See [Troubleshooting](TROUBLESHOOTING.md#collect-the-right-diagnostics).
 
@@ -323,6 +325,26 @@ installed. On 2026-12-31, a CN live run confirmed working two-finger movement
 and camera control past one hour without the earlier inline-hook disconnects.
 Residual camera wobble appears similar with mouse and touch; further
 investigation is deferred at the user's request. See [PP internals](PP_INTERNALS.md).
+
+## IN launch
+
+`--IN --game <X6Game-Win64-Shipping.exe>` launches newly created Infinity Nikki
+through the official `xstarter.exe -skiplauncher` entry (no visible official
+launcher window; overridable via `--in-launcher <exe>` when a visible
+`launcher.exe` or explicit `InfinityNikki.exe` entry is needed). Exit existing
+Infinity Nikki game and launcher processes first.
+
+The owned `CreateProcessW` relay follows only matching official bridge/game
+children and loads `TouchUILaunch.dll` into `X6Game-Win64-Shipping.exe` before
+its main thread resumes. The payload discovers UE 5.4 `GObjects`, `FNamePool`,
+and `UFunction::Func` (`+0xD8`) slots dynamically with zero hardcoded RVAs and
+zero inline `.text` writes, routes `GameplayStatics.GetPlatformName` per Lua
+5.4 caller stack (`GameAdapter`, `BP_PaperMultiPlatformManager`, `X6GameLauncher`,
+UI/HUD/Input/Mobile Settings -> `"Android"`; `PaperSDK`, `HotUpdate`, `SysLogin`,
+downloads, PC display settings, and character clothing loaders -> `"Windows"`),
+preserves `GetPlatformNameInEditorPreviewAndRuntime` for PC 3D lighting, and
+switches input/camera getters to `TouchScreen` / `Mobile`. See
+[IN internals](IN_INTERNALS.md).
 
 ## Adding or changing game support
 
