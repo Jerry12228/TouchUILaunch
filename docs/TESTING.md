@@ -76,8 +76,9 @@ There are twenty-five default CTest registrations in
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
 | `EndfieldButtonLayout` | `EndfieldButtonLayoutTests` | Exact HUD setting ID, Touch/window-thread scope, real gate/query hooks, nested scope and exception unwinding, unchanged other rules/items, failed queries/allocations/native access, partial-install ownership |
 | `Arknights` | `ArknightsTests` | Synthetic live metadata and ABI/ambiguity rejection, optional missing gyro PC methods, unique/masked/duplicate `IsPCMode` signatures, actual UI/input detours, original PC callers, native input fallback, stable frame snapshots, dual contacts, source deduplication, quick taps and cancellation; shared dispatch and CLI suites also cover AK |
-| `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, actual control-mode/prefab hooks, readiness and rollback; details below |
-| `PetitPlanetPointer` | `PetitPlanetPointerTests` | Metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
+| `PetitPlanet` | `PetitPlanetTests` | Custom API getter, strict metadata, legacy control-mode/prefab hooks, readiness and rollback; details below |
+| `PetitPlanetPointer` | `PetitPlanetPointerTests` | Legacy metadata-derived independent pointer policy, physical double contacts, virtual UI feedback filtering, real mouse forwarding, degradation and owned rollback |
+| `PetitPlanetHookless` | `PetitPlanetHooklessTests` | Zero-MinHook pure IL2CPP reflection contract (linked without MinHook): TouchScreen/multiTouch switch, `EventSystem.current` -> `InputSystemUIInputModule.pointerBehavior` sync, scene-reload re-sync, drift repair, degradation and thread confinement |
 | `AzurPromilia` | `AzurPromiliaTests` | AP identity, Android launch arguments, atlas matching and alignment, scene selection and launch events |
 | `APSceneSelection`, `APSceneAmbiguity` | `APSceneHost` | Actual shared DLL with private synthetic GameAssembly and hidden window. Check scene decisions, original calls and ambiguous metadata rejection. Both test binaries stay under the build tree in `ap-fixture`. |
 | `APLaunch` | `APLaunchTests` | Default Android launch maps the production DLL before resume, patches the atlas and waits for Ready. No game or elevation required. |
@@ -89,8 +90,12 @@ thread/reentry guards, partial-install rollback and launch-event priority.
 An owned DLL additionally exercises production API-table binding, early TLS
 initialization, per-thread attachment, correct field-read versus write slots,
 and fault-time diagnostics without loading a game binary.
-PP touch UI selection is user-confirmed; touch input correction remains under test. Static sample validation is
-documented in [PP internals](PP_INTERNALS.md#validation-and-manual-acceptance).
+`PetitPlanetHookless` / `PetitPlanetHooklessTests` validates the active
+zero-MinHook reflection path used by `TouchUILaunch.dll` without linking
+`MinHook`. PP touch UI, two-finger movement/camera control, and a 30-minute CN
+live run without inline-hook disconnects were confirmed on 2026-12-31; residual
+camera wobble remains deferred. Static sample validation is documented in
+[PP internals](PP_INTERNALS.md#validation-and-manual-acceptance).
 
 The AK 37.7.41 live test was confirmed passed by the user on 2026-11-29.
 Runtime logs independently confirm Ready and touch-message delivery. Device,

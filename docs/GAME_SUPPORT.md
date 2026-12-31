@@ -16,7 +16,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host; early shared DLL load, UE mobile predicates and Touch navigation requests |
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
 | `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
-| `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, original TouchScreen control switch and touch UI prefab selection and independent pointer routing; UI user-confirmed, residual camera wobble deferred |
+| `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, zero-MinHook IL2CPP reflection for TouchScreen mode, `OldInput.multiTouchEnabled`, and `EventSystem.current` independent UI pointers; two-finger touch and 30-min CN run confirmed, residual camera wobble deferred |
 | `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
@@ -309,16 +309,20 @@ policy, the recorded acceptance scope, and device-specific retest cases.
 ## Petit Planet experiment
 
 `--PP --game <PetitPlanet.exe> --log` preloads the shared DLL into a new
-suspended game, then invokes the game's own input-mode switch on the attached
-Unity window thread. It guards both ApplyControlMode overloads and the outer
-UI prefab selector, preserving binding-mask and notification behavior. Ready
-requires normal original-switch completion and TouchScreen state readback.
-Failure/timeout cleans only the newly created child. No existing process is
-attached to. Native touch delivery, touch assets and visible layouts require
-manual acceptance; no PP touch-conversion bridge is installed. The user
-confirmed touch UI selection and improvement from independent-pointer and
-virtual-feedback filtering. Residual camera wobble appears similar with mouse
-and touch; further investigation is deferred at the user's request. See [PP internals](PP_INTERNALS.md).
+suspended game, then uses pure IL2CPP reflection on the attached Unity window
+thread—with zero MinHook code patches in `GameAssembly.dll`—to switch control
+mode to `TouchScreen`, enable `OldInput.multiTouchEnabled`, and set
+`InputSystemUIInputModule.pointerBehavior` to `AllPointersAsIs` via
+`EventSystem.current`. Ready requires verified `TouchScreen` control/UI mode
+and `multiTouchEnabled` readback; post-Ready polling re-applies
+`AllPointersAsIs` after scene reloads and repairs mode drift without retaining
+managed pointers. Failure/timeout cleans only the newly created child. No
+existing process is attached to. Native touch delivery, touch assets and
+visible layouts require manual acceptance; no PP touch-conversion bridge is
+installed. On 2026-12-31, a CN live run confirmed working two-finger movement
+and camera control past 30 minutes without the earlier inline-hook disconnects.
+Residual camera wobble appears similar with mouse and touch; further
+investigation is deferred at the user's request. See [PP internals](PP_INTERNALS.md).
 
 ## Adding or changing game support
 

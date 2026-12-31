@@ -40,9 +40,10 @@ before starting, resuming, or archiving work.
 - AK resolves the mobile UI predicate and Unity touch ABI on the attached
   window thread, preserves confirmed non-UI PC callers, and keeps count/GetTouch
   on the same input source per frame. See [AK internals](docs/AK_INTERNALS.md).
-- PP uses the custom API-table ABI and original control-mode/UI event path on
-  an attached window thread. Keep fixture/static evidence separate from live
-  acceptance. See [PP internals](docs/PP_INTERNALS.md).
+- PP uses the custom API-table ABI and zero-MinHook IL2CPP reflection on an
+  attached window thread for TouchScreen mode, `OldInput.multiTouchEnabled`,
+  and `EventSystem.current` independent UI pointers. Keep fixture/static
+  evidence separate from live acceptance. See [PP internals](docs/PP_INTERNALS.md).
 - AP starts a newly created `AzurPromilia.exe` with Android UI arguments, maps
   the scene selector before the main thread runs, waits for `GameAssembly.dll`,
   and patches DXT5 atlas alignment in process memory. Distinguish fixture

@@ -200,7 +200,7 @@
 
 - 鼠标和触控拖动目前仍有相近程度的视角晃动，原因未定，按用户要求暂时搁置；不标记为已修复。
 - 本机触屏没有单独验收结果，最终发布包也未另行进行实机复测。详见 [0.6.0 发布说明](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md)。
-- 国服星布谷地服务器不定时踢出，原因未知，但是明确和多指触控修复有关
+- 针对此前国服使用内联钩子触发踢出的问题（[#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)），星布谷地现已改为在 Unity 窗口线程通过纯 IL2CPP 反射切换触屏模式、`OldInput.multiTouchEnabled` 以及 `InputSystemUIInputModule.pointerBehavior`（`AllPointersAsIs`），不再对 `GameAssembly.dll` 安装任何 MinHook 钩子。2026-12-31 国服实测已验证双指摇杆/视角并发可用且持续运行超 30 分钟未掉线，长期表现仍待持续使用观察。
 
 ## TODO
 
@@ -236,7 +236,7 @@
 
 - [HDE64](https://github.com/TsudaKageyu/minhook/tree/8af6b4acae5a9388fd742b56fa79ece89d96f823/src/hde)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/8af6b4acae5a9388fd742b56fa79ece89d96f823/LICENSE.txt)）：用于 x64 指令解码、特征定位与指令分析。
 - [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker)（[MIT](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker/blob/main/LICENSE)）：用于旧版原神相关代码及当前星穹铁道 UI 特征与执行逻辑的移植。
-- [MinHook](https://github.com/TsudaKageyu/minhook)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)）：用于异环、终末地、明日方舟与星布谷地的原生函数钩子。
+- [MinHook](https://github.com/TsudaKageyu/minhook)（[BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)）：用于异环、终末地与明日方舟的原生函数钩子。
 - [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE)（[MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)）：用于改编异环独立登录宿主及其区域 SDK 登录流程。
 - [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield)（[AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)）：参考其终末地移动 UI 切换、官方启动器父进程方案及 UI 指针处理的研究。
 - [azur-promilia-touch-launcher](https://github.com/tignioj/azur-promilia-touch-launcher)：参考其蓝色星原 Android UI 启动参数与 DXT5 图集对齐补丁。上游仓库未声明许可证。

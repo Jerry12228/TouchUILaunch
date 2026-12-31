@@ -1,9 +1,9 @@
 # Petit Planet experimental touch UI
 
-`--PP --game <PetitPlanet.exe>` enables an experimental control-mode and UI
-prefab policy. Implementation: [API binder](../games/pp/include/pp_api.hpp),
-[metadata contract and state pump](../games/pp/include/pp_runtime.hpp),
-[hooks](../games/pp/include/pp_hooks.hpp),
+`--PP --game <PetitPlanet.exe>` enables an experimental touch control-mode and
+independent UI pointer policy. Implementation: [API binder](../games/pp/include/pp_api.hpp),
+[hookless reflection controller](../games/pp/include/pp_hookless.hpp),
+[metadata helpers](../games/pp/include/pp_runtime.hpp),
 [payload](../games/pp/src/payload.cpp), and
 [coordination](../games/pp/include/pp_launch.hpp).
 
@@ -374,3 +374,51 @@ and attempts to switch back using mouse/keyboard/controller. Record the build
 and delivery path. Input currently uses the game's existing Input System;
 there is no PP Windows-to-Unity conversion bridge. Native touchscreen and
 Moonlight/Sunshine delivery therefore each require their own acceptance.
+
+### Zero-MinHook reflection migration ([#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)) — 2026-12-31
+
+Controlled CN 1.0.0 comparisons showed that every run installing inline MinHook
+detours in `GameAssembly.dll` (including read-only diagnostics or pointer-policy
+hooks) triggered a server disconnect (`ServerDisconnectClientNotify` reason `17`
+/ `EnetMuipKick`, game error `7006` / `ServerKickByMuip`) within 4–8 minutes,
+whereas runs without `GameAssembly.dll` code modifications—including the same
+injected `TouchUILaunch.dll` using pure IL2CPP reflection—remained connected.
+
+To eliminate all inline code patches in `GameAssembly.dll`, the production PP
+payload ([payload.cpp](../games/pp/src/payload.cpp) and
+[pp_hookless.hpp](../games/pp/include/pp_hookless.hpp)) now runs exclusively
+through public IL2CPP reflection on the attached Unity window thread:
+
+- Control mode and multi-touch: reads `ControlModeType.TouchScreen` from runtime
+  metadata, waits for `CsInputManagerUtil.get_initialized()`, invokes
+  `CsInputManagerUtil.ChangeControlModeByGM(TouchScreen)` and
+  `UnityEngine.OldInput.set_multiTouchEnabled(true)`, and verifies readback
+  through `get_curCtrlModeType()`, `get_UIControlModeType()`, and
+  `get_multiTouchEnabled()`.
+- Independent UI pointers: instead of hooking `InputSystemUIInputModule.Process`
+  or `GetPointerStateIndexFor`, queries
+  `UnityEngine.EventSystems.EventSystem.get_current()` and
+  `get_currentInputModule()` from `UnityEngine.UI.dll`, verifies the live module
+  class matches `UnityEngine.InputSystem.UI.InputSystemUIInputModule` from
+  `Unity.InputSystem.dll`, and invokes `get_pointerBehavior()` /
+  `set_pointerBehavior(AllPointersAsIs)` with readback verification.
+- Lifetime and safety: no managed objects are retained across window timer
+  callbacks; post-Ready polling (500 ms) performs zero writes while state
+  matches and automatically re-applies `AllPointersAsIs` or `TouchScreen` if a
+  scene reload creates a fresh `EventSystem` / `InputSystemUIInputModule` or if
+  mode drift occurs. Enabling `--log` writes only reflection state transitions
+  and installs no inline diagnostic hooks.
+
+`PetitPlanetHooklessTests` (linked without `MinHook`, 63 checks) validates ABI
+rejection, metadata-derived non-zero enum literals, delayed `EventSystem` /
+`InputSystemUIInputModule` appearance, scene-reload re-sync, drift repair,
+degraded pointer sync, thread confinement, and managed-exception handling.
+
+In the 2026-12-31 CN live test (`PID 196852`), `pp-196852.log` confirmed
+`TouchScreen=0`, `AllPointersAsIs=2`, `READY` at `+26,109 ms`, and
+`pointerBehavior` updated `0 -> 2` via `EventSystem.current` at `+26,359 ms`
+with zero subsequent writes or errors. The user confirmed working two-finger
+joystick + camera input and deferred residual camera wobble as before; the
+process remained connected and responsive past 30 minutes (`00:30:55`) with no
+SDK switch-role or logout event. Legacy MinHook headers remain in `games/pp`
+only for existing unit tests and are not compiled into the PP payload.
