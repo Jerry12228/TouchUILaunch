@@ -371,7 +371,8 @@ inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
         const std::string_view frame = (sep == std::string_view::npos)
             ? lua_stack.substr(pos)
             : lua_stack.substr(pos, sep - pos);
-        if (!contains_icase(frame, "PaperGlobalFunctions.lua")) {
+        if (!contains_icase(frame, "PaperGlobalFunctions.lua") &&
+            !contains_icase(frame, "Utils/GameplayHelpers.lua")) {
             direct_caller = frame;
             break;
         }
@@ -393,20 +394,24 @@ inline bool should_spoof_platform_for_lua_stack(std::string_view lua_stack) {
         "BinkMedia",
         "DisplaySettingHelper",
         "PaperDataMgr",
-        "GameAdapter",
     };
     for (const auto token : kDenyDirect) {
         if (contains_icase(direct_caller, token)) return false;
     }
 
-    // Direct caller allowlist: MultiPlatform, Input, UI, Settings, CenterInfo, X6GameLauncher, HUD/Camera/Touch.
+    // Direct caller allowlist: MultiPlatform, GameAdapter, Input, UI, HUD, Settings, CenterInfo, X6GameLauncher, Camera/Touch.
     static constexpr std::string_view kAllowDirect[] = {
         "BP_PaperMultiPlatformManager",
+        "GameAdapter",
+        "GameBP/",
         "Logics/Input/",
         "Logics/UI/",
+        "Logics/MainHUd/",
         "PaperPanelManager",
         "Logics/Setting/",
         "Logics/CenterInfo/",
+        "Logics/Loading/",
+        "Logics/FeatureUnlock/",
         "X6GameLauncher",
         "@UI/",
         "/UI/",

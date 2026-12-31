@@ -119,7 +119,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v9(Lua54-direct-caller-routing)");
+                "; mode=pure-UFunction-Func-slot(Lua54-selective-routing)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -264,28 +264,13 @@ DWORD WINAPI initialize(void*) {
             activation.session->notify();
         }
 
-        // Keep this lightweight worker alive to handle F8 toggle and periodic telemetry (when --log is on).
+        if (!want_log) return 0;
+
+        // Keep this lightweight worker alive only when --log is enabled for periodic telemetry.
         bool logged_window{};
-        bool prev_f8{};
         uint64_t last_total_calls = 0;
-        ULONGLONG last_summary_tick = GetTickCount64();
         for (;;) {
-            Sleep(50);
-            const bool f8_down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
-            if (f8_down && !prev_f8) {
-                const bool now_sel = !callbacks::state().lua_caller_selective.load(std::memory_order_acquire);
-                callbacks::state().lua_caller_selective.store(now_sel, std::memory_order_release);
-                callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
-                MessageBeep(now_sel ? MB_OK : MB_ICONASTERISK);
-                log_line(std::string("[hotkey] F8 -> Lua-selective routing=") + (now_sel ? "ON (UI=Android, SDK=Windows)" : "OFF (all Windows)"));
-            }
-            prev_f8 = f8_down;
-
-            if (!want_log) continue;
-            const auto now = GetTickCount64();
-            if (now - last_summary_tick < 5000) continue;
-            last_summary_tick = now;
-
+            Sleep(5000);
             if (!logged_window && window_ready(pid)) {
                 logged_window = true;
                 log_line("UnrealWindow detected visible (Lua-selective platform routing active).");
@@ -302,6 +287,8 @@ DWORD WINAPI initialize(void*) {
                 total_calls += c;
                 if (c > 0) summary << " " << b.func << "=" << c << "(rw=" << r << ")";
             }
+            const auto no_lua = callbacks::state().platform_no_lua_calls.load(std::memory_order_relaxed);
+            if (no_lua > 0) summary << " no_lua=" << no_lua;
             if (total_calls != last_total_calls) {
                 last_total_calls = total_calls;
                 log_line(summary.str());

@@ -504,6 +504,21 @@ void test_synthetic_reflection_and_hooks() {
     check(!lua_probe::should_spoof_platform_for_lua_stack(
         "@PaperLuaFramework/Data/PaperDataMgr.lua <- @X6GameLauncher.lua <- @PaperLuaFramework/PaperLuaApp.lua"),
         "PaperDataMgr direct caller stays Windows");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@GameAdapter.lua <- @PaperLuaFramework/Core/PaperSandbox.lua <- @X6GameLauncher.lua <- @PaperLuaFramework/PaperLuaApp.lua"),
+        "GameAdapter launched by X6GameLauncher gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/Loading/LoadingModule.lua <- @Logics/Loading/LoadingModule.lua"),
+        "LoadingModule gets Android");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@Utils/GameplayHelpers.lua <- @Logics/Loading/LoadingModule.lua <- @PaperLuaFramework/Level/PaperLevelMgr.lua"),
+        "LoadingModule via GameplayHelpers wrapper gets Android");
+    check(!lua_probe::should_spoof_platform_for_lua_stack(
+        "@Utils/GameplayHelpers.lua <- @Logics/Login/LoginModule.lua <- @PaperLuaFramework/Misc/PaperUtility.lua"),
+        "LoginModule via GameplayHelpers wrapper stays Windows");
+    check(lua_probe::should_spoof_platform_for_lua_stack(
+        "@PaperLuaFramework/Misc/PaperGlobalFunctions.lua <- @Logics/MainHUd/MainHudModule.lua <- @Logics/ModuleServiceAnchor.lua"),
+        "MainHudModule gets Android");
 }
 }
 

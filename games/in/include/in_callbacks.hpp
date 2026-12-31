@@ -86,6 +86,7 @@ struct RuntimeState {
     std::atomic<bool> lua_caller_selective{false};
     std::atomic<uint64_t> boot_spoof_limit{0};
     std::atomic<bool> auto_arm_on_camera_init{false};
+    std::atomic<uint64_t> platform_no_lua_calls{0};
     lua_probe::LiveLuaTracker lua_tracker;
     void (*on_first_call)(SlotId id, const char* detail){};
     void (*on_detail)(SlotId id, const char* detail){};
@@ -188,10 +189,12 @@ inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     }
     if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
+    if (!has_lua_stack)
+        state().platform_no_lua_calls.fetch_add(1, std::memory_order_relaxed);
     if (state().on_platform_lua_caller) {
         if (has_lua_stack)
             state().on_platform_lua_caller(call_num, spoof, lua_stack);
-        else if (call_num <= 5)
+        else
             state().on_platform_lua_caller(call_num, spoof, "<no-lua-frame>");
     }
     if (state().on_first_call && (call_num == 1 || call_num == 10 || call_num == 100)) {
@@ -306,11 +309,15 @@ inline void wrap_platform_key_observe(void* ctx, void* stack, void* result) {
     if (s.original) s.original(ctx, stack, result);
     const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
     if (state().on_detail && n <= 20) {
-        char msg[280]{};
+        char lua_stack[256]{};
+        const bool has_lua = state().lua_tracker.capture_caller_stack(lua_stack, sizeof(lua_stack));
+        char msg[512]{};
         if (map_keys[0])
-            std::snprintf(msg, sizeof(msg), "key=%s map_keys=[%s]", got ? key : "<bp-or-unavail>", map_keys);
+            std::snprintf(msg, sizeof(msg), "key=%s map_keys=[%s] lua=%s",
+                got ? key : "<bp-or-unavail>", map_keys, has_lua ? lua_stack : "<none>");
         else
-            std::snprintf(msg, sizeof(msg), "key=%s", got ? key : "<bp-or-unavail>");
+            std::snprintf(msg, sizeof(msg), "key=%s lua=%s",
+                got ? key : "<bp-or-unavail>", has_lua ? lua_stack : "<none>");
         state().on_detail(Id, msg);
     }
 }
