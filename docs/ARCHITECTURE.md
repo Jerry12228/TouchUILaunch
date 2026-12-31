@@ -25,7 +25,7 @@ Use [Development](DEVELOPMENT.md) for build commands.
 | NTE | Owned official/independent SDK-host relay, regional login, UE discovery, mobile predicates/navigation and native touch/paging corrections | [nte_discovery.hpp](../games/nte/include/nte_discovery.hpp), [nte_input.hpp](../games/nte/include/nte_input.hpp), [nte_pager.hpp](../games/nte/include/nte_pager.hpp), [payload.cpp](../games/nte/src/payload.cpp), [NTE internals](NTE_INTERNALS.md) |
 | EF | Verified owned official parent, early DLL load, IL2CPP contracts, window-thread input switch, independent UI pointers and scoped HUD layout rules | [ef_parent.hpp](../games/ef/include/ef_parent.hpp), [ef_runtime.hpp](../games/ef/include/ef_runtime.hpp), [ef_pointer.hpp](../games/ef/include/ef_pointer.hpp), [ef_button_layout.hpp](../games/ef/include/ef_button_layout.hpp), [EF internals](EF_INTERNALS.md) |
 | AK | Owned suspended startup, live IL2CPP UI predicate, preserved native PC callers, Windows multitouch bridge | [ak_runtime.hpp](../games/ak/include/ak_runtime.hpp), [ak_hooks.hpp](../games/ak/include/ak_hooks.hpp), [AK internals](AK_INTERNALS.md) |
-| PP | Custom IL2CPP API-table binder, attached-thread control-mode force and touch prefab policy | [pp_api.hpp](../games/pp/include/pp_api.hpp), [pp_runtime.hpp](../games/pp/include/pp_runtime.hpp), [PP internals](PP_INTERNALS.md) |
+| PP | Custom IL2CPP API-table binder and zero-MinHook attached-thread reflection for TouchScreen mode, multi-touch, and `EventSystem.current` independent UI pointers | [pp_api.hpp](../games/pp/include/pp_api.hpp), [pp_hookless.hpp](../games/pp/include/pp_hookless.hpp), [PP internals](PP_INTERNALS.md) |
 | Windows helpers | RAII handles, module/address helpers, event names, elevation and argument quoting | [win_util.hpp](../common/windows/include/win_util.hpp), [elevation.hpp](../common/windows/include/elevation.hpp) |
 | Binary helpers | PE section/RVA access, masked patterns, bounded x64 decoding | [pe_image.hpp](../common/binary/include/pe_image.hpp), [x64_reader.hpp](../common/binary/include/x64_reader.hpp), [pattern.hpp](../common/binary/include/pattern.hpp) |
 | Process helpers | Remote memory operations, loader bootstrap, GI/SR installation and contexts | [mobile_runtime.hpp](../common/process/include/mobile_runtime.hpp), [load_library.asm](../common/process/src/load_library.asm) |
@@ -117,10 +117,13 @@ The common path in [wmain](../launcher/src/launcher.cpp) is:
 | AK | Suspended game; map DLL before main, resume and resolve UI predicate plus Unity input on attached window thread | After mobile predicate readback, input hook installation and window-thread subclass setup; failure cleans only the newly created child |
 
 PP creates an owned suspended game, loads the shared DLL before main, and
-releases its child after the real control switch completes and TouchScreen
-readback succeeds. Its 120-second initialization wait includes the module,
-window and input setup. PP uses the native Input System path; no Windows
-touch conversion is installed. See [PP internals](PP_INTERNALS.md).
+releases its child after attached-thread pure IL2CPP reflection verifies
+TouchScreen control/UI mode and `OldInput.multiTouchEnabled` readback (with
+zero MinHook patches in `GameAssembly.dll`). Independent UI pointer behavior
+(`AllPointersAsIs`) is applied and maintained through `EventSystem.current` ->
+`InputSystemUIInputModule.pointerBehavior`. Its 120-second initialization wait
+includes the module, window and input setup. PP uses the native Input System
+path; no Windows touch conversion is installed. See [PP internals](PP_INTERNALS.md).
 
 `game::Child` closes its process/thread handles on destruction. Until
 `release()`, its destructor also terminates the process it created and waits

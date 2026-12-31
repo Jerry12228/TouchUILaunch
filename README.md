@@ -199,7 +199,7 @@ Example:
 
 - Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
 - Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
-- The CN server intermittently kicks players out of the game. This is linked to the multitouch fix, though the exact cause is still unknown.
+- To avoid CN server disconnects previously seen with inline code hooks ([#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)), Petit Planet now switches touch mode, `OldInput.multiTouchEnabled`, and `InputSystemUIInputModule.pointerBehavior` (`AllPointersAsIs`) via pure IL2CPP reflection on the attached Unity window thread without installing MinHook detours in `GameAssembly.dll`. A 2026-12-31 CN live test confirmed two-finger movement/camera control and stayed connected past one hour without disconnect; longer-term stability remains subject to ongoing use.
 
 ## TODO
 
@@ -236,7 +236,7 @@ See [development instructions](docs/DEVELOPMENT.md#optional-nte-login-host).
 
 - [HDE64](https://github.com/TsudaKageyu/minhook/tree/8af6b4acae5a9388fd742b56fa79ece89d96f823/src/hde) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/8af6b4acae5a9388fd742b56fa79ece89d96f823/LICENSE.txt)): x64 instruction decoding, pattern search, and instruction analysis.
 - [Genshin_StarRail_fps_unlocker](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker) ([MIT](https://github.com/winTEuser/Genshin_StarRail_fps_unlocker/blob/main/LICENSE)): legacy Genshin Impact code and the current Honkai: Star Rail UI signatures and execution logic.
-- [MinHook](https://github.com/TsudaKageyu/minhook) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)): native function hooks for NTE, Endfield, Arknights, and Petit Planet.
+- [MinHook](https://github.com/TsudaKageyu/minhook) ([BSD-2-Clause](https://github.com/TsudaKageyu/minhook/blob/v1.3.4/LICENSE.txt)): native function hooks for NTE, Endfield, and Arknights.
 - [Hi3Helper.Plugin.NTE](https://github.com/maxinglo/Hi3Helper.Plugin.NTE) ([MIT](https://github.com/maxinglo/Hi3Helper.Plugin.NTE/blob/79863eeb2daa04d7558c54e2e6dc9a733102217e/LICENSE)): adapted independent NTE login host and regional SDK login flow.
 - [Better-Endfield](https://github.com/Dr-hydra/Better-Endfield) ([AGPL-3.0-only](https://github.com/Dr-hydra/Better-Endfield/blob/c33ec5e48742d4d543e8a4edc3607b98a0409a43/LICENSE)): reference for Endfield mobile UI switching, official-launcher parent process design, and UI pointer handling.
 - [azur-promilia-touch-launcher](https://github.com/tignioj/azur-promilia-touch-launcher): reference for Azur Promilia Android UI launch arguments and the DXT5 atlas alignment patch. The upstream repository declares no license.

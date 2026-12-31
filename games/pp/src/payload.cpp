@@ -1,9 +1,7 @@
 #include "payload_entry.hpp"
 #include "pp_launch.hpp"
-#include "pp_hooks.hpp"
 #include "pp_diagnostics.hpp"
-#include "pp_pointer.hpp"
-#include "pp_input_trace.hpp"
+#include "pp_hookless.hpp"
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -18,54 +16,18 @@ std::atomic<UINT_PTR> timer{};
 std::atomic<DWORD> window_thread{};
 Handle ready,failed,logging;
 std::unique_ptr<Api> api;
-std::optional<Contract> contract;
-std::unique_ptr<Layout> layout;
-Hooks hooks;
-PointerHooks pointer_hooks;bool pointer_attempted{};
-InputTrace input_trace;bool trace_attempted{};
+std::optional<HooklessTouch> hookless;
 std::ofstream logfile;std::mutex log_mutex;
 uint64_t started{};bool pumping{};
 Fault fault;
-Fault pointer_fault;
-Fault trace_fault;
 void log(std::string_view text) {
     std::lock_guard lock(log_mutex);
     if(logfile.is_open())logfile<<"[+"<<(GetTickCount64()-started)<<" ms] "<<text<<"\n"<<std::flush;
 }
 void fail(std::string_view reason)noexcept {
-    hooks.deactivate();pointer_hooks.deactivate();input_trace.deactivate();phase.store(Phase::Failed,std::memory_order_release);
+    phase.store(Phase::Failed,std::memory_order_release);
     if(failed.value)SetEvent(failed);
     try {log(std::string("ERROR: ")+std::string(reason));}catch(...){}
-}
-void setup_pointers() {
-    try {
-        auto pointers=resolve_pointers(*api);
-        if(pointers){pointer_attempted=true;pointer_hooks.install(*api,*pointers,[](const char* text){log(text);});}
-    }catch(const std::exception& e) {
-        pointer_attempted=true;pointer_hooks.deactivate();log(std::string("UI pointer capability unavailable: ")+e.what());
-    }
-}
-void pointer_setup_fault() {
-    pointer_attempted=true;pointer_hooks.deactivate();log(std::string("UI pointer capability unavailable: ")+pointer_fault.message());
-}
-void guarded_setup_pointers() {
-    __try {setup_pointers();}
-    __except(pointer_fault.capture(GetExceptionInformation(),api->module)){pointer_setup_fault();}
-}
-void setup_input_trace() {
-    try {
-        auto c=resolve_input_trace(*api);if(!c)return;
-        trace_attempted=true;input_trace.install(*api,*c,[](const char* text){log(text);});
-    }catch(const std::exception& e) {
-        trace_attempted=true;input_trace.deactivate();log(std::string("INPUT_SOURCE unavailable: ")+e.what());
-    }
-}
-void input_trace_fault() {
-    trace_attempted=true;input_trace.deactivate();log(std::string("INPUT_SOURCE unavailable: ")+trace_fault.message());
-}
-void guarded_setup_input_trace() {
-    __try {setup_input_trace();}
-    __except(trace_fault.capture(GetExceptionInformation(),api->module)){input_trace_fault();}
 }
 void tick() {
     if(pumping||phase.load(std::memory_order_acquire)==Phase::Failed)return;
@@ -75,34 +37,40 @@ void tick() {
         return;
     }
     struct Guard {bool& flag;~Guard(){flag=false;}} guard{pumping};pumping=true;
-    if(!contract) {
-        contract=resolve(*api);if(!contract)return;
-        note("install input/UI hooks");
-        hooks.install(*api,*contract);
-        if(phase.load(std::memory_order_acquire)==Phase::Failed){hooks.deactivate();return;}
-        layout=std::make_unique<Layout>(*api,*contract,hooks.completed());
-        log("Resolved PP API table, input mode and UI prefab contracts; forcing TouchScreen="+std::to_string(contract->touch));
+    if(!hookless) {
+        const auto resolved=resolve_hookless(*api);
+        if(!resolved)return;
+        hookless.emplace(*api,*resolved,[](const char* text){log(text);});
+        log("PP HOOKLESS: resolved zero-MinHook reflection contract; TouchScreen="+
+            std::to_string(resolved->touch)+", AllPointersAsIs="+std::to_string(resolved->independent_pointer)+
+            " (GameAssembly.dll code untouched)");
     }
-    if(!pointer_attempted) {
-        static uint64_t next{};const auto now=GetTickCount64();
-        if(now>=next){next=now+500;guarded_setup_pointers();}
+    const auto before=hookless->state();
+    const auto result=hookless->pump(GetTickCount64());
+    if(result==Tick::Deferred)return;
+    const auto& current=hookless->state();
+    if(before!=current) {
+        log("PP HOOKLESS: current="+std::to_string(current.current)+", ui="+std::to_string(current.ui)+
+            ", multi="+std::to_string(current.multi)+", pointer="+std::to_string(current.pointer_behavior)+
+            ", pointer_state="+std::to_string(static_cast<int>(current.pointer_state))+
+            ", mode_writes="+std::to_string(current.mode_writes)+
+            ", multi_writes="+std::to_string(current.multi_writes)+
+            ", pointer_writes="+std::to_string(current.pointer_writes));
     }
-    if(logfile.is_open()&&!trace_attempted)guarded_setup_input_trace();
-    if(phase.load(std::memory_order_acquire)==Phase::Failed){hooks.deactivate();pointer_hooks.deactivate();return;}
-    const auto result=layout->pump(GetTickCount64());
     if(result==Tick::Applied) {
         auto expected=Phase::Waiting;
         if(phase.compare_exchange_strong(expected,Phase::Ready,std::memory_order_acq_rel)) {
-            log("READY: original ApplyControlMode returned normally; current control object and UI mode verified as TouchScreen");
-            require(SetEvent(ready)!=FALSE,"PP: cannot publish verified input mode readiness");
+            log("READY: PP HOOKLESS touch control, UI, multiTouchEnabled and independent pointer sync active (zero MinHook; pointer_verified="+
+                std::to_string(hookless->pointer_verified())+")");
+            require(SetEvent(ready)!=FALSE,"PP: cannot publish verified hookless touch readiness");
         }
-    } else if(result!=Tick::Deferred) {
+    } else if(phase.load(std::memory_order_acquire)==Phase::Waiting) {
         static uint64_t next_log{};const auto now=GetTickCount64();
         if(now>=next_log) {
             next_log=now+5000;
-            const auto& o=layout->observation();
-            log("Waiting for initialized input manager: current="+std::to_string(o.current)+
-                ", completed="+std::to_string(o.completed)+", switch_attempts="+std::to_string(o.attempts));
+            log("PP HOOKLESS: waiting for initialized input manager: current="+std::to_string(current.current)+
+                ", ui="+std::to_string(current.ui)+", multi="+std::to_string(current.multi)+
+                ", pointer="+std::to_string(current.pointer_behavior));
         }
     }
 }
