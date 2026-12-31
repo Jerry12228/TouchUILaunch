@@ -52,6 +52,7 @@ def main():
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
         assert b'--in-launcher' in result.stdout
+        assert b'-skiplauncher' in result.stdout
         assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP', b'--IN'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         assert b'-start=azurpromilia_launcher -clientPlatform=android' in result.stdout

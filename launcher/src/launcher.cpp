@@ -98,8 +98,8 @@ void usage() {
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
         "  --AK                                  Arknights: mobile UI and Windows multitouch input\n"
         "  --PP                                  Petit Planet: experimental forced touch UI/control scheme\n"
-        "  --IN                                  Infinity Nikki: experimental official launcher relay + UE5 touch UI\n"
-        "  --in-launcher <exe>                   IN: official launcher.exe or InfinityNikki.exe (otherwise auto-detect)\n"
+        "  --IN                                  Infinity Nikki: xstarter -skiplauncher relay + UE5 touch UI\n"
+        "  --in-launcher <exe>                   IN: official xstarter.exe, launcher.exe or InfinityNikki.exe (otherwise auto-detect xstarter)\n"
         "  --ef-launcher <Games.exe>              EF: installed official launcher, CN/global (otherwise auto-detect)\n"
         "  --NTE                                 NTE: independent SDK login host and touch UI by default\n"
         "  --nte-official                        NTE: use the official launcher relay instead\n"
@@ -140,6 +140,7 @@ int wmain(int argc,wchar_t** argv) {
         fs::path nte_launcher;bool nte_direct{},nte_official{};std::wstring nte_region;
         fs::path ef_launcher;bool explicit_ef_launcher{};
         fs::path in_launcher;bool explicit_in_launcher{};
+        std::optional<touchui::in::LaunchPlan> in_plan;
         std::optional<touchui::nte::LoginHostPlan> nte_host;
         std::optional<game::Kind> selected;
         std::vector<std::wstring> forwarded_args;
@@ -187,9 +188,10 @@ int wmain(int argc,wchar_t** argv) {
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
         if(*selected==game::Kind::InfinityNikki) {
-            in_launcher=touchui::in::launcher_for(in_launcher);
+            in_plan=touchui::in::plan_for(in_launcher);
             touchui::in::game_root_from_shipping(game);
-            if(log_enabled)std::wcout<<L"IN official launcher: "<<in_launcher<<L"\n";
+            if(log_enabled)std::wcout<<L"IN official launcher: "<<in_plan->entry
+                <<(in_plan->skip_launcher_ui?L" -skiplauncher":L"")<<L"\n";
             touchui::in::require_launcher_stopped();
         }
         if(*selected==game::Kind::NTE&&nte_use_official) {
@@ -230,7 +232,7 @@ int wmain(int argc,wchar_t** argv) {
             return 0;
         }
         if(*selected==game::Kind::InfinityNikki) {
-            touchui::in::launch_mobile(game,in_launcher,payload,log_enabled,extra_arguments,
+            touchui::in::launch_mobile(game,*in_plan,payload,log_enabled,extra_arguments,
                 [&](std::string_view stage){diagnostics.stage(stage);});
             return 0;
         }
