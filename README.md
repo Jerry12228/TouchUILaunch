@@ -199,7 +199,7 @@ Example:
 
 - Residual camera wobble currently appears similar with mouse and touch. Its cause is unresolved and investigation is deferred at the user's request.
 - Local touchscreen hardware and the final release packages have not received separate live-game acceptance. See the [0.6.0 release notes](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md).
-- To avoid CN server disconnects previously seen with inline code hooks ([#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)), Petit Planet now switches touch mode, `OldInput.multiTouchEnabled`, and `InputSystemUIInputModule.pointerBehavior` (`AllPointersAsIs`) via pure IL2CPP reflection on the attached Unity window thread without installing MinHook detours in `GameAssembly.dll`. A 30-minute CN live test confirmed two-finger movement/camera control without disconnect; longer-term stability remains subject to ongoing use.
+- To avoid CN server disconnects previously seen with inline code hooks ([#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)), Petit Planet now switches touch mode, `OldInput.multiTouchEnabled`, and `InputSystemUIInputModule.pointerBehavior` (`AllPointersAsIs`) via pure IL2CPP reflection on the attached Unity window thread without installing MinHook detours in `GameAssembly.dll`. A 2026-12-31 CN live test confirmed two-finger movement/camera control and stayed connected past one hour without disconnect; longer-term stability remains subject to ongoing use.
 
 ## TODO
 

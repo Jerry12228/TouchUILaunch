@@ -200,7 +200,7 @@
 
 - 鼠标和触控拖动目前仍有相近程度的视角晃动，原因未定，按用户要求暂时搁置；不标记为已修复。
 - 本机触屏没有单独验收结果，最终发布包也未另行进行实机复测。详见 [0.6.0 发布说明](https://github.com/Jerry12228/TouchUILaunch/blob/0.6.0/docs/RELEASE_0.6.0.md)。
-- 针对此前国服使用内联钩子触发踢出的问题（[#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)），星布谷地现已改为在 Unity 窗口线程通过纯 IL2CPP 反射切换触屏模式、`OldInput.multiTouchEnabled` 以及 `InputSystemUIInputModule.pointerBehavior`（`AllPointersAsIs`），不再对 `GameAssembly.dll` 安装任何 MinHook 钩子。2026-12-31 国服实测已验证双指摇杆/视角并发可用且持续运行超 30 分钟未掉线，长期表现仍待持续使用观察。
+- 针对此前国服使用内联钩子触发踢出的问题（[#9](https://github.com/Jerry12228/TouchUILaunch/issues/9)），星布谷地现已改为在 Unity 窗口线程通过纯 IL2CPP 反射切换触屏模式、`OldInput.multiTouchEnabled` 以及 `InputSystemUIInputModule.pointerBehavior`（`AllPointersAsIs`），不再对 `GameAssembly.dll` 安装任何 MinHook 钩子。2026-12-31 国服实测已验证双指摇杆/视角并发可用且持续运行超过 1 小时未掉线，长期表现仍待持续使用观察。
 
 ## TODO
 

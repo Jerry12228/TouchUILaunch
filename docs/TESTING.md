@@ -92,7 +92,7 @@ initialization, per-thread attachment, correct field-read versus write slots,
 and fault-time diagnostics without loading a game binary.
 `PetitPlanetHookless` / `PetitPlanetHooklessTests` validates the active
 zero-MinHook reflection path used by `TouchUILaunch.dll` without linking
-`MinHook`. PP touch UI, two-finger movement/camera control, and a 30-minute CN
+`MinHook`. PP touch UI, two-finger movement/camera control, and a 1-hour CN
 live run without inline-hook disconnects were confirmed on 2026-12-31; residual
 camera wobble remains deferred. Static sample validation is documented in
 [PP internals](PP_INTERNALS.md#validation-and-manual-acceptance).

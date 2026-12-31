@@ -419,6 +419,6 @@ In the 2026-12-31 CN live test (`PID 196852`), `pp-196852.log` confirmed
 `pointerBehavior` updated `0 -> 2` via `EventSystem.current` at `+26,359 ms`
 with zero subsequent writes or errors. The user confirmed working two-finger
 joystick + camera input and deferred residual camera wobble as before; the
-process remained connected and responsive past 30 minutes (`00:30:55`) with no
+process remained connected and responsive past one hour (`01:02:11`) with no
 SDK switch-role or logout event. Legacy MinHook headers remain in `games/pp`
 only for existing unit tests and are not compiled into the PP payload.
