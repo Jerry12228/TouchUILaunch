@@ -41,12 +41,13 @@ using LuaGetInfoFn = int (*)(void* L, const char* what, Lua54Debug* ar);
 
 struct LuaDebugApi {
     uintptr_t traceback_str_rva{};
+    uintptr_t traceback_str_start_rva{};
     uintptr_t traceback_ref_rva{};
     uintptr_t slnt_ref_rva{};
     uintptr_t lua_getstack_addr{};
     uintptr_t lua_getinfo_addr{};
     std::vector<uintptr_t> candidate_calls;
-    bool ready() const { return lua_getstack_addr != 0 && lua_getinfo_addr != 0; }
+    bool api_ready() const { return lua_getstack_addr != 0 && lua_getinfo_addr != 0; }
 };
 
 inline bool is_leaf_short_func(uintptr_t fn_addr, size_t max_bytes = 96) {
@@ -57,15 +58,25 @@ inline bool is_leaf_short_func(uintptr_t fn_addr, size_t max_bytes = 96) {
         hde64s hs{};
         const unsigned len = hde64_disasm(code + off, &hs);
         if (len == 0 || (hs.flags & F_ERROR)) return false;
-        if (hs.opcode == 0xE8) return false; // calls another function
-        if (hs.opcode == 0xC3 || hs.opcode == 0xC2) return true; // ret
+        if (hs.opcode == 0xE8) return false;
+        if (hs.opcode == 0xC3 || hs.opcode == 0xC2) return true;
         off += len;
     }
     return false;
 }
 
-inline std::vector<uintptr_t> find_rip_lea_refs(uintptr_t base, const std::vector<discovery::SectionView>& sections,
-    uintptr_t target_va, size_t max_hits = 4) {
+inline uintptr_t walk_back_to_cstr_start(uintptr_t base, uintptr_t match_rva, size_t max_back = 32) {
+    uintptr_t rva = match_rva;
+    for (size_t i = 0; i < max_back && rva > 0; ++i) {
+        if (!discovery::readable_range(base + rva - 1, 1)) break;
+        if (*reinterpret_cast<const uint8_t*>(base + rva - 1) == 0) break;
+        --rva;
+    }
+    return rva;
+}
+
+inline std::vector<uintptr_t> find_rip_lea_refs_range(uintptr_t base, const std::vector<discovery::SectionView>& sections,
+    uintptr_t target_lo_va, uintptr_t target_hi_va, size_t max_hits = 4) {
     std::vector<uintptr_t> refs;
     for (const auto& s : sections) {
         if (!(s.characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
@@ -76,7 +87,8 @@ inline std::vector<uintptr_t> find_rip_lea_refs(uintptr_t base, const std::vecto
                     int32_t disp{};
                     std::memcpy(&disp, bytes + i + 3, 4);
                     const uintptr_t rip_next = sub_start + i + 7;
-                    if (static_cast<uintptr_t>(static_cast<int64_t>(rip_next) + disp) == target_va) {
+                    const uintptr_t target = static_cast<uintptr_t>(static_cast<int64_t>(rip_next) + disp);
+                    if (target >= target_lo_va && target <= target_hi_va) {
                         refs.push_back((sub_start + i) - base);
                         if (refs.size() >= max_hits) return true;
                     }
@@ -92,13 +104,21 @@ inline std::vector<uintptr_t> find_rip_lea_refs(uintptr_t base, const std::vecto
 // Discovers Lua 5.4 lua_getstack & lua_getinfo dynamically via "stack traceback:" in .rdata.
 inline LuaDebugApi discover_lua_debug_api(uintptr_t base, const std::vector<discovery::SectionView>& sections) {
     LuaDebugApi api;
-    const auto tb_hits = discovery::find_ascii_in_rdata(base, sections, "stack traceback:", 4);
+    const auto tb_hits = discovery::find_ascii_in_rdata(base, sections, "stack traceback:", 8);
     if (tb_hits.empty()) return api;
     api.traceback_str_rva = tb_hits.front();
 
-    const auto tb_refs = find_rip_lea_refs(base, sections, base + api.traceback_str_rva, 4);
-    if (tb_refs.empty()) return api;
-    api.traceback_ref_rva = tb_refs.front();
+    for (auto hit_rva : tb_hits) {
+        const auto start_rva = walk_back_to_cstr_start(base, hit_rva);
+        const auto refs = find_rip_lea_refs_range(base, sections, base + start_rva, base + hit_rva, 4);
+        if (!refs.empty()) {
+            api.traceback_str_rva = hit_rva;
+            api.traceback_str_start_rva = start_rva;
+            api.traceback_ref_rva = refs.front();
+            break;
+        }
+    }
+    if (!api.traceback_ref_rva) return api;
 
     const uintptr_t scan_start = base + api.traceback_ref_rva;
     if (!discovery::readable_range(scan_start, 0x300)) return api;
@@ -119,7 +139,6 @@ inline LuaDebugApi discover_lua_debug_api(uintptr_t base, const std::vector<disc
         const uintptr_t cur_va = scan_start + off;
         const uintptr_t next_va = cur_va + len;
 
-        // Detect RIP-relative LEA to "Slnt" / "nSl" / "Slt" / "Sl"
         if (hs.opcode == 0x8D && (hs.modrm & 0xC7u) == 0x05u && slnt_offset == 0) {
             const uintptr_t target = static_cast<uintptr_t>(static_cast<int64_t>(next_va) + static_cast<int32_t>(hs.disp.disp32));
             if (discovery::readable_range(target, 6)) {
@@ -132,7 +151,6 @@ inline LuaDebugApi discover_lua_debug_api(uintptr_t base, const std::vector<disc
             }
         }
 
-        // Detect CALL rel32
         if (hs.opcode == 0xE8) {
             const uintptr_t target = static_cast<uintptr_t>(static_cast<int64_t>(next_va) + static_cast<int32_t>(hs.imm.imm32));
             if (discovery::is_in_executable_section(sections, target)) {
@@ -144,14 +162,12 @@ inline LuaDebugApi discover_lua_debug_api(uintptr_t base, const std::vector<disc
     }
 
     if (slnt_offset != 0) {
-        // First CALL after "Slnt" LEA within 48 bytes is lua_getinfo.
         for (const auto& c : calls) {
             if (c.offset > slnt_offset && c.offset <= slnt_offset + 48) {
                 api.lua_getinfo_addr = c.target;
                 break;
             }
         }
-        // Look backward from slnt_offset (and also in [0, slnt_offset]) for a leaf CALL = lua_getstack.
         for (auto it = calls.rbegin(); it != calls.rend(); ++it) {
             if (it->offset < slnt_offset && it->target != api.lua_getinfo_addr && is_leaf_short_func(it->target)) {
                 api.lua_getstack_addr = it->target;
@@ -160,7 +176,6 @@ inline LuaDebugApi discover_lua_debug_api(uintptr_t base, const std::vector<disc
         }
     }
 
-    // Fallback: also check [tb_ref - 0x160, tb_ref] for lastlevel()'s lua_getstack leaf call if not found yet.
     if (!api.lua_getstack_addr && api.traceback_ref_rva > 0x160 && discovery::readable_range(scan_start - 0x160, 0x160)) {
         const auto* pre = reinterpret_cast<const uint8_t*>(scan_start - 0x160);
         for (size_t i = 0; i + 5 <= 0x160; ++i) {
@@ -200,8 +215,89 @@ inline bool looks_like_lua54_state(uintptr_t cand) {
     }
 }
 
+inline bool read_lua54_tstring(uintptr_t ts_addr, char* out, size_t out_cap) {
+    if (!discovery::is_user_pointer(ts_addr) || (ts_addr & 7u) != 0 || out_cap < 4) return false;
+    if (!discovery::readable_range(ts_addr, 0x20)) return false;
+    const uint8_t tt = *reinterpret_cast<const uint8_t*>(ts_addr + 0x08);
+    if (tt != 0x04 && tt != 0x14) return false; // LUA_VSHRSTR / LUA_VLNGSTR
+    size_t len = (tt == 0x04)
+        ? static_cast<size_t>(*reinterpret_cast<const uint8_t*>(ts_addr + 0x0B))
+        : static_cast<size_t>(*reinterpret_cast<const size_t*>(ts_addr + 0x10));
+    if (len < 2 || len > 512) return false;
+    if (!discovery::readable_range(ts_addr + 0x18, len)) return false;
+    const auto* chars = reinterpret_cast<const char*>(ts_addr + 0x18);
+    const size_t copy_len = len < (out_cap - 1) ? len : (out_cap - 1);
+    size_t printable = 0;
+    for (size_t i = 0; i < copy_len; ++i) {
+        const unsigned char c = static_cast<unsigned char>(chars[i]);
+        if (c >= 0x20 && c < 0x7F) {
+            out[i] = static_cast<char>(c);
+            ++printable;
+        } else {
+            return false;
+        }
+    }
+    out[copy_len] = '\0';
+    return printable == copy_len;
+}
+
+// Pure read-only Lua 5.4 CallInfo -> StackValue -> LClosure -> Proto -> TString* source walker.
+// Calls zero game functions and works even if luaL_traceback was inlined or optimized.
+inline bool walk_lua54_stack_direct_seh(uintptr_t L_addr, char* out, size_t out_cap) {
+    if (!looks_like_lua54_state(L_addr) || !out || out_cap < 16) return false;
+    out[0] = '\0';
+    __try {
+        uintptr_t ci = *reinterpret_cast<const uintptr_t*>(L_addr + 0x20);
+        size_t pos = 0;
+        int captured = 0;
+        for (int depth = 0; depth < 12 && captured < 4 && discovery::is_user_pointer(ci); ++depth) {
+            if (!discovery::readable_range(ci, 0x28)) break;
+            const uintptr_t func_slot = *reinterpret_cast<const uintptr_t*>(ci + 0x00);
+            const uintptr_t prev_ci = *reinterpret_cast<const uintptr_t*>(ci + 0x10);
+            if (discovery::is_user_pointer(func_slot) && (func_slot & 7u) == 0 && discovery::readable_range(func_slot, 0x10)) {
+                const uintptr_t gc_ptr = *reinterpret_cast<const uintptr_t*>(func_slot + 0x00);
+                const uint8_t tt = *reinterpret_cast<const uint8_t*>(func_slot + 0x08);
+                // LUA_VLCL = 0x06, with BIT_ISCOLLECTABLE (0x40) => 0x46.
+                if ((tt & 0x3Fu) == 0x06u && discovery::is_user_pointer(gc_ptr) && (gc_ptr & 7u) == 0 &&
+                    discovery::readable_range(gc_ptr, 0x20)) {
+                    const uint8_t cl_tt = *reinterpret_cast<const uint8_t*>(gc_ptr + 0x08);
+                    const uintptr_t proto = *reinterpret_cast<const uintptr_t*>(gc_ptr + 0x18);
+                    if (cl_tt == 0x06u && discovery::is_user_pointer(proto) && (proto & 7u) == 0 &&
+                        discovery::readable_range(proto, 0x90)) {
+                        // Scan Proto pointer slots for TString* source (typically +0x60..+0x78 in Lua 5.4).
+                        for (size_t poff = 0x20; poff <= 0x88; poff += 8) {
+                            const uintptr_t ts = *reinterpret_cast<const uintptr_t*>(proto + poff);
+                            char src[128]{};
+                            if (!read_lua54_tstring(ts, src, sizeof(src))) continue;
+                            // Prefer chunk names ("@...", "=...", or paths with '/' or '.').
+                            if (src[0] == '@' || src[0] == '=' || std::strchr(src, '/') || std::strchr(src, '.')) {
+                                const int w = std::snprintf(out + pos, out_cap - pos, "%s%s",
+                                    captured > 0 ? " <- " : "", src);
+                                if (w > 0 && static_cast<size_t>(w) < out_cap - pos) {
+                                    pos += static_cast<size_t>(w);
+                                    ++captured;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if (prev_ci == 0 || prev_ci == ci) break;
+            ci = prev_ci;
+        }
+        return captured > 0;
+    } __except ((GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ||
+                 GetExceptionCode() == EXCEPTION_IN_PAGE_ERROR)
+                    ? EXCEPTION_EXECUTE_HANDLER
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        out[0] = '\0';
+        return false;
+    }
+}
+
 inline bool format_lua_stack_seh(const LuaDebugApi& api, void* L, char* out, size_t out_cap) {
-    if (!api.ready() || !L || !out || out_cap < 16) return false;
+    if (!api.api_ready() || !L || !out || out_cap < 16) return false;
     out[0] = '\0';
     const auto getstack = reinterpret_cast<LuaGetStackFn>(api.lua_getstack_addr);
     const auto getinfo = reinterpret_cast<LuaGetInfoFn>(api.lua_getinfo_addr);
@@ -213,7 +309,6 @@ inline bool format_lua_stack_seh(const LuaDebugApi& api, void* L, char* out, siz
             if (!getstack(L, level, &ar)) break;
             if (!getinfo(L, "Sl", &ar)) continue;
             const char* what = (ar.what && discovery::readable_range(reinterpret_cast<uintptr_t>(ar.what), 2)) ? ar.what : "";
-            // Skip pure C wrapper frames unless it's the only frame.
             if (what[0] == 'C' && level == 0) continue;
             const char* src = (ar.source && discovery::readable_range(reinterpret_cast<uintptr_t>(ar.source), 2))
                 ? ar.source : ar.short_src;
@@ -245,14 +340,18 @@ struct LiveLuaTracker {
     LuaDebugApi api;
     std::atomic<uintptr_t> cached_state{0};
 
+    bool capture_from_state(uintptr_t L_addr, char* out, size_t out_cap) {
+        if (api.api_ready() && format_lua_stack_seh(api, reinterpret_cast<void*>(L_addr), out, out_cap))
+            return true;
+        return walk_lua54_stack_direct_seh(L_addr, out, out_cap);
+    }
+
     bool capture_caller_stack(char* out, size_t out_cap) {
-        if (!api.ready()) return false;
         const auto cached = cached_state.load(std::memory_order_acquire);
         if (cached && looks_like_lua54_state(cached)) {
-            if (format_lua_stack_seh(api, reinterpret_cast<void*>(cached), out, out_cap))
+            if (capture_from_state(cached, out, out_cap))
                 return true;
         }
-        // Scan current thread stack above this frame for the active lua_State* in UnLua's CallUE frame.
         volatile uintptr_t anchor = 0;
         const auto stack_base = reinterpret_cast<uintptr_t>(&anchor);
         for (size_t off = 0x20; off < 0x2000; off += 8) {
@@ -260,7 +359,7 @@ struct LiveLuaTracker {
             if (!discovery::readable_range(slot, 8)) break;
             const uintptr_t cand = *reinterpret_cast<const uintptr_t*>(slot);
             if (!looks_like_lua54_state(cand)) continue;
-            if (format_lua_stack_seh(api, reinterpret_cast<void*>(cand), out, out_cap)) {
+            if (capture_from_state(cand, out, out_cap)) {
                 cached_state.store(cand, std::memory_order_release);
                 return true;
             }

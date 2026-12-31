@@ -430,6 +430,33 @@ void test_synthetic_reflection_and_hooks() {
     char trace_buf[256]{};
     check(lua_probe::format_lua_stack_seh(fake_api, fake_l, trace_buf, sizeof(trace_buf)), "format_lua_stack_seh succeeds");
     check(std::string_view(trace_buf) == "@Game/Script/UI/PlatformMgr.lua:42", "formats Lua 5.4 source:line skipping level-0 C wrapper");
+
+    // Synthetic direct Lua 5.4 CallInfo -> StackValue -> LClosure -> Proto -> TString walker check
+    alignas(16) uint8_t fake_ts[0x60]{};
+    fake_ts[0x08] = 0x04; // LUA_VSHRSTR
+    const char* src_path = "@Game/Script/MultiPlatform/PlatformMgr.lua";
+    fake_ts[0x0B] = static_cast<uint8_t>(std::strlen(src_path));
+    std::memcpy(fake_ts + 0x18, src_path, std::strlen(src_path) + 1);
+
+    alignas(16) uint8_t fake_proto[0x90]{};
+    fake_proto[0x08] = 0x09; // LUA_VPROTO
+    *reinterpret_cast<uintptr_t*>(fake_proto + 0x68) = reinterpret_cast<uintptr_t>(fake_ts);
+
+    alignas(16) uint8_t fake_lcl[0x28]{};
+    fake_lcl[0x08] = 0x06; // LUA_VLCL
+    *reinterpret_cast<uintptr_t*>(fake_lcl + 0x18) = reinterpret_cast<uintptr_t>(fake_proto);
+
+    alignas(16) uint8_t fake_stk[0x18]{};
+    *reinterpret_cast<uintptr_t*>(fake_stk + 0x00) = reinterpret_cast<uintptr_t>(fake_lcl);
+    fake_stk[0x08] = 0x46; // LUA_VLCL | BIT_ISCOLLECTABLE
+
+    *reinterpret_cast<uintptr_t*>(fake_ci + 0x00) = reinterpret_cast<uintptr_t>(fake_stk);
+    *reinterpret_cast<uintptr_t*>(fake_ci + 0x10) = 0;
+
+    char direct_buf[256]{};
+    check(lua_probe::walk_lua54_stack_direct_seh(reinterpret_cast<uintptr_t>(fake_l), direct_buf, sizeof(direct_buf)),
+        "direct Lua 5.4 CallInfo->Proto walker succeeds without lua_getinfo");
+    check(std::string_view(direct_buf) == src_path, "direct walker recovers exact Lua source path");
 }
 }
 

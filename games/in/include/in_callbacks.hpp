@@ -176,7 +176,7 @@ inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     const bool spoof = in_boot_window || state().spoof_platform_name.load(std::memory_order_acquire);
     if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
-    if (state().on_platform_lua_caller && state().lua_tracker.api.ready()) {
+    if (state().on_platform_lua_caller) {
         char lua_stack[384]{};
         if (state().lua_tracker.capture_caller_stack(lua_stack, sizeof(lua_stack)))
             state().on_platform_lua_caller(call_num, spoof, lua_stack);
