@@ -4,7 +4,6 @@
 #include "ak_launch.hpp"
 #include "pp_launch.hpp"
 #include "ap_session.hpp"
-#include "in_launch.hpp"
 #include "game.hpp"
 #include <iostream>
 #include <thread>
@@ -23,16 +22,12 @@ void child(std::wstring_view mode) {
     const bool nte=mode==L"nte"||mode==L"mixed"||mode==L"aknte"||mode==L"ppnte";
     const bool ef=mode==L"ef"||mode==L"efmixed"||mode==L"efpartial"||mode==L"akef"||mode==L"ppef";
     const bool ak=mode.starts_with(L"ak")||mode==L"ppak";
-    const bool ap=mode.starts_with(L"ap")||mode==L"inap";
+    const bool ap=mode.starts_with(L"ap");
     const bool pp=mode.starts_with(L"pp")||mode==L"appp";
-    const bool in=mode.starts_with(L"in");
     Handle logging(zzz?CreateEventW(nullptr,TRUE,FALSE,log_event_name(pid).c_str()):nullptr);
     Handle ready(nte?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Ready").c_str()):nullptr);
     Handle failed(nte||mode==L"partial"?CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"Failed").c_str()):nullptr);
     Handle boot_failed(CreateEventW(nullptr,TRUE,FALSE,touchui::nte::event_name(pid,L"BootFailed").c_str()));
-    Handle in_ready(in&&mode!=L"inpartial"?CreateEventW(nullptr,TRUE,FALSE,touchui::in::event_name(pid,L"Ready").c_str()):nullptr);
-    Handle in_failed(in?CreateEventW(nullptr,TRUE,FALSE,touchui::in::event_name(pid,L"Failed").c_str()):nullptr);
-    Handle in_boot_failed(CreateEventW(nullptr,TRUE,FALSE,touchui::in::event_name(pid,L"BootFailed").c_str()));
     Handle ef_logging(ef?touchui::ef::create_event(pid,L"Log"):nullptr);
     Handle ef_ready(ef&&mode!=L"efpartial"?touchui::ef::create_event(pid,L"Ready"):nullptr);
     Handle ef_failed(ef?touchui::ef::create_event(pid,L"Failed"):nullptr);
@@ -45,18 +40,11 @@ void child(std::wstring_view mode) {
     Handle ap_logging(ap?touchui::ap::create_event(pid,L"Log"):nullptr);
     Handle ap_ready(ap&&mode!=L"appartial"?touchui::ap::create_event(pid,L"Ready"):nullptr);
     Handle ap_failed(ap?touchui::ap::create_event(pid,L"Failed"):nullptr);
-    check((!zzz||logging.value)&&(!nte||ready.value)&&boot_failed.value&&in_boot_failed.value,"create owned activation events");
+    check((!zzz||logging.value)&&(!nte||ready.value)&&boot_failed.value,"create owned activation events");
     const auto dll=std::filesystem::path(module_path()).parent_path()/touchui::payload::filename;
     check(LoadLibraryW(dll.c_str())!=nullptr,"load unified production DLL in owned fixture");
     // The production DLL and its globals remain loaded until this child exits.
-    if(in) {
-        check(in_failed.value&&WaitForSingleObject(in_failed,5000)==WAIT_OBJECT_0,"IN wrong process/conflict/partial activation fails");
-        Handle started(OpenEventW(SYNCHRONIZE,FALSE,started_event_name(pid).c_str()));
-        check(!started.value,"IN activation never accidentally starts ZZZ");
-        check(boot_failure_matches(in_boot_failed,mode!=L"in"),"only complete exclusive IN activation reaches worker");
-        for(auto event:{in_ready.value,ap_ready.value,ready.value})
-            if(event)check(WaitForSingleObject(event,0)==WAIT_TIMEOUT,"wrong or conflicting IN process never reports Ready");
-    } else if(ap) {
+    if(ap) {
         check(WaitForSingleObject(ap_failed,5000)==WAIT_OBJECT_0,"AP wrong process/conflict/partial activation fails");
         check(boot_failure_matches(boot_failed,mode!=L"ap"),"only complete exclusive AP activation reaches worker");
         for(auto event:{ap_ready.value,pp_ready.value})
@@ -142,15 +130,8 @@ void run() {
         check(select(false,false,false,false,true,true,true,false,false,false,log,ready,failed)==Kind::Inactive,"every PP/EF conflict rejected");
         check(select(false,false,false,false,false,false,false,true,true,true,log,ready,failed)==Kind::Inactive,"every PP/AK conflict rejected");
     }
-    check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,true,false)==Kind::InfinityNikki,"owned IN fixture events select InfinityNikki");
-    check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,true,true)==Kind::InfinityNikki,"coordinated IN session selects InfinityNikki");
-    check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true)==Kind::Inactive,"IN config without lifecycle events rejected");
-    check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,false,false)==Kind::Inactive,"partial IN activation rejected");
-    check(select(true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,true,true)==Kind::Inactive,"IN/ZZZ conflict rejected");
-    check(select(false,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,true,true,true)==Kind::Inactive,"IN/NTE conflict rejected");
-    check(select(false,false,false,false,false,false,false,false,false,false,false,false,false,true,true,true,true,true,true)==Kind::Inactive,"IN/AP conflict rejected");
     for(const auto mode:{L"zzz",L"nte",L"mixed",L"partial",L"ef",L"efmixed",L"efpartial",L"ak",L"akzzz",L"aknte",L"akef",L"akpartial",
-        L"pp",L"ppzzz",L"ppnte",L"ppef",L"ppak",L"pppartial",L"ap",L"appp",L"appartial",L"in",L"inap",L"inpartial"}) {
+        L"pp",L"ppzzz",L"ppnte",L"ppef",L"ppak",L"pppartial",L"ap",L"appp",L"appartial"}) {
         game::Child process;process.start(module_path(),false,L"--child "+std::wstring(mode));
         check(WaitForSingleObject(process.info.hProcess,15000)==WAIT_OBJECT_0,"owned dispatch fixture finishes");
         DWORD code{};check(GetExitCodeProcess(process.info.hProcess,&code)&&code==0,"unified DLL dispatch fixture passes");

@@ -52,7 +52,7 @@ The verification script performs these steps:
 7. Check source boundaries and packaged imports/fingerprint strings, writing
    `memory-boundary.json` in the selected dist directory.
 
-There are twenty-seven default CTest registrations in
+There are twenty-five default CTest registrations in
 [CMakeLists.txt](../CMakeLists.txt):
 
 | CTest name | Executable | Main coverage |
@@ -71,7 +71,7 @@ There are twenty-seven default CTest registrations in
 | `NTECitySkill` | `NteCitySkillTests` | Swing bridge ownership and bool forwarding, ordinary mobile behavior at both keyboard edges, touch press/release, scoped button and hint visibility, stale or ambiguous hint fallback, native input logging and last-error preservation |
 | `NTERelay` | `NteRelayTests` | Real project DLL in owned fixture processes: two-level launcher propagation, mapping before main, requested suspension, normal resume, excluded children, original create failure, rejected DLL cleanup, inactive controller and transferred game handle; direct Game-role loading before main, forwarding the international entry map/profile flags before extras, inherited Unicode environment/SDK-path delivery, SDK discovery, and production direct-coordinator failure/cleanup |
 | `LoaderDiagnostics` | `LoaderTests` | Direct loading before main with suspension preserved; full 64-bit module result, same-thread remote errors 126/193/1114, Unicode paths, rejected DLL initialization, and retained loader allocation after timeout, all in an owned test child |
-| `PayloadDispatch` | `PayloadDispatchTests` | Verify exclusive ZZZ/NTE/EF/AK/PP/AP/IN worker startup in owned fixtures, including wrong processes, mixed or partial activation and quiet activation |
+| `PayloadDispatch` | `PayloadDispatchTests` | Verify exclusive ZZZ/NTE/EF/AK/PP/AP worker startup in owned fixtures, including wrong processes, mixed or partial activation and quiet activation |
 | `Endfield` | `EndfieldTests` | Fake IL2CPP metadata with a different Touch enum, strict method/field/entry contracts, pending initialization, rejected calls and managed exceptions, real field readback and drift repair, reentry/thread guards, actual MinHook argument forwarding, startup coordination and a worker-scheduled USER32 timer on an owned window thread |
 | `EndfieldPointer` | `EndfieldPointerTests` | Independent enum/instance-field contracts, actual pre-route/Process detours, exact argument/result forwarding, multiple instances, pointer-record isolation model, failed readback, unattached thread, bounded logs, duplicate ownership and conflict preservation |
 | `EndfieldButtonLayout` | `EndfieldButtonLayoutTests` | Exact HUD setting ID, Touch/window-thread scope, real gate/query hooks, nested scope and exception unwinding, unchanged other rules/items, failed queries/allocations/native access, partial-install ownership |
@@ -82,7 +82,6 @@ There are twenty-seven default CTest registrations in
 | `AzurPromilia` | `AzurPromiliaTests` | AP identity, Android launch arguments, atlas matching and alignment, scene selection and launch events |
 | `APSceneSelection`, `APSceneAmbiguity` | `APSceneHost` | Actual shared DLL with private synthetic GameAssembly and hidden window. Check scene decisions, original calls and ambiguous metadata rejection. Both test binaries stay under the build tree in `ap-fixture`. |
 | `APLaunch` | `APLaunchTests` | Default Android launch maps the production DLL before resume, patches the atlas and waits for Ready. No game or elevation required. |
-| `InfinityNikki` | `InTests` | CLI/registry checks, IN relay path classification, `xstarter.exe -skiplauncher` discovery, in-place UE `FString` rewrite, synthetic UE5.4 `GObjects`/`FNamePool`/`UFunction::Func` discovery and rollback, synthetic Lua 5.4 `CallInfo->Proto->TString` stack walking, and per-Lua-module platform routing policy |
 
 `PetitPlanet` / `PetitPlanetTests` additionally covers the 236-slot custom API
 getter, relocation and malformed-table rejection, strict synthetic metadata,

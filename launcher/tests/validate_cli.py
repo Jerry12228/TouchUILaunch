@@ -51,9 +51,7 @@ def main():
         assert b'--nte-official' in result.stdout
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
-        assert b'--in-launcher' in result.stdout
-        assert b'-skiplauncher' in result.stdout
-        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP', b'--IN'))
+        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
         assert b'-start=azurpromilia_launcher -clientPlatform=android' in result.stdout
         for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout', b'--ap-pc-touch', b'--ap-atlas-only'):
@@ -87,18 +85,13 @@ def main():
                     ['--AP', '--GI'], ['--AP', '--SR'], ['--AP', '--NTE'], ['--AP', '--EF'],
                     ['--AP', '--AK'], ['--AP', '--PP'],
                     ['--AP', '--probe'], ['--AP', '--probe-auto'],
-                    ['--IN'], ['--IN', '--IN'], ['--IN', '--ZZZ'], ['--IN', '--NTE'],
-                    ['--IN', '--GI'], ['--IN', '--SR'], ['--IN', '--WW'], ['--IN', '--EF'],
-                    ['--IN', '--AK'], ['--IN', '--PP'], ['--IN', '--AP'],
-                    ['--IN', '--probe'], ['--IN', '--probe-auto'],
-                    ['--in-launcher'], ['--IN', '--in-launcher'],
                     ['--ef-launcher'], ['--EF', '--ef-launcher'],
                     ['--ZZZ', '--game', 'a', '--game', 'b']):
         run(options, 2)
         result = run(['--log', *options], 2, logged=True)
         assert b'ERROR:' in result.stderr
         # Diagnostics work even if an invalid option occurs before --log.
-        if options not in (['--game'], ['--extra'], ['--ZZZ', '--extra'], ['--ef-launcher'], ['--EF', '--ef-launcher'], ['--in-launcher'], ['--IN', '--in-launcher']):
+        if options not in (['--game'], ['--extra'], ['--ZZZ', '--extra'], ['--ef-launcher'], ['--EF', '--ef-launcher']):
             run([*options, '--log'], 2, logged=True)
 
     missing_game = str(launcher.parent / 'missing-cli-fixture' / 'ZenlessZoneZero.exe')
@@ -107,7 +100,7 @@ def main():
     # Values of --extra are never reinterpreted as launcher options.
     run(['--ZZZ', '--extra', '--log', '--probe', '--game', missing_game], 2)
     for selection, name in (('--GI', 'YuanShen.exe'), ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe')):
+                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe')):
         missing = str(launcher.parent / 'missing-cli-fixture' / name)
         run([selection, '--game', missing, '--log'], 2, logged=True)
         result = run([selection, '--game', missing, '--extra', '-screen-width 1920', '--log'], 2, logged=True)
@@ -120,7 +113,7 @@ def main():
     with fixture_directory(launcher.parent) as fixture:
         for selection, name in (('--GI', 'YuanShen.exe'), ('--GI', 'GenshinImpact.exe'),
                                 ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe')):
+                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe')):
             exe = fixture / name
             shutil.copyfile(child_fixture, exe)
             for probe in ('--probe', '--probe-auto'):
@@ -150,15 +143,6 @@ def main():
         # or suspended initialization. The relaunch marker prevents real UAC;
         # a standard token must fail its elevation guard before starting WW.
         # NTE relay option validation happens before elevation or process creation.
-        for options in (
-                ['--ZZZ', '--game', str(fixture / 'ZenlessZoneZero.exe'), '--in-launcher', 'a'],
-                ['--IN', '--game', str(fixture / 'X6Game-Win64-Shipping.exe'), '--in-launcher', 'a', '--in-launcher', 'b'],
-                ['--IN', '--game', str(fixture / 'X6Game-Win64-Shipping.exe'), '--in-launcher', str(fixture / 'not-launcher.exe')]):
-            run(['--log', *options], 2, logged=True)
-        in_wrong_arch = fixture / 'launcher.exe'
-        in_wrong_arch.write_bytes(b'not a PE executable')
-        result = run(['--IN', '--game', str(fixture / 'X6Game-Win64-Shipping.exe'), '--in-launcher', str(in_wrong_arch), '--log'], 2, logged=True)
-        assert b'Invalid IN launcher PE header' in result.stderr
         for options in (
                 ['--ZZZ', '--game', str(fixture / 'ZenlessZoneZero.exe'), '--ef-launcher', 'a'],
                 ['--EF', '--game', str(fixture / 'Endfield.exe'), '--ef-launcher', 'a', '--ef-launcher', 'b'],
@@ -233,10 +217,6 @@ def main():
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
         checks += 1
         result = subprocess.run([str(standalone), '--AP', '--game', str(fixture / 'AzurPromilia.exe'), '--elevation-relaunch', '--log'],
-                                capture_output=True, timeout=15)
-        assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
-        checks += 1
-        result = subprocess.run([str(standalone), '--IN', '--game', str(fixture / 'X6Game-Win64-Shipping.exe'), '--elevation-relaunch', '--log'],
                                 capture_output=True, timeout=15)
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
         checks += 1

@@ -3,8 +3,8 @@
 This handbook explains how to work on the standalone TouchUILaunch repository.
 It serves Codex, Claude, other coding assistants, and human maintainers. The
 project enables mobile UI for GI, SR, ZZZ, and WW, with NTE and experimental EF
-and AK paths, plus an experimental PP control-mode path, an AP Android-UI
-launch path, and an IN Lua-routed UE5.4 touch UI path; ZZZ and AK implement Windows touch bridges. EF uses native touch
+and AK paths, plus an experimental PP control-mode path and an AP Android-UI
+launch path; ZZZ and AK implement Windows touch bridges. EF uses native touch
 with its own UI pointer policy. Their validation requirements differ.
 
 All command examples use PowerShell from the repository root: the directory
@@ -42,7 +42,6 @@ For branch isolation, concurrent sessions, or archival work, first read the
 | Independently inspect the supplied GI 7.1 metadata | [Offline metadata recovery](GI_METADATA_71.md) | [Recovery tool](../games/gi/tools/recover_metadata71.py), [read-only query tool](../games/gi/tools/query_metadata71.py) |
 | Change WW launch behavior | [Game support](GAME_SUPPORT.md#ww-launch) | [WW arguments](../games/ww/include/ww_launch.hpp) |
 | Change AP launch, atlas or scene selection | [AP internals](AP_INTERNALS.md), [Game support](GAME_SUPPORT.md#ap-launch) | [AP arguments and signature](../games/ap/include/ap_launch.hpp), [atlas patch](../games/ap/include/ap_runtime.hpp), [scene worker](../games/ap/src/payload.cpp) |
-| Develop Infinity Nikki touch UI or launch relay | [IN internals](IN_INTERNALS.md), [Game support](GAME_SUPPORT.md#in-launch) | [IN launch/relay](../games/in/include/in_launch.hpp), [UE5.4 discovery](../games/in/include/in_discovery.hpp), [Lua 5.4 routing](../games/in/include/in_lua_probe.hpp), [payload](../games/in/src/payload.cpp) |
 | Develop experimental NTE UI/input switching | [NTE internals](NTE_INTERNALS.md), [Testing](TESTING.md) | [NTE discovery](../games/nte/include/nte_discovery.hpp), [payload](../games/nte/src/payload.cpp) |
 | Change Endfield startup, UI selection or pointer handling | [EF internals](EF_INTERNALS.md), [EF tests](TESTING.md#endfield-checks) | [Official parent](../games/ef/include/ef_parent.hpp), [IL2CPP contract](../games/ef/include/ef_runtime.hpp), [pointer policy](../games/ef/include/ef_pointer.hpp), [payload](../games/ef/src/payload.cpp) |
 | Change Arknights UI or Windows multitouch | [AK internals](AK_INTERNALS.md), [Testing](TESTING.md) | [Runtime contracts](../games/ak/include/ak_runtime.hpp), [hooks](../games/ak/include/ak_hooks.hpp), [payload](../games/ak/src/payload.cpp) |
@@ -70,7 +69,6 @@ For branch isolation, concurrent sessions, or archival work, first read the
   official-parent lifetime, independent UI pointers, readiness/fallback and
   Endfield evidence/retest cases.
 - [PP internals](PP_INTERNALS.md): custom IL2CPP ABI, input/UI switching chain, hook lifetime, readiness and outstanding live acceptance.
-- [IN internals](IN_INTERNALS.md): official `xstarter -skiplauncher` relay, zero-RVA UE5.4 `UFunction::Func` slot hooks, Lua 5.4 selective platform routing, and Global 3.0.1.3017 live acceptance.
 - [Testing](TESTING.md): checks, prerequisites, coverage, and acceptance evidence.
 - [Troubleshooting](TROUBLESHOOTING.md): symptoms, diagnostics, and known tooling
   limitations.

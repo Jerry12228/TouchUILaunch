@@ -21,8 +21,8 @@ before starting, resuming, or archiving work.
 ## Project boundaries
 
 - `launcher/` owns CLI selection, logging, elevation, and launch coordination.
-- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP/AP/IN worker dispatch.
-- `games/{gi,sr,ww,zzz,nte,ef,ak,pp,ap,in}/` owns game behavior; ZZZ includes discovery and the DLL
+- `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP/AP worker dispatch.
+- `games/{gi,sr,ww,zzz,nte,ef,ak,pp,ap}/` owns game behavior; ZZZ includes discovery and the DLL
   touch bridge. Keep game signatures out of the launcher.
 - `common/` contains Windows, binary, process, and test helpers. Keep new shared
   utilities independent of game modules; existing process-layer coupling is
@@ -48,13 +48,6 @@ before starting, resuming, or archiving work.
   the scene selector before the main thread runs, waits for `GameAssembly.dll`,
   and patches DXT5 atlas alignment in process memory. Distinguish fixture
   checks from live acceptance. See [AP internals](docs/AP_INTERNALS.md).
-- IN launches newly created Infinity Nikki through official `xstarter.exe -skiplauncher`
-  (or `--in-launcher` override) via an owned `CreateProcessW` relay, discovers
-  UE5.4 `GObjects`/`FNamePool`/`UFunction::Func` slots dynamically with zero
-  hardcoded RVAs or `.text` writes, and routes `GameplayStatics.GetPlatformName`
-  per Lua 5.4 caller stack (`GameAdapter`/UI/HUD/Input/Settings -> `"Android"`,
-  `PaperSDK`/HotUpdate/SysLogin/Display/Clothes -> `"Windows"`). See
-  [IN internals](docs/IN_INTERNALS.md).
 
 ## Commands and generated files
 
