@@ -51,8 +51,11 @@ enum class SlotId : size_t {
     PreviewPlatformObserve,
     StreamingPreviewPlatform,
     DefaultDeviceProfileObserve,
+    PaperRouterObserve,
     X6InputDeviceType,
     PaperInputDeviceType,
+    X6MouseDisableObserve,
+    PaperMouseDisableObserve,
     CameraInputDeviceType,
     CameraPlatformType,
     CameraSetInputDeviceObserve,
@@ -76,6 +79,7 @@ struct SlotState {
 struct RuntimeState {
     SlotState slots[static_cast<size_t>(SlotId::Count)]{};
     wchar_t target_platform[16]{L"Android"};
+    std::atomic<bool> spoof_platform_name{true};
     void (*on_first_call)(SlotId id, const char* detail){};
 };
 
@@ -94,9 +98,10 @@ inline void note_call(SlotId id, const char* detail = nullptr) {
 inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     auto& s = state().slots[static_cast<size_t>(SlotId::PlatformName)];
     if (s.original) s.original(ctx, stack, result);
-    if (result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
+    const bool spoof = state().spoof_platform_name.load(std::memory_order_acquire);
+    if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
-    note_call(SlotId::PlatformName, "GetPlatformName -> Android");
+    note_call(SlotId::PlatformName, spoof ? "GetPlatformName -> Android" : "GetPlatformName (Windows for login)");
 }
 
 inline void wrap_preview_platform_observe(void* ctx, void* stack, void* result) {
@@ -137,8 +142,11 @@ inline NativeFunc wrapper_for(SlotId id) {
         case SlotId::PreviewPlatformObserve: return &wrap_preview_platform_observe;
         case SlotId::StreamingPreviewPlatform: return &wrap_streaming_preview_platform;
         case SlotId::DefaultDeviceProfileObserve: return &wrap_observe_only<SlotId::DefaultDeviceProfileObserve>;
+        case SlotId::PaperRouterObserve: return &wrap_observe_only<SlotId::PaperRouterObserve>;
         case SlotId::X6InputDeviceType: return &wrap_enum_getter<SlotId::X6InputDeviceType, 4>;      // EX6InputDeviceKeyType::TouchScreen = 4
         case SlotId::PaperInputDeviceType: return &wrap_enum_getter<SlotId::PaperInputDeviceType, 4>; // EPaperInputDeviceKeyType::TouchScreen = 4
+        case SlotId::X6MouseDisableObserve: return &wrap_observe_only<SlotId::X6MouseDisableObserve>;
+        case SlotId::PaperMouseDisableObserve: return &wrap_observe_only<SlotId::PaperMouseDisableObserve>;
         case SlotId::CameraInputDeviceType: return &wrap_enum_getter<SlotId::CameraInputDeviceType, 3>; // EX6CameraInputDeviceType::TouchScreen = 3
         case SlotId::CameraPlatformType: return &wrap_enum_getter<SlotId::CameraPlatformType, 2>;     // EX6CameraPlatformType::Mobile = 2
         case SlotId::CameraSetInputDeviceObserve: return &wrap_observe_only<SlotId::CameraSetInputDeviceObserve>;
@@ -157,8 +165,11 @@ inline const char* slot_name(SlotId id) {
         case SlotId::PreviewPlatformObserve: return "GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime";
         case SlotId::StreamingPreviewPlatform: return "PaperStreamingSubsystem.GetEffectivePreviewPlatformName";
         case SlotId::DefaultDeviceProfileObserve: return "PaperLuaBlueprintLibrary.GetDefaultDeviceProfileName";
+        case SlotId::PaperRouterObserve: return "PaperSDKBlueprintLibrary.PaperRouter";
         case SlotId::X6InputDeviceType: return "X6InputProcessorHelper.GetCurInputDeviceKeyType";
         case SlotId::PaperInputDeviceType: return "PaperInputProcessorHelper.GetCurInputDeviceKeyType";
+        case SlotId::X6MouseDisableObserve: return "X6InputProcessorHelper.SetMouseResponseDisabled";
+        case SlotId::PaperMouseDisableObserve: return "PaperInputProcessorHelper.SetMouseResponseDisabled";
         case SlotId::CameraInputDeviceType: return "X6PlayerCameraManagerBase.GetX6CameraInputDeviceType";
         case SlotId::CameraPlatformType: return "X6PlayerCameraManagerBase.GetX6CameraPlatformType";
         case SlotId::CameraSetInputDeviceObserve: return "X6PlayerCameraManagerBase.SetX6CameraInputDeviceType";

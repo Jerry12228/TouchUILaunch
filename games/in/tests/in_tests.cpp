@@ -292,12 +292,22 @@ void test_synthetic_reflection_and_hooks() {
     check(!callbacks::install_slot(callbacks::SlotId::PlatformName,
         resolved.at("GameplayStatics.GetPlatformName")), "reject already-swapped slot");
 
-    // Call GetPlatformName -> "Android"
+    // Call GetPlatformName with spoof disabled -> stays "Windows"
     wchar_t out_buf[16]{};
     callbacks::UeFString fstr{out_buf, 0, 16};
     auto exec_plat = *reinterpret_cast<callbacks::NativeFunc*>(fn_plat + 0xD8);
+    callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
     exec_plat(nullptr, nullptr, &fstr);
-    check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "GetPlatformName returns Android");
+    check(std::wstring_view(fstr.data) == L"Windows" && fstr.num == 8, "GetPlatformName stays Windows when spoof is off");
+    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 0,
+        "GetPlatformName rewrite counter stays 0 when spoof is off");
+
+    // Enable spoof -> returns "Android"
+    std::memset(out_buf, 0, sizeof(out_buf));
+    fstr.num = 0;
+    callbacks::state().spoof_platform_name.store(true, std::memory_order_release);
+    exec_plat(nullptr, nullptr, &fstr);
+    check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "GetPlatformName returns Android when spoof is on");
     check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 1,
         "GetPlatformName rewrite counter incremented");
 

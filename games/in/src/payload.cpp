@@ -41,7 +41,7 @@ struct TargetBinding {
 };
 
 constexpr TargetBinding kBindings[] = {
-    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "rewrite->Android"},
+    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "gated-F8(Windows->Android)"},
     {touchui::in::callbacks::SlotId::PreviewPlatformObserve, "GameplayStatics", "GetPlatformNameInEditorPreviewAndRuntime", true, "observe-only"},
     {touchui::in::callbacks::SlotId::X6InputDeviceType, "X6InputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
     {touchui::in::callbacks::SlotId::PaperInputDeviceType, "PaperInputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
@@ -50,6 +50,9 @@ constexpr TargetBinding kBindings[] = {
     {touchui::in::callbacks::SlotId::SetTouchInputEnableObserve, "X6PlayerControllerBase", "SetTouchInputEnable", true, "observe-only"},
     {touchui::in::callbacks::SlotId::StreamingPreviewPlatform, "PaperStreamingSubsystem", "GetEffectivePreviewPlatformName", false, "rewrite->Android"},
     {touchui::in::callbacks::SlotId::DefaultDeviceProfileObserve, "PaperLuaBlueprintLibrary", "GetDefaultDeviceProfileName", false, "observe-only"},
+    {touchui::in::callbacks::SlotId::PaperRouterObserve, "PaperSDKBlueprintLibrary", "PaperRouter", false, "observe-only"},
+    {touchui::in::callbacks::SlotId::X6MouseDisableObserve, "X6InputProcessorHelper", "SetMouseResponseDisabled", false, "observe-only"},
+    {touchui::in::callbacks::SlotId::PaperMouseDisableObserve, "PaperInputProcessorHelper", "SetMouseResponseDisabled", false, "observe-only"},
     {touchui::in::callbacks::SlotId::CameraSetInputDeviceObserve, "X6PlayerCameraManagerBase", "SetX6CameraInputDeviceType", false, "observe-only"},
     {touchui::in::callbacks::SlotId::SwitcherWidgetKeyObserve, "X6PlatformWidgetSwitcher", "SetWidgetIndexByPlatformKey", false, "observe-only"},
     {touchui::in::callbacks::SlotId::SwitcherCompKeyObserve, "SwitcherComponent", "SetWidgetIndexByPlatformKey", false, "observe-only"},
@@ -94,7 +97,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v2(GetPlatformName->Android)");
+                "; mode=pure-UFunction-Func-slot-v3(F8-gated-GetPlatformName+PaperRouter-observe)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -177,6 +180,9 @@ DWORD WINAPI initialize(void*) {
         loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
+        // Start with GetPlatformName returning "Windows" so PC HotUpdate & PaperSDKCross login succeed;
+        // press F8 after login (before entering the world) to toggle Android platform reporting.
+        callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
         if (want_log) callbacks::state().on_first_call = &on_callback_hit;
 
         size_t installed_count = 0;
@@ -215,36 +221,47 @@ DWORD WINAPI initialize(void*) {
             activation.session->notify();
         }
 
-        // When --log is enabled, stay on this worker thread briefly to emit live telemetry
-        // (window appearance + callback call/rewrite counts) without touching game threads.
-        if (want_log) {
-            bool logged_window{};
-            uint64_t last_total_calls = 0;
-            for (int tick = 0; tick < 24; ++tick) {
-                Sleep(5000);
-                if (!logged_window && window_ready(pid)) {
-                    logged_window = true;
-                    log_line("UnrealWindow detected visible.");
-                }
-                uint64_t total_calls = 0;
-                std::ostringstream summary;
-                summary << "Telemetry summary:";
-                for (const auto& b : kBindings) {
-                    const auto& s = callbacks::state().slots[static_cast<size_t>(b.id)];
-                    if (!s.installed) continue;
-                    const auto c = s.calls.load(std::memory_order_relaxed);
-                    const auto r = s.rewritten.load(std::memory_order_relaxed);
-                    total_calls += c;
-                    if (c > 0) summary << " " << b.func << "=" << c << "(rw=" << r << ")";
-                }
-                if (total_calls != last_total_calls || tick == 0 || tick == 23) {
-                    last_total_calls = total_calls;
-                    if (total_calls == 0) summary << " (0 calls so far)";
-                    log_line(summary.str());
-                }
+        // Keep this lightweight worker alive to handle F8 toggle and periodic telemetry (when --log is on).
+        bool logged_window{};
+        bool prev_f8{};
+        uint64_t last_total_calls = 0;
+        ULONGLONG last_summary_tick = GetTickCount64();
+        for (;;) {
+            Sleep(50);
+            const bool f8_down = (GetAsyncKeyState(VK_F8) & 0x8000) != 0;
+            if (f8_down && !prev_f8) {
+                const bool now_on = !callbacks::state().spoof_platform_name.load(std::memory_order_acquire);
+                callbacks::state().spoof_platform_name.store(now_on, std::memory_order_release);
+                MessageBeep(now_on ? MB_OK : MB_ICONASTERISK);
+                log_line(std::string("[hotkey] F8 -> GetPlatformName spoof=") + (now_on ? "ON (Android)" : "OFF (Windows)"));
+            }
+            prev_f8 = f8_down;
+
+            if (!want_log) continue;
+            const auto now = GetTickCount64();
+            if (now - last_summary_tick < 5000) continue;
+            last_summary_tick = now;
+
+            if (!logged_window && window_ready(pid)) {
+                logged_window = true;
+                log_line("UnrealWindow detected visible. Log in normally, then press F8 before clicking Enter Game.");
+            }
+            uint64_t total_calls = 0;
+            std::ostringstream summary;
+            summary << "Telemetry summary (spoof=" << (callbacks::state().spoof_platform_name.load(std::memory_order_acquire) ? "Android" : "Windows") << "):";
+            for (const auto& b : kBindings) {
+                const auto& s = callbacks::state().slots[static_cast<size_t>(b.id)];
+                if (!s.installed) continue;
+                const auto c = s.calls.load(std::memory_order_relaxed);
+                const auto r = s.rewritten.load(std::memory_order_relaxed);
+                total_calls += c;
+                if (c > 0) summary << " " << b.func << "=" << c << "(rw=" << r << ")";
+            }
+            if (total_calls != last_total_calls) {
+                last_total_calls = total_calls;
+                log_line(summary.str());
             }
         }
-        return 0;
     } catch (const std::exception& error) {
         log_line(std::string("ERROR: ") + error.what());
         if (activation.session) activation.session->fail(error.what());
