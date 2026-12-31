@@ -1,6 +1,7 @@
 #pragma once
 #include "in_discovery.hpp"
 #include <atomic>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
@@ -68,6 +69,7 @@ enum class SlotId : size_t {
 };
 
 struct SlotState {
+    uintptr_t ufunction_object{};
     uintptr_t slot_address{};
     NativeFunc original{};
     NativeFunc wrapper{};
@@ -80,9 +82,73 @@ struct RuntimeState {
     SlotState slots[static_cast<size_t>(SlotId::Count)]{};
     wchar_t target_platform[16]{L"Android"};
     std::atomic<bool> spoof_platform_name{true};
-    std::atomic<bool> auto_arm_on_input_query{false};
+    std::atomic<bool> auto_arm_on_camera_init{false};
     void (*on_first_call)(SlotId id, const char* detail){};
+    void (*on_detail)(SlotId id, const char* detail){};
 };
+
+// Safely reads an ASCII preview of a UE FString from a native ProcessEvent FFrame::Locals
+// by self-verifying FFrame::Node == expected UFunction* before reading Code/Locals.
+inline bool read_locals_fstring_preview(void* stack, uintptr_t expected_ufunc, size_t field_offset,
+    char* out, size_t out_cap) {
+    if (!stack || !expected_ufunc || !out || out_cap < 4) return false;
+    out[0] = '\0';
+    const auto base = reinterpret_cast<uintptr_t>(stack);
+    __try {
+        uintptr_t locals = 0;
+        for (size_t node_off : {size_t{0x10}, size_t{0x08}, size_t{0x18}, size_t{0x20}}) {
+            if (!discovery::readable_range(base + node_off, 0x20)) continue;
+            if (*reinterpret_cast<const uintptr_t*>(base + node_off) != expected_ufunc) continue;
+            const auto code = *reinterpret_cast<const uintptr_t*>(base + node_off + 0x10);
+            const auto loc = *reinterpret_cast<const uintptr_t*>(base + node_off + 0x18);
+            if (code == 0 && discovery::is_user_pointer(loc)) {
+                locals = loc;
+                break;
+            }
+        }
+        if (!locals || !discovery::readable_range(locals + field_offset, sizeof(UeFString))) return false;
+        const auto* str = reinterpret_cast<const UeFString*>(locals + field_offset);
+        if (!str->data || str->num <= 1 || str->num > 512) return false;
+        const size_t chars = static_cast<size_t>(str->num - 1);
+        if (!discovery::readable_range(reinterpret_cast<uintptr_t>(str->data), chars * sizeof(wchar_t))) return false;
+        const size_t copy_len = chars < (out_cap - 1) ? chars : (out_cap - 1);
+        for (size_t i = 0; i < copy_len; ++i) {
+            const wchar_t ch = str->data[i];
+            out[i] = (ch >= 0x20 && ch < 0x7F) ? static_cast<char>(ch) : '?';
+        }
+        out[copy_len] = '\0';
+        return true;
+    } __except ((GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ||
+                 GetExceptionCode() == EXCEPTION_IN_PAGE_ERROR)
+                    ? EXCEPTION_EXECUTE_HANDLER
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        out[0] = '\0';
+        return false;
+    }
+}
+
+inline bool read_locals_u8(void* stack, uintptr_t expected_ufunc, size_t field_offset, uint8_t& out) {
+    if (!stack || !expected_ufunc) return false;
+    const auto base = reinterpret_cast<uintptr_t>(stack);
+    __try {
+        for (size_t node_off : {size_t{0x10}, size_t{0x08}, size_t{0x18}, size_t{0x20}}) {
+            if (!discovery::readable_range(base + node_off, 0x20)) continue;
+            if (*reinterpret_cast<const uintptr_t*>(base + node_off) != expected_ufunc) continue;
+            const auto code = *reinterpret_cast<const uintptr_t*>(base + node_off + 0x10);
+            const auto loc = *reinterpret_cast<const uintptr_t*>(base + node_off + 0x18);
+            if (code == 0 && discovery::is_user_pointer(loc) && discovery::readable_range(loc + field_offset, 1)) {
+                out = *reinterpret_cast<const uint8_t*>(loc + field_offset);
+                return true;
+            }
+        }
+        return false;
+    } __except ((GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ||
+                 GetExceptionCode() == EXCEPTION_IN_PAGE_ERROR)
+                    ? EXCEPTION_EXECUTE_HANDLER
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        return false;
+    }
+}
 
 inline RuntimeState& state() {
     static RuntimeState instance;
@@ -127,14 +193,68 @@ inline void wrap_enum_getter(void* ctx, void* stack, void* result) {
         *static_cast<uint8_t*>(result) = ForcedValue;
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
     }
-    const char* detail = nullptr;
-    if constexpr (Id == SlotId::X6InputDeviceType) {
-        if (state().auto_arm_on_input_query.load(std::memory_order_acquire) &&
-            !state().spoof_platform_name.exchange(true, std::memory_order_acq_rel)) {
-            detail = "auto-armed GetPlatformName -> Android before HUD creation";
-        }
+    note_call(Id);
+}
+
+inline void wrap_paper_router_observe(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(SlotId::PaperRouterObserve)];
+    char router[160]{};
+    const bool got = read_locals_fstring_preview(stack, s.ufunction_object, 0, router, sizeof(router));
+    if (s.original) s.original(ctx, stack, result);
+    const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (state().on_detail && n <= 80) {
+        char msg[220]{};
+        const bool spoof = state().spoof_platform_name.load(std::memory_order_acquire);
+        std::snprintf(msg, sizeof(msg), "router=%s spoof=%s", got ? router : "<bp-or-unavail>", spoof ? "Android" : "Windows");
+        state().on_detail(SlotId::PaperRouterObserve, msg);
     }
-    note_call(Id, detail);
+}
+
+inline void wrap_camera_set_input_device(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(SlotId::CameraSetInputDeviceObserve)];
+    uint8_t val = 0xFF;
+    const bool got = read_locals_u8(stack, s.ufunction_object, 0, val);
+    if (s.original) s.original(ctx, stack, result);
+    const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    bool armed_now = false;
+    if (state().auto_arm_on_camera_init.load(std::memory_order_acquire) &&
+        !state().spoof_platform_name.exchange(true, std::memory_order_acq_rel)) {
+        armed_now = true;
+    }
+    if ((armed_now || n == 1 || n == 10 || n == 100) && state().on_detail) {
+        char msg[160]{};
+        std::snprintf(msg, sizeof(msg), "arg=%s%s",
+            got ? std::to_string(val).c_str() : "?",
+            armed_now ? " [auto-armed GetPlatformName -> Android]" : "");
+        state().on_detail(SlotId::CameraSetInputDeviceObserve, msg);
+    }
+}
+
+template<SlotId Id>
+inline void wrap_platform_key_observe(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(Id)];
+    char key[96]{};
+    const bool got = read_locals_fstring_preview(stack, s.ufunction_object, 0, key, sizeof(key));
+    if (s.original) s.original(ctx, stack, result);
+    const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (state().on_detail && n <= 20) {
+        char msg[140]{};
+        std::snprintf(msg, sizeof(msg), "key=%s", got ? key : "<bp-or-unavail>");
+        state().on_detail(Id, msg);
+    }
+}
+
+inline void wrap_set_touch_enable_observe(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(SlotId::SetTouchInputEnableObserve)];
+    uint8_t val = 0xFF;
+    const bool got = read_locals_u8(stack, s.ufunction_object, 0, val);
+    if (s.original) s.original(ctx, stack, result);
+    const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (state().on_detail && n <= 20) {
+        char msg[64]{};
+        std::snprintf(msg, sizeof(msg), "enable=%s", got ? (val ? "true" : "false") : "?");
+        state().on_detail(SlotId::SetTouchInputEnableObserve, msg);
+    }
 }
 
 template<SlotId Id>
@@ -150,19 +270,19 @@ inline NativeFunc wrapper_for(SlotId id) {
         case SlotId::PreviewPlatformObserve: return &wrap_preview_platform_observe;
         case SlotId::StreamingPreviewPlatform: return &wrap_streaming_preview_platform;
         case SlotId::DefaultDeviceProfileObserve: return &wrap_observe_only<SlotId::DefaultDeviceProfileObserve>;
-        case SlotId::PaperRouterObserve: return &wrap_observe_only<SlotId::PaperRouterObserve>;
+        case SlotId::PaperRouterObserve: return &wrap_paper_router_observe;
         case SlotId::X6InputDeviceType: return &wrap_enum_getter<SlotId::X6InputDeviceType, 4>;      // EX6InputDeviceKeyType::TouchScreen = 4
         case SlotId::PaperInputDeviceType: return &wrap_enum_getter<SlotId::PaperInputDeviceType, 4>; // EPaperInputDeviceKeyType::TouchScreen = 4
         case SlotId::X6MouseDisableObserve: return &wrap_observe_only<SlotId::X6MouseDisableObserve>;
         case SlotId::PaperMouseDisableObserve: return &wrap_observe_only<SlotId::PaperMouseDisableObserve>;
         case SlotId::CameraInputDeviceType: return &wrap_enum_getter<SlotId::CameraInputDeviceType, 3>; // EX6CameraInputDeviceType::TouchScreen = 3
         case SlotId::CameraPlatformType: return &wrap_enum_getter<SlotId::CameraPlatformType, 2>;     // EX6CameraPlatformType::Mobile = 2
-        case SlotId::CameraSetInputDeviceObserve: return &wrap_observe_only<SlotId::CameraSetInputDeviceObserve>;
-        case SlotId::SetTouchInputEnableObserve: return &wrap_observe_only<SlotId::SetTouchInputEnableObserve>;
-        case SlotId::SwitcherWidgetKeyObserve: return &wrap_observe_only<SlotId::SwitcherWidgetKeyObserve>;
-        case SlotId::SwitcherCompKeyObserve: return &wrap_observe_only<SlotId::SwitcherCompKeyObserve>;
-        case SlotId::ScaleBoxWidgetKeyObserve: return &wrap_observe_only<SlotId::ScaleBoxWidgetKeyObserve>;
-        case SlotId::ScaleBoxCompKeyObserve: return &wrap_observe_only<SlotId::ScaleBoxCompKeyObserve>;
+        case SlotId::CameraSetInputDeviceObserve: return &wrap_camera_set_input_device;
+        case SlotId::SetTouchInputEnableObserve: return &wrap_set_touch_enable_observe;
+        case SlotId::SwitcherWidgetKeyObserve: return &wrap_platform_key_observe<SlotId::SwitcherWidgetKeyObserve>;
+        case SlotId::SwitcherCompKeyObserve: return &wrap_platform_key_observe<SlotId::SwitcherCompKeyObserve>;
+        case SlotId::ScaleBoxWidgetKeyObserve: return &wrap_platform_key_observe<SlotId::ScaleBoxWidgetKeyObserve>;
+        case SlotId::ScaleBoxCompKeyObserve: return &wrap_platform_key_observe<SlotId::ScaleBoxCompKeyObserve>;
         default: return nullptr;
     }
 }
@@ -195,6 +315,7 @@ inline bool install_slot(SlotId id, const discovery::FunctionSlot& slot) {
     const auto wrapper = wrapper_for(id);
     if (s.installed || !wrapper || !slot.func_slot_address || !slot.original_exec)
         return false;
+    s.ufunction_object = slot.ufunction_object;
     s.slot_address = slot.func_slot_address;
     s.original = reinterpret_cast<NativeFunc>(slot.original_exec);
     s.wrapper = wrapper;
@@ -203,6 +324,7 @@ inline bool install_slot(SlotId id, const discovery::FunctionSlot& slot) {
         reinterpret_cast<void*>(wrapper),
         reinterpret_cast<void*>(slot.original_exec));
     if (prev != reinterpret_cast<void*>(slot.original_exec)) {
+        s.ufunction_object = 0;
         s.slot_address = 0;
         s.original = nullptr;
         s.wrapper = nullptr;
@@ -220,6 +342,7 @@ inline void rollback_all() {
             reinterpret_cast<void*>(s.original),
             reinterpret_cast<void*>(s.wrapper));
         s.installed = false;
+        s.ufunction_object = 0;
         s.slot_address = 0;
         s.original = nullptr;
         s.wrapper = nullptr;

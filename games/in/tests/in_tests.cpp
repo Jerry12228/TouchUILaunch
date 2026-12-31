@@ -192,6 +192,7 @@ void test_synthetic_reflection_and_hooks() {
     const auto n_cam = pool.add("X6PlayerCameraManagerBase");
     const auto n_cam_dev = pool.add("GetX6CameraInputDeviceType");
     const auto n_cam_plat = pool.add("GetX6CameraPlatformType");
+    const auto n_cam_set = pool.add("SetX6CameraInputDeviceType");
     const auto n_pc = pool.add("X6PlayerControllerBase");
     const auto n_touch = pool.add("SetTouchInputEnable");
     const auto n_stream = pool.add("PaperStreamingSubsystem");
@@ -222,6 +223,7 @@ void test_synthetic_reflection_and_hooks() {
     const auto fn_paperin = gobjects.add_function(n_keytype, fn_cls, paperin_cls, reinterpret_cast<uintptr_t>(&fake_enum_exec));
     const auto fn_cam_dev = gobjects.add_function(n_cam_dev, fn_cls, cam_cls, reinterpret_cast<uintptr_t>(&fake_enum_exec));
     const auto fn_cam_plat = gobjects.add_function(n_cam_plat, fn_cls, cam_cls, reinterpret_cast<uintptr_t>(&fake_enum_exec));
+    const auto fn_cam_set = gobjects.add_function(n_cam_set, fn_cls, cam_cls, reinterpret_cast<uintptr_t>(&fake_void_exec));
     const auto fn_touch = gobjects.add_function(n_touch, fn_cls, pc_cls, reinterpret_cast<uintptr_t>(&fake_void_exec));
     const auto fn_stream_plat = gobjects.add_function(n_stream_plat, fn_cls, stream_cls, reinterpret_cast<uintptr_t>(&fake_platform_exec));
 
@@ -254,6 +256,7 @@ void test_synthetic_reflection_and_hooks() {
         {"PaperInputProcessorHelper", "GetCurInputDeviceKeyType", true},
         {"X6PlayerCameraManagerBase", "GetX6CameraInputDeviceType", true},
         {"X6PlayerCameraManagerBase", "GetX6CameraPlatformType", true},
+        {"X6PlayerCameraManagerBase", "SetX6CameraInputDeviceType", false},
         {"X6PlayerControllerBase", "SetTouchInputEnable", true},
         {"PaperStreamingSubsystem", "GetEffectivePreviewPlatformName", false},
     };
@@ -287,6 +290,8 @@ void test_synthetic_reflection_and_hooks() {
         resolved.at("X6PlayerCameraManagerBase.GetX6CameraInputDeviceType")), "install CameraInputDeviceType");
     check(callbacks::install_slot(callbacks::SlotId::CameraPlatformType,
         resolved.at("X6PlayerCameraManagerBase.GetX6CameraPlatformType")), "install CameraPlatformType");
+    check(callbacks::install_slot(callbacks::SlotId::CameraSetInputDeviceObserve,
+        resolved.at("X6PlayerCameraManagerBase.SetX6CameraInputDeviceType")), "install CameraSetInputDeviceObserve");
 
     // Conflict rejection: installing again with stale original_exec must fail without wiping original.
     check(!callbacks::install_slot(callbacks::SlotId::PlatformName,
@@ -320,19 +325,22 @@ void test_synthetic_reflection_and_hooks() {
     check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PreviewPlatformObserve)].calls.load() == 1,
         "PreviewPlatform observe counter incremented");
 
-    // Call enum getters -> TouchScreen(4), TouchScreen(3), Mobile(2), plus auto-arm check
+    // Call enum getters -> TouchScreen(4), TouchScreen(3), Mobile(2), plus auto-arm on SetX6CameraInputDeviceType
     callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
-    callbacks::state().auto_arm_on_input_query.store(true, std::memory_order_release);
+    callbacks::state().auto_arm_on_camera_init.store(true, std::memory_order_release);
     uint8_t enum_out = 0;
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_x6in + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 4, "X6InputDeviceType returns TouchScreen=4");
+    check(!callbacks::state().spoof_platform_name.load(std::memory_order_acquire),
+        "GetCurInputDeviceKeyType no longer arms prematurely before SDK routers finish");
+    (*reinterpret_cast<callbacks::NativeFunc*>(fn_cam_set + 0xD8))(nullptr, nullptr, nullptr);
     check(callbacks::state().spoof_platform_name.load(std::memory_order_acquire),
-        "first X6InputDeviceType call auto-arms GetPlatformName -> Android");
+        "first SetX6CameraInputDeviceType call auto-arms GetPlatformName -> Android");
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_cam_dev + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 3, "CameraInputDeviceType returns TouchScreen=3");
     (*reinterpret_cast<callbacks::NativeFunc*>(fn_cam_plat + 0xD8))(nullptr, nullptr, &enum_out);
     check(enum_out == 2, "CameraPlatformType returns Mobile=2");
-    callbacks::state().auto_arm_on_input_query.store(false, std::memory_order_release);
+    callbacks::state().auto_arm_on_camera_init.store(false, std::memory_order_release);
 
     // Rollback restores original exec pointers cleanly.
     callbacks::rollback_all();

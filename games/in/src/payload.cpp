@@ -97,7 +97,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v4(auto-arm-on-GetCurInputDeviceKeyType+F8)");
+                "; mode=pure-UFunction-Func-slot-v5(auto-arm-on-CameraInit+PaperRouter-route-trace)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -180,12 +180,15 @@ DWORD WINAPI initialize(void*) {
         loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
-        // Start with GetPlatformName returning "Windows" so PC HotUpdate & PaperSDKCross login succeed;
-        // auto-arm to "Android" on the first post-login X6InputProcessorHelper.GetCurInputDeviceKeyType
-        // call (before world HUD creation). F8 remains available as a manual toggle.
+        // Start with GetPlatformName returning "Windows" so PC HotUpdate, PaperSDKCross login,
+        // and post-login SDK/AntiCheat routers complete cleanly; auto-arm to "Android" on the first
+        // X6PlayerCameraManagerBase.SetX6CameraInputDeviceType call (right before HUD widgets build).
         callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
-        callbacks::state().auto_arm_on_input_query.store(true, std::memory_order_release);
-        if (want_log) callbacks::state().on_first_call = &on_callback_hit;
+        callbacks::state().auto_arm_on_camera_init.store(true, std::memory_order_release);
+        if (want_log) {
+            callbacks::state().on_first_call = &on_callback_hit;
+            callbacks::state().on_detail = &on_callback_hit;
+        }
 
         size_t installed_count = 0;
         for (const auto& b : kBindings) {
