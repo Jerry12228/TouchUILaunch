@@ -559,4 +559,29 @@ inline std::map<std::string, FunctionSlot> resolve_ufunctions(
     return found;
 }
 
+// Read-only diagnostic scan in non-executable readable PE sections for ASCII needles
+// (e.g. Lua version string or "stack traceback:"). Returns RVAs relative to base.
+inline std::vector<uintptr_t> find_ascii_in_rdata(uintptr_t base, const std::vector<SectionView>& sections,
+    std::string_view needle, size_t max_hits = 4) {
+    std::vector<uintptr_t> hits;
+    if (needle.empty()) return hits;
+    for (const auto& s : sections) {
+        if ((s.characteristics & IMAGE_SCN_MEM_EXECUTE) || (s.characteristics & IMAGE_SCN_MEM_WRITE))
+            continue;
+        for_each_readable_subrange(s.start, s.size, [&](uintptr_t sub_start, size_t sub_size) -> bool {
+            if (sub_size < needle.size()) return false;
+            const auto* bytes = reinterpret_cast<const char*>(sub_start);
+            for (size_t i = 0; i + needle.size() <= sub_size; ++i) {
+                if (bytes[i] == needle[0] && std::memcmp(bytes + i, needle.data(), needle.size()) == 0) {
+                    hits.push_back((sub_start + i) - base);
+                    if (hits.size() >= max_hits) return true;
+                }
+            }
+            return false;
+        });
+        if (hits.size() >= max_hits) break;
+    }
+    return hits;
+}
+
 }

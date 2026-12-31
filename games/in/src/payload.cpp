@@ -97,7 +97,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v5(auto-arm-on-CameraInit+PaperRouter-route-trace)");
+                "; mode=pure-UFunction-Func-slot-v6(3-phase-boot1..20+CameraInit+LuaProbe)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -180,14 +180,36 @@ DWORD WINAPI initialize(void*) {
         loader::require(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
             reinterpret_cast<LPCWSTR>(&initialize), &pinned) != FALSE, "cannot pin IN callback DLL");
 
-        // Start with GetPlatformName returning "Windows" so PC HotUpdate, PaperSDKCross login,
-        // and post-login SDK/AntiCheat routers complete cleanly; auto-arm to "Android" on the first
-        // X6PlayerCameraManagerBase.SetX6CameraInputDeviceType call (right before HUD widgets build).
+        // 3-phase platform strategy:
+        // 1) Calls 1..20 (before PaperRouter #1): return "Android" so early Lua PlatformMgr caches mobile UI.
+        // 2) PaperRouter #1..#39 (login/patchlist/gosserverlist): return "Windows" so PC SDK succeeds.
+        // 3) First X6PlayerCameraManagerBase.SetX6CameraInputDeviceType onward: return "Android" for world HUD.
+        callbacks::state().boot_spoof_limit.store(20, std::memory_order_release);
         callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
         callbacks::state().auto_arm_on_camera_init.store(true, std::memory_order_release);
         if (want_log) {
             callbacks::state().on_first_call = &on_callback_hit;
             callbacks::state().on_detail = &on_callback_hit;
+            // Read-only probe for Lua version & traceback anchor in unpacked .rdata.
+            for (const char* needle : {"Lua 5.", "stack traceback:", "LuaJIT"}) {
+                const auto hits = discovery::find_ascii_in_rdata(base, sections, needle, 3);
+                if (!hits.empty()) {
+                    std::ostringstream oss;
+                    oss << "Rdata probe '" << needle << "' hits=" << hits.size() << ":";
+                    for (auto rva : hits) {
+                        char sample[48]{};
+                        if (discovery::readable_range(base + rva, 40)) {
+                            for (int i = 0; i < 40; ++i) {
+                                const char c = *reinterpret_cast<const char*>(base + rva + i);
+                                if (!c) break;
+                                sample[i] = (c >= 0x20 && c < 0x7F) ? c : ' ';
+                            }
+                        }
+                        oss << " " << hex64(rva) << "(\"" << sample << "\")";
+                    }
+                    log_line(oss.str());
+                }
+            }
         }
 
         size_t installed_count = 0;

@@ -328,11 +328,25 @@ void test_synthetic_reflection_and_hooks() {
     wchar_t out_buf[16]{};
     callbacks::UeFString fstr{out_buf, 0, 16};
     auto exec_plat = *reinterpret_cast<callbacks::NativeFunc*>(fn_plat + 0xD8);
+    callbacks::state().boot_spoof_limit.store(0, std::memory_order_release);
     callbacks::state().spoof_platform_name.store(false, std::memory_order_release);
     exec_plat(nullptr, nullptr, &fstr);
     check(std::wstring_view(fstr.data) == L"Windows" && fstr.num == 8, "GetPlatformName stays Windows when spoof is off");
     check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 0,
         "GetPlatformName rewrite counter stays 0 when spoof is off");
+
+    // Early boot window (boot_spoof_limit >= current call) rewrites to Android while PaperRouter == 0
+    std::memset(out_buf, 0, sizeof(out_buf));
+    fstr.num = 0;
+    callbacks::state().boot_spoof_limit.store(2, std::memory_order_release);
+    exec_plat(nullptr, nullptr, &fstr);
+    check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "GetPlatformName returns Android in early boot window");
+    // Call 3 exceeds boot_spoof_limit=2 -> returns Windows
+    std::memset(out_buf, 0, sizeof(out_buf));
+    fstr.num = 0;
+    exec_plat(nullptr, nullptr, &fstr);
+    check(std::wstring_view(fstr.data) == L"Windows" && fstr.num == 8, "GetPlatformName returns Windows after boot window");
+    callbacks::state().boot_spoof_limit.store(0, std::memory_order_release);
 
     // Enable spoof -> returns "Android"
     std::memset(out_buf, 0, sizeof(out_buf));
@@ -340,7 +354,7 @@ void test_synthetic_reflection_and_hooks() {
     callbacks::state().spoof_platform_name.store(true, std::memory_order_release);
     exec_plat(nullptr, nullptr, &fstr);
     check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "GetPlatformName returns Android when spoof is on");
-    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 1,
+    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 2,
         "GetPlatformName rewrite counter incremented");
 
     // Call GetPlatformNameInEditorPreviewAndRuntime -> stays "Windows" (observe-only)

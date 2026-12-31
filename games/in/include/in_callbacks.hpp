@@ -82,6 +82,7 @@ struct RuntimeState {
     SlotState slots[static_cast<size_t>(SlotId::Count)]{};
     wchar_t target_platform[16]{L"Android"};
     std::atomic<bool> spoof_platform_name{true};
+    std::atomic<uint64_t> boot_spoof_limit{0};
     std::atomic<bool> auto_arm_on_camera_init{false};
     void (*on_first_call)(SlotId id, const char* detail){};
     void (*on_detail)(SlotId id, const char* detail){};
@@ -165,10 +166,19 @@ inline void note_call(SlotId id, const char* detail = nullptr) {
 inline void wrap_platform_name(void* ctx, void* stack, void* result) {
     auto& s = state().slots[static_cast<size_t>(SlotId::PlatformName)];
     if (s.original) s.original(ctx, stack, result);
-    const bool spoof = state().spoof_platform_name.load(std::memory_order_acquire);
+    const auto call_num = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
+    const auto boot_limit = state().boot_spoof_limit.load(std::memory_order_acquire);
+    const auto paper_calls = state().slots[static_cast<size_t>(SlotId::PaperRouterObserve)].calls.load(std::memory_order_relaxed);
+    const bool in_boot_window = boot_limit > 0 && call_num <= boot_limit && paper_calls == 0;
+    const bool spoof = in_boot_window || state().spoof_platform_name.load(std::memory_order_acquire);
     if (spoof && result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
-    note_call(SlotId::PlatformName, spoof ? "GetPlatformName -> Android" : "GetPlatformName (Windows for login)");
+    if (state().on_first_call && (call_num == 1 || call_num == 10 || call_num == 20 || call_num == 21 || call_num == 100)) {
+        state().on_first_call(SlotId::PlatformName,
+            in_boot_window ? "GetPlatformName -> Android (early-boot window)"
+            : spoof ? "GetPlatformName -> Android"
+            : "GetPlatformName (Windows for PaperSDK)");
+    }
 }
 
 inline void wrap_preview_platform_observe(void* ctx, void* stack, void* result) {
@@ -230,16 +240,57 @@ inline void wrap_camera_set_input_device(void* ctx, void* stack, void* result) {
     }
 }
 
+inline void dump_platform_key_map(void* widget_obj, size_t map_offset, char* out, size_t out_cap) {
+    if (!widget_obj || !out || out_cap < 4) return;
+    out[0] = '\0';
+    const auto map_addr = reinterpret_cast<uintptr_t>(widget_obj) + map_offset;
+    __try {
+        if (!discovery::readable_range(map_addr, 0x10)) return;
+        const auto data_ptr = *reinterpret_cast<const uintptr_t*>(map_addr);
+        const auto count = *reinterpret_cast<const int32_t*>(map_addr + 8);
+        if (!discovery::is_user_pointer(data_ptr) || count <= 0 || count > 16) return;
+        if (!discovery::readable_range(data_ptr, static_cast<size_t>(count) * 0x20)) return;
+        size_t pos = 0;
+        for (int32_t i = 0; i < count && pos + 20 < out_cap; ++i) {
+            const auto elem = data_ptr + static_cast<uintptr_t>(i) * 0x20;
+            const auto* str = reinterpret_cast<const UeFString*>(elem);
+            if (!str->data || str->num <= 1 || str->num > 64) continue;
+            const size_t chars = static_cast<size_t>(str->num - 1);
+            if (!discovery::readable_range(reinterpret_cast<uintptr_t>(str->data), chars * sizeof(wchar_t))) continue;
+            if (pos > 0 && pos + 1 < out_cap) out[pos++] = ',';
+            for (size_t c = 0; c < chars && pos + 2 < out_cap; ++c) {
+                const wchar_t ch = str->data[c];
+                out[pos++] = (ch >= 0x20 && ch < 0x7F) ? static_cast<char>(ch) : '?';
+            }
+            out[pos] = '\0';
+        }
+    } __except ((GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ||
+                 GetExceptionCode() == EXCEPTION_IN_PAGE_ERROR)
+                    ? EXCEPTION_EXECUTE_HANDLER
+                    : EXCEPTION_CONTINUE_SEARCH) {
+        out[0] = '\0';
+    }
+}
+
 template<SlotId Id>
 inline void wrap_platform_key_observe(void* ctx, void* stack, void* result) {
     auto& s = state().slots[static_cast<size_t>(Id)];
     char key[96]{};
     const bool got = read_locals_fstring_preview(stack, s.ufunction_object, 0, key, sizeof(key));
+    char map_keys[160]{};
+    const auto prev = s.calls.load(std::memory_order_relaxed);
+    if (prev < 5) {
+        if constexpr (Id == SlotId::SwitcherWidgetKeyObserve) dump_platform_key_map(ctx, 0x1B8, map_keys, sizeof(map_keys));
+        else if constexpr (Id == SlotId::ScaleBoxWidgetKeyObserve) dump_platform_key_map(ctx, 0x1C0, map_keys, sizeof(map_keys));
+    }
     if (s.original) s.original(ctx, stack, result);
     const auto n = s.calls.fetch_add(1, std::memory_order_relaxed) + 1;
     if (state().on_detail && n <= 20) {
-        char msg[140]{};
-        std::snprintf(msg, sizeof(msg), "key=%s", got ? key : "<bp-or-unavail>");
+        char msg[280]{};
+        if (map_keys[0])
+            std::snprintf(msg, sizeof(msg), "key=%s map_keys=[%s]", got ? key : "<bp-or-unavail>", map_keys);
+        else
+            std::snprintf(msg, sizeof(msg), "key=%s", got ? key : "<bp-or-unavail>");
         state().on_detail(Id, msg);
     }
 }
