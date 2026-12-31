@@ -44,7 +44,8 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ef/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/ap/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/ap/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/in/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
 target_compile_options(Hde64 PRIVATE /W0)
@@ -79,7 +80,8 @@ target_link_libraries(TouchUIAP INTERFACE TouchUIHeaders)
 
 add_library(TouchUILaunchPayload SHARED payload/src/payload.cpp
   games/zzz/src/payload.cpp games/nte/src/payload.cpp games/nte/src/relay.cpp games/ef/src/payload.cpp
-  games/ak/src/payload.cpp games/pp/src/payload.cpp games/ap/src/payload.cpp)
+  games/ak/src/payload.cpp games/pp/src/payload.cpp games/ap/src/payload.cpp
+  games/in/src/payload.cpp games/in/src/relay.cpp)
 set_target_properties(TouchUILaunchPayload PROPERTIES OUTPUT_NAME TouchUILaunch)
 target_link_libraries(TouchUILaunchPayload PRIVATE TouchUIZZZDiscovery MinHook RemoteLoaderStubs user32 psapi comctl32)
 
@@ -178,6 +180,10 @@ add_executable(APLaunchTests games/ap/tests/ap_launch_tests.cpp)
 target_link_libraries(APLaunchTests PRIVATE TouchUIAP psapi)
 add_dependencies(APLaunchTests APSceneHost TouchUILaunchPayload)
 
+add_executable(InTests games/in/tests/in_tests.cpp)
+target_link_libraries(InTests PRIVATE TouchUIHeaders user32)
+add_dependencies(InTests TouchUILaunchPayload)
+
 foreach(fixture IN ITEMS Success Reject Slow)
   add_library(Loader${fixture}Fixture SHARED common/process/tests/loader_test_dll.cpp)
   target_link_libraries(Loader${fixture}Fixture PRIVATE TouchUIHeaders)
@@ -233,6 +239,8 @@ add_test(NAME APSceneAmbiguity COMMAND APSceneHost "$<TARGET_FILE:TouchUILaunchP
 set_tests_properties(APSceneSelection APSceneAmbiguity PROPERTIES TIMEOUT 20)
 add_test(NAME APLaunch COMMAND APLaunchTests)
 set_tests_properties(APLaunch PROPERTIES TIMEOUT 60)
+add_test(NAME InfinityNikki COMMAND InTests)
+set_tests_properties(InfinityNikki PROPERTIES TIMEOUT 30)
 
 if(TOUCHUI_ENABLE_EXTERNAL_SAMPLES)
   if(TOUCHUI_SR_SAMPLE)
