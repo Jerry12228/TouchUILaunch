@@ -277,10 +277,10 @@ void test_synthetic_reflection_and_hooks() {
         "StreamingPreviewPlatform UFunction object matches");
 
     // Install slots and execute through the live +0xD8 pointers.
-    check(callbacks::install_slot(callbacks::SlotId::PreviewPlatformName,
-        resolved.at("GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime")), "install PreviewPlatformName");
-    check(callbacks::install_slot(callbacks::SlotId::PlatformNameObserve,
-        resolved.at("GameplayStatics.GetPlatformName")), "install PlatformNameObserve");
+    check(callbacks::install_slot(callbacks::SlotId::PlatformName,
+        resolved.at("GameplayStatics.GetPlatformName")), "install PlatformName");
+    check(callbacks::install_slot(callbacks::SlotId::PreviewPlatformObserve,
+        resolved.at("GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime")), "install PreviewPlatformObserve");
     check(callbacks::install_slot(callbacks::SlotId::X6InputDeviceType,
         resolved.at("X6InputProcessorHelper.GetCurInputDeviceKeyType")), "install X6InputDeviceType");
     check(callbacks::install_slot(callbacks::SlotId::CameraInputDeviceType,
@@ -288,27 +288,27 @@ void test_synthetic_reflection_and_hooks() {
     check(callbacks::install_slot(callbacks::SlotId::CameraPlatformType,
         resolved.at("X6PlayerCameraManagerBase.GetX6CameraPlatformType")), "install CameraPlatformType");
 
-    // Conflict rejection: installing again with stale original_exec must fail.
-    check(!callbacks::install_slot(callbacks::SlotId::PreviewPlatformName,
-        resolved.at("GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime")), "reject already-swapped slot");
+    // Conflict rejection: installing again with stale original_exec must fail without wiping original.
+    check(!callbacks::install_slot(callbacks::SlotId::PlatformName,
+        resolved.at("GameplayStatics.GetPlatformName")), "reject already-swapped slot");
 
-    // Call PreviewPlatformName -> "Android"
+    // Call GetPlatformName -> "Android"
     wchar_t out_buf[16]{};
     callbacks::UeFString fstr{out_buf, 0, 16};
-    auto exec_preview = *reinterpret_cast<callbacks::NativeFunc*>(fn_preview + 0xD8);
-    exec_preview(nullptr, nullptr, &fstr);
-    check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "PreviewPlatformName returns Android");
-    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PreviewPlatformName)].rewritten.load() == 1,
-        "PreviewPlatformName rewrite counter incremented");
-
-    // Call GetPlatformName -> stays "Windows" (observe-only)
-    std::memset(out_buf, 0, sizeof(out_buf));
-    fstr.num = 0;
     auto exec_plat = *reinterpret_cast<callbacks::NativeFunc*>(fn_plat + 0xD8);
     exec_plat(nullptr, nullptr, &fstr);
-    check(std::wstring_view(fstr.data) == L"Windows" && fstr.num == 8, "GetPlatformName preserved as Windows");
-    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformNameObserve)].calls.load() == 1,
-        "GetPlatformName observe counter incremented");
+    check(std::wstring_view(fstr.data) == L"Android" && fstr.num == 8, "GetPlatformName returns Android");
+    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PlatformName)].rewritten.load() == 1,
+        "GetPlatformName rewrite counter incremented");
+
+    // Call GetPlatformNameInEditorPreviewAndRuntime -> stays "Windows" (observe-only)
+    std::memset(out_buf, 0, sizeof(out_buf));
+    fstr.num = 0;
+    auto exec_preview = *reinterpret_cast<callbacks::NativeFunc*>(fn_preview + 0xD8);
+    exec_preview(nullptr, nullptr, &fstr);
+    check(std::wstring_view(fstr.data) == L"Windows" && fstr.num == 8, "PreviewPlatform preserved as Windows");
+    check(callbacks::state().slots[static_cast<size_t>(callbacks::SlotId::PreviewPlatformObserve)].calls.load() == 1,
+        "PreviewPlatform observe counter incremented");
 
     // Call enum getters -> TouchScreen(4), TouchScreen(3), Mobile(2)
     uint8_t enum_out = 0;
@@ -321,8 +321,8 @@ void test_synthetic_reflection_and_hooks() {
 
     // Rollback restores original exec pointers cleanly.
     callbacks::rollback_all();
-    check(*reinterpret_cast<uintptr_t*>(fn_preview + 0xD8) == reinterpret_cast<uintptr_t>(&fake_platform_exec),
-        "rollback restores PreviewPlatformName");
+    check(*reinterpret_cast<uintptr_t*>(fn_plat + 0xD8) == reinterpret_cast<uintptr_t>(&fake_platform_exec),
+        "rollback restores GetPlatformName");
     check(*reinterpret_cast<uintptr_t*>(fn_x6in + 0xD8) == reinterpret_cast<uintptr_t>(&fake_enum_exec),
         "rollback restores X6InputDeviceType");
 }

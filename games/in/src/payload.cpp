@@ -41,14 +41,15 @@ struct TargetBinding {
 };
 
 constexpr TargetBinding kBindings[] = {
-    {touchui::in::callbacks::SlotId::PreviewPlatformName, "GameplayStatics", "GetPlatformNameInEditorPreviewAndRuntime", true, "rewrite->Android"},
-    {touchui::in::callbacks::SlotId::PlatformNameObserve, "GameplayStatics", "GetPlatformName", true, "observe-only"},
+    {touchui::in::callbacks::SlotId::PlatformName, "GameplayStatics", "GetPlatformName", true, "rewrite->Android"},
+    {touchui::in::callbacks::SlotId::PreviewPlatformObserve, "GameplayStatics", "GetPlatformNameInEditorPreviewAndRuntime", true, "observe-only"},
     {touchui::in::callbacks::SlotId::X6InputDeviceType, "X6InputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
     {touchui::in::callbacks::SlotId::PaperInputDeviceType, "PaperInputProcessorHelper", "GetCurInputDeviceKeyType", true, "force=TouchScreen(4)"},
     {touchui::in::callbacks::SlotId::CameraInputDeviceType, "X6PlayerCameraManagerBase", "GetX6CameraInputDeviceType", true, "force=TouchScreen(3)"},
     {touchui::in::callbacks::SlotId::CameraPlatformType, "X6PlayerCameraManagerBase", "GetX6CameraPlatformType", true, "force=Mobile(2)"},
     {touchui::in::callbacks::SlotId::SetTouchInputEnableObserve, "X6PlayerControllerBase", "SetTouchInputEnable", true, "observe-only"},
     {touchui::in::callbacks::SlotId::StreamingPreviewPlatform, "PaperStreamingSubsystem", "GetEffectivePreviewPlatformName", false, "rewrite->Android"},
+    {touchui::in::callbacks::SlotId::DefaultDeviceProfileObserve, "PaperLuaBlueprintLibrary", "GetDefaultDeviceProfileName", false, "observe-only"},
     {touchui::in::callbacks::SlotId::CameraSetInputDeviceObserve, "X6PlayerCameraManagerBase", "SetX6CameraInputDeviceType", false, "observe-only"},
     {touchui::in::callbacks::SlotId::SwitcherWidgetKeyObserve, "X6PlatformWidgetSwitcher", "SetWidgetIndexByPlatformKey", false, "observe-only"},
     {touchui::in::callbacks::SlotId::SwitcherCompKeyObserve, "SwitcherComponent", "SetWidgetIndexByPlatformKey", false, "observe-only"},
@@ -93,7 +94,7 @@ DWORD WINAPI initialize(void*) {
             log_line(std::string("Build: ") + touchui::diagnostic_build_id +
                 "; game PID=" + std::to_string(pid) +
                 "; image=" + std::string(reinterpret_cast<const char*>(img.data()), img.size()) +
-                "; mode=pure-UFunction-Func-slot-v1");
+                "; mode=pure-UFunction-Func-slot-v2(GetPlatformName->Android)");
         }
 
         const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));

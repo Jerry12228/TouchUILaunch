@@ -47,9 +47,10 @@ inline bool rewrite_platform_fstring_in_place(UeFString* value, std::wstring_vie
 using NativeFunc = void (*)(void* context, void* stack, void* result);
 
 enum class SlotId : size_t {
-    PreviewPlatformName = 0,
-    PlatformNameObserve,
+    PlatformName = 0,
+    PreviewPlatformObserve,
     StreamingPreviewPlatform,
+    DefaultDeviceProfileObserve,
     X6InputDeviceType,
     PaperInputDeviceType,
     CameraInputDeviceType,
@@ -90,18 +91,18 @@ inline void note_call(SlotId id, const char* detail = nullptr) {
         state().on_first_call(id, detail);
 }
 
-inline void wrap_preview_platform(void* ctx, void* stack, void* result) {
-    auto& s = state().slots[static_cast<size_t>(SlotId::PreviewPlatformName)];
+inline void wrap_platform_name(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(SlotId::PlatformName)];
     if (s.original) s.original(ctx, stack, result);
     if (result && rewrite_platform_fstring_in_place(static_cast<UeFString*>(result), state().target_platform, L"Windows"))
         s.rewritten.fetch_add(1, std::memory_order_relaxed);
-    note_call(SlotId::PreviewPlatformName, "GetPlatformNameInEditorPreviewAndRuntime -> Android");
+    note_call(SlotId::PlatformName, "GetPlatformName -> Android");
 }
 
-inline void wrap_platform_name_observe(void* ctx, void* stack, void* result) {
-    auto& s = state().slots[static_cast<size_t>(SlotId::PlatformNameObserve)];
+inline void wrap_preview_platform_observe(void* ctx, void* stack, void* result) {
+    auto& s = state().slots[static_cast<size_t>(SlotId::PreviewPlatformObserve)];
     if (s.original) s.original(ctx, stack, result);
-    note_call(SlotId::PlatformNameObserve, "GetPlatformName (preserved)");
+    note_call(SlotId::PreviewPlatformObserve, "GetPlatformNameInEditorPreviewAndRuntime (preserved for PC 3D lighting)");
 }
 
 inline void wrap_streaming_preview_platform(void* ctx, void* stack, void* result) {
@@ -132,9 +133,10 @@ inline void wrap_observe_only(void* ctx, void* stack, void* result) {
 
 inline NativeFunc wrapper_for(SlotId id) {
     switch (id) {
-        case SlotId::PreviewPlatformName: return &wrap_preview_platform;
-        case SlotId::PlatformNameObserve: return &wrap_platform_name_observe;
+        case SlotId::PlatformName: return &wrap_platform_name;
+        case SlotId::PreviewPlatformObserve: return &wrap_preview_platform_observe;
         case SlotId::StreamingPreviewPlatform: return &wrap_streaming_preview_platform;
+        case SlotId::DefaultDeviceProfileObserve: return &wrap_observe_only<SlotId::DefaultDeviceProfileObserve>;
         case SlotId::X6InputDeviceType: return &wrap_enum_getter<SlotId::X6InputDeviceType, 4>;      // EX6InputDeviceKeyType::TouchScreen = 4
         case SlotId::PaperInputDeviceType: return &wrap_enum_getter<SlotId::PaperInputDeviceType, 4>; // EPaperInputDeviceKeyType::TouchScreen = 4
         case SlotId::CameraInputDeviceType: return &wrap_enum_getter<SlotId::CameraInputDeviceType, 3>; // EX6CameraInputDeviceType::TouchScreen = 3
@@ -151,9 +153,10 @@ inline NativeFunc wrapper_for(SlotId id) {
 
 inline const char* slot_name(SlotId id) {
     switch (id) {
-        case SlotId::PreviewPlatformName: return "GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime";
-        case SlotId::PlatformNameObserve: return "GameplayStatics.GetPlatformName";
+        case SlotId::PlatformName: return "GameplayStatics.GetPlatformName";
+        case SlotId::PreviewPlatformObserve: return "GameplayStatics.GetPlatformNameInEditorPreviewAndRuntime";
         case SlotId::StreamingPreviewPlatform: return "PaperStreamingSubsystem.GetEffectivePreviewPlatformName";
+        case SlotId::DefaultDeviceProfileObserve: return "PaperLuaBlueprintLibrary.GetDefaultDeviceProfileName";
         case SlotId::X6InputDeviceType: return "X6InputProcessorHelper.GetCurInputDeviceKeyType";
         case SlotId::PaperInputDeviceType: return "PaperInputProcessorHelper.GetCurInputDeviceKeyType";
         case SlotId::CameraInputDeviceType: return "X6PlayerCameraManagerBase.GetX6CameraInputDeviceType";
