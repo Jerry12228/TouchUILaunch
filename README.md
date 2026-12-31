@@ -19,6 +19,7 @@ The risk notices cover all past, current and future versions, source/self-built 
 - [Arknights](#arknights)
 - [Petit Planet](#petit-planet)
 - [Azur Promilia](#azur-promilia)
+- [Infinity Nikki](#infinity-nikki)
 
 ## Usage
 
@@ -183,9 +184,25 @@ Example:
 .\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
 ```
 
+### Infinity Nikki
+
+| Option | Required | Description | Value |
+| --- | --- | --- | --- |
+| `--IN` | Yes | Select Infinity Nikki | None |
+| `--game '<path-to-X6Game-Win64-Shipping.exe>'` | Yes | Specify the game executable path | String |
+| `--in-launcher '<xstarter.exe, launcher.exe or InfinityNikki.exe>'` | No | Override the auto-detected official entry. Default uses the latest versioned `xstarter.exe -skiplauncher` and does not show the official launcher window | String |
+| `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
+| `--extra '<arguments>'` | No | Append one raw string of launch arguments to the official start entry | String |
+
+```powershell
+.\TouchUILaunch.exe --IN --game "path_to_root\X6Game\Binaries\Win64\X6Game-Win64-Shipping.exe" --log
+```
+
+Pass `--in-launcher` with `launcher.exe` only when the visible official launcher path is needed.
+
 ### Notes
 
-1. Exit the selected game before launching; for NTE, also exit the official launcher.
+1. Exit the selected game before launching; for NTE and Infinity Nikki, also exit the official launcher.
 2. Logs are stored in the `logs/` directory beside the launcher. For NTE, `--log` also records a bounded input diagnostic trace for touch/drag troubleshooting.
 3. If only one NTE region is installed, the client can be detected automatically; `--nte-region` is not required.
 4. Official NTE mode cannot be combined with `--nte-region`.

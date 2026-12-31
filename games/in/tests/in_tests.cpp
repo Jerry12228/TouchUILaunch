@@ -5,6 +5,8 @@
 #include "in_launcher.hpp"
 #include "in_relay.hpp"
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -147,6 +149,31 @@ void test_relay_classify() {
     check(!classify(shared, L"C:\\Temp\\InfinityNikki.exe").has_value(), "bootstrap outside game_root excluded");
     check(!classify(shared, L"G:\\Other\\X6Game\\Binaries\\Win64\\X6Game-Win64-Shipping.exe").has_value(),
         "other installation shipping exe excluded");
+}
+
+void test_skip_launcher_discovery() {
+    using namespace touchui::in;
+    check(version_directory_name(L"1.3.4"), "1.3.4 is a version directory");
+    check(!version_directory_name(L"bearer"), "non-version directory rejected");
+    check(version_greater(L"1.3.4", L"1.3.3"), "1.3.4 is newer than 1.3.3");
+    check(version_greater(L"1.10.0", L"1.9.9"), "numeric version compare is not lexical");
+    check(!version_greater(L"1.3.4", L"1.3.4"), "equal versions are not greater");
+
+    const auto root = std::filesystem::temp_directory_path() /
+        (L"touchui-in-xstarter-" + std::to_wstring(GetCurrentProcessId()));
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root / L"1.3.3");
+    std::filesystem::create_directories(root / L"1.3.4");
+    std::filesystem::create_directories(root / L"bearer");
+    std::ofstream(root / L"1.3.3" / L"xstarter.exe") << "old";
+    std::ofstream(root / L"1.3.4" / L"xstarter.exe") << "new";
+    std::ofstream(root / L"bearer" / L"xstarter.exe") << "ignored";
+    const auto found = find_latest_xstarter(root);
+    check(found == root / L"1.3.4" / L"xstarter.exe", "latest versioned xstarter.exe is selected");
+    check(combine_arguments(L"-skiplauncher", L"") == L"-skiplauncher", "skip flag alone");
+    check(combine_arguments(L"-skiplauncher", L"-dx11") == L"-skiplauncher -dx11", "skip flag keeps extra args");
+    check(combine_arguments(L"", L"-dx11") == L"-dx11", "empty prefix keeps extra args");
+    std::filesystem::remove_all(root);
 }
 
 void test_fstring_rewrite() {
@@ -347,6 +374,7 @@ int main() {
     try {
         test_cli_registry();
         test_relay_classify();
+        test_skip_launcher_discovery();
         test_fstring_rewrite();
         test_synthetic_reflection_and_hooks();
         std::cout << "PASS: " << g_checks << " Infinity Nikki offline checks\n";

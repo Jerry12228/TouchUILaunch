@@ -68,7 +68,7 @@ public:
         if(info.hThread)CloseHandle(info.hThread);
         if(info.hProcess)CloseHandle(info.hProcess);
     }
-    void start(const std::filesystem::path& path,bool suspended,std::wstring_view arguments={},void* environment=nullptr,HANDLE parent=nullptr) {
+    void start(const std::filesystem::path& path,bool suspended,std::wstring_view arguments={},void* environment=nullptr,HANDLE parent=nullptr,const std::filesystem::path& working_directory={}) {
         if(info.hProcess)throw std::runtime_error("Child already started");
         std::wstring command=L"\""+path.wstring()+L"\"";
         if(!arguments.empty()){command+=L" ";command+=arguments;}
@@ -88,8 +88,9 @@ public:
         }
         const DWORD flags=(suspended?CREATE_SUSPENDED:0)|(environment?CREATE_UNICODE_ENVIRONMENT:0)|
             (parent?EXTENDED_STARTUPINFO_PRESENT:0);
+        const auto cwd=working_directory.empty()?path.parent_path():working_directory;
         if(!CreateProcessW(path.c_str(),command.data(),nullptr,nullptr,FALSE,flags,environment,
-                           path.parent_path().c_str(),&startup.StartupInfo,&info))
+                           cwd.c_str(),&startup.StartupInfo,&info))
             throw std::runtime_error("CreateProcess failed, Windows error "+std::to_string(GetLastError()));
     }
     void resume() {

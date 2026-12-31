@@ -19,6 +19,7 @@
 - [明日方舟](#明日方舟)
 - [星布谷地](#星布谷地)
 - [蓝色星原](#蓝色星原)
+- [无限暖暖](#无限暖暖)
 
 ## 使用方法
 
@@ -183,9 +184,25 @@
 .\TouchUILaunch.exe --AP --game "path_to_root\AzurPromilia.exe" --log
 ```
 
+### 无限暖暖
+
+| 参数名 | 必要性 | 功能 | 值 |
+|----------|---|---|---|
+| `--IN` | 必要 | 指定目标游戏为无限暖暖 | 无 |
+| `--game '<X6Game-Win64-Shipping.exe 路径>'` | 必要 | 指定游戏路径 | 字符串 |
+| `--in-launcher '<xstarter.exe、launcher.exe 或 InfinityNikki.exe>'` | 可选 | 覆盖自动检测的官方入口。默认使用最新版本目录中的 `xstarter.exe -skiplauncher`，不弹出官启主界面 | 字符串 |
+| `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
+| `--extra '<额外参数>'` | 可选 | 启动时向官方启动入口追加一段参数 | 字符串 |
+
+```powershell
+.\TouchUILaunch.exe --IN --game "path_to_root\X6Game\Binaries\Win64\X6Game-Win64-Shipping.exe" --log
+```
+
+只有需要可见官启主界面时，才把 `--in-launcher` 指向 `launcher.exe`。
+
 ### 注意：
 
-1. 请先退出目标游戏；异环还需退出官方启动器。
+1. 请先退出目标游戏；异环和无限暖暖还需退出官方启动器。
 2. 日志位于启动器目录中的 `logs/`。异环携带 `--log` 时还会记录有数量与时长上限的输入诊断，供触控／拖动问题排查。
 3. 异环只有一个已安装区域时可自动识别客户端，无须`--nte-region`指定。
 4. 异环官方方式不能与 `--nte-region` 同时使用。
