@@ -19,6 +19,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, zero-MinHook IL2CPP reflection for TouchScreen mode, `OldInput.multiTouchEnabled`, and `EventSystem.current` independent UI pointers; two-finger touch and 1-hour CN run confirmed, residual camera wobble deferred |
 | `--AP` | `AzurPromilia.exe` | Required | Android HUD with DXT5 alignment and formation/sign-in scene selection |
 | `--IN` | `X6Game-Win64-Shipping.exe` | Required | Official `xstarter.exe -skiplauncher` relay, zero-RVA UE5.4 `UFunction::Func` slot hooks, Lua 5.4 selective platform routing, and touch input/camera mode selection |
+| `--WWM` | `wwm.exe` or `yysls.exe` | Required | Zero-injection temporary `ntunisdk.cfg` beside `NtUniSdkBase.dll` for `IS_CLOUD_GAME_X_MOBILE` touch UI; waits for game exit to clean up |
 
 Choose exactly one game; duplicate selectors, even for the same game, are
 rejected. The file must exist and its filename must match the selected family.
@@ -53,7 +54,7 @@ commands and distribution instructions.
 | `--probe-auto` | Compatibility alias for `--probe`, restricted to ZZZ |
 | `--help`, `-h` | Print usage without requiring a game or elevation |
 
-Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP/AP/IN is rejected. Unknown or
+Only one probe action is allowed. Probe with GI/SR/WW/NTE/EF/AK/PP/AP/IN/WWM is rejected. Unknown or
 incomplete options fail. `--extra` consumes exactly one following launcher
 argument without parsing its contents; quote that value when it contains spaces.
 It is accepted by the read-only ZZZ probe but is not used because no game is
@@ -153,6 +154,16 @@ behavior separately rather than promising ZZZ-equivalent touch handling.
 `--extra` string after those flags, starts WW normally, and releases its child
 immediately. This path has no suspended initialization, memory patch, or
 payload dependency.
+
+## WWM launch
+
+[wwm_launch.hpp](../games/wwm/include/wwm_launch.hpp) validates `NtUniSdkBase.dll`
+beside `wwm.exe` / `yysls.exe` (and mirrors any sibling `BinPatch` directory),
+preserves existing UniSDK properties such as `"EB":"1"` from `ntunisdk_config`,
+stages a temporary `ntunisdk.cfg` with `"CLOUD_GAME_CLIENT_PLATFORM":"ad"` and
+zero-notch `CLOUD_GAME_CLIENT_DEVICE_INFO`, starts the game normally without DLL
+injection or payload dependency, and waits for game exit (or console close) to
+remove or restore `ntunisdk.cfg`. See [WWM internals](WWM_INTERNALS.md).
 
 ## AP launch
 

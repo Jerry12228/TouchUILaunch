@@ -45,7 +45,8 @@ target_include_directories(TouchUIHeaders INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ak/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/pp/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/games/ap/include"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/in/include")
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/in/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/games/wwm/include")
 
 add_library(Hde64 STATIC third_party/hde64/hde64.c)
 target_compile_options(Hde64 PRIVATE /W0)
@@ -75,6 +76,8 @@ add_library(TouchUISR INTERFACE)
 target_link_libraries(TouchUISR INTERFACE TouchUIProcess)
 add_library(TouchUIWW INTERFACE)
 target_link_libraries(TouchUIWW INTERFACE TouchUIHeaders)
+add_library(TouchUIWWM INTERFACE)
+target_link_libraries(TouchUIWWM INTERFACE TouchUIHeaders)
 add_library(TouchUIAP INTERFACE)
 target_link_libraries(TouchUIAP INTERFACE TouchUIHeaders)
 
@@ -89,7 +92,7 @@ add_library(TouchUINTE INTERFACE)
 target_link_libraries(TouchUINTE INTERFACE TouchUIHeaders Hde64)
 
 add_executable(TouchUILaunch launcher/src/launcher.cpp)
-target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW TouchUIAP user32 bcrypt shell32 advapi32 ole32 wintrust version)
+target_link_libraries(TouchUILaunch PRIVATE TouchUIGI TouchUISR TouchUIWW TouchUIWWM TouchUIAP user32 bcrypt shell32 advapi32 ole32 wintrust version)
 
 add_executable(TouchStateTests games/zzz/tests/touch_state_tests.cpp)
 target_link_libraries(TouchStateTests PRIVATE TouchUIHeaders)
@@ -184,6 +187,9 @@ add_executable(InTests games/in/tests/in_tests.cpp)
 target_link_libraries(InTests PRIVATE TouchUIHeaders Hde64 user32)
 add_dependencies(InTests TouchUILaunchPayload)
 
+add_executable(WwmTests games/wwm/tests/wwm_tests.cpp)
+target_link_libraries(WwmTests PRIVATE TouchUIWWM)
+
 foreach(fixture IN ITEMS Success Reject Slow)
   add_library(Loader${fixture}Fixture SHARED common/process/tests/loader_test_dll.cpp)
   target_link_libraries(Loader${fixture}Fixture PRIVATE TouchUIHeaders)
@@ -241,6 +247,8 @@ add_test(NAME APLaunch COMMAND APLaunchTests)
 set_tests_properties(APLaunch PROPERTIES TIMEOUT 60)
 add_test(NAME InfinityNikki COMMAND InTests)
 set_tests_properties(InfinityNikki PROPERTIES TIMEOUT 30)
+add_test(NAME WhereWindsMeet COMMAND WwmTests)
+set_tests_properties(WhereWindsMeet PROPERTIES TIMEOUT 30)
 
 if(TOUCHUI_ENABLE_EXTERNAL_SAMPLES)
   if(TOUCHUI_SR_SAMPLE)

@@ -53,8 +53,9 @@ def main():
         assert b'--ef-launcher' in result.stdout
         assert b'--in-launcher' in result.stdout
         assert b'-skiplauncher' in result.stdout
-        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP', b'--IN'))
+        assert all(flag in result.stdout for flag in (b'--GI', b'--SR', b'--ZZZ', b'--WW', b'--NTE', b'--EF', b'--AK', b'--PP', b'--AP', b'--IN', b'--WWM'))
         assert b'-CloudGame -CloudGamePlatform=Android' in result.stdout
+        assert b'ntunisdk.cfg' in result.stdout
         assert b'-start=azurpromilia_launcher -clientPlatform=android' in result.stdout
         for removed in (b'--status', b'--disable', b'--enable', b'--pid', b'--zzz-button-layout', b'--ap-pc-touch', b'--ap-atlas-only'):
             assert removed not in result.stdout
@@ -91,6 +92,10 @@ def main():
                     ['--IN', '--GI'], ['--IN', '--SR'], ['--IN', '--WW'], ['--IN', '--EF'],
                     ['--IN', '--AK'], ['--IN', '--PP'], ['--IN', '--AP'],
                     ['--IN', '--probe'], ['--IN', '--probe-auto'],
+                    ['--WWM'], ['--WWM', '--WWM'], ['--WWM', '--ZZZ'], ['--WWM', '--NTE'],
+                    ['--WWM', '--GI'], ['--WWM', '--SR'], ['--WWM', '--WW'], ['--WWM', '--EF'],
+                    ['--WWM', '--AK'], ['--WWM', '--PP'], ['--WWM', '--AP'], ['--WWM', '--IN'],
+                    ['--WWM', '--probe'], ['--WWM', '--probe-auto'],
                     ['--in-launcher'], ['--IN', '--in-launcher'],
                     ['--ef-launcher'], ['--EF', '--ef-launcher'],
                     ['--ZZZ', '--game', 'a', '--game', 'b']):
@@ -107,7 +112,7 @@ def main():
     # Values of --extra are never reinterpreted as launcher options.
     run(['--ZZZ', '--extra', '--log', '--probe', '--game', missing_game], 2)
     for selection, name in (('--GI', 'YuanShen.exe'), ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe')):
+                            ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe'), ('--WWM', 'wwm.exe'), ('--WWM', 'yysls.exe')):
         missing = str(launcher.parent / 'missing-cli-fixture' / name)
         run([selection, '--game', missing, '--log'], 2, logged=True)
         result = run([selection, '--game', missing, '--extra', '-screen-width 1920', '--log'], 2, logged=True)
@@ -120,7 +125,7 @@ def main():
     with fixture_directory(launcher.parent) as fixture:
         for selection, name in (('--GI', 'YuanShen.exe'), ('--GI', 'GenshinImpact.exe'),
                                 ('--SR', 'StarRail.exe'), ('--ZZZ', 'ZenlessZoneZero.exe'),
-                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe')):
+                                ('--WW', 'Client-Win64-Shipping.exe'), ('--NTE', 'HTGame.exe'), ('--EF', 'Endfield.exe'), ('--AK', 'Arknights.exe'), ('--PP', 'PetitPlanet.exe'), ('--AP', 'AzurPromilia.exe'), ('--IN', 'X6Game-Win64-Shipping.exe'), ('--WWM', 'wwm.exe'), ('--WWM', 'yysls.exe')):
             exe = fixture / name
             shutil.copyfile(child_fixture, exe)
             for probe in ('--probe', '--probe-auto'):
@@ -241,6 +246,30 @@ def main():
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
         checks += 1
         ww = fixture / 'Client-Win64-Shipping.exe'
+        # WWM must reject missing NtUniSdkBase.dll before UAC/launch and must not require TouchUILaunch.dll.
+        wwm_exe = fixture / 'wwm.exe'
+        result = subprocess.run([str(standalone), '--WWM', '--game', str(wwm_exe), '--elevation-relaunch', '--log'],
+                                capture_output=True, timeout=15)
+        assert result.returncode == 2 and b'NtUniSdkBase.dll' in result.stderr, (result.returncode, result.stderr)
+        checks += 1
+        (fixture / 'NtUniSdkBase.dll').write_bytes(b'stub')
+        (fixture / 'ntunisdk_config').write_text('{"EB":"1"}', encoding='utf-8')
+        result = subprocess.run([str(standalone), '--WWM', '--game', str(wwm_exe), '--elevation-relaunch'],
+                                capture_output=True, timeout=15)
+        assert not result.stdout and not result.stderr, 'WWM defaults to silence'
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            assert result.returncode == 0, (result.returncode, result.stderr)
+            assert not (fixture / 'ntunisdk.cfg').exists(), 'WWM must remove temporary ntunisdk.cfg after game exit'
+        else:
+            assert result.returncode == 2, 'WWM must require administrator privileges'
+            result = subprocess.run([str(standalone), '--WWM', '--game', str(wwm_exe), '--elevation-relaunch', '--log'],
+                                    capture_output=True, timeout=15)
+            assert result.returncode == 2 and b'Elevation did not grant administrator privileges' in result.stderr
+            assert not (fixture / 'ntunisdk.cfg').exists(), 'WWM must not stage ntunisdk.cfg after failed elevation'
+            checks += 1
+        (fixture / 'NtUniSdkBase.dll').unlink()
+        (fixture / 'ntunisdk_config').unlink()
+        checks += 1
         extra = '--fixture-extra "two words" "中文 路径" "embedded \\"quote\\"" "trailing\\\\"'
         result = subprocess.run([str(standalone), '--WW', '--game', str(ww), '--extra', extra, '--elevation-relaunch'],
                                 capture_output=True, timeout=15)

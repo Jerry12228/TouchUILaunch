@@ -17,6 +17,7 @@
 #include "ap_session.hpp"
 #include "in_launch.hpp"
 #include "in_launcher.hpp"
+#include "wwm_launch.hpp"
 #include "launcher_log.hpp"
 #include "load_library_diagnostic.hpp"
 #include <tlhelp32.h>
@@ -89,10 +90,11 @@ void inject(const game::Child& child,game::Kind kind,const fs::path& payload) {
 }
 void usage() {
     std::cout<<"TouchUILaunch (Windows x64, experimental)\n"
-        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF | --AK | --PP | --AP | --IN  Choose exactly one game\n"
-        "  --game <exe>                          Required for GI/SR/WW/NTE/EF/AK/PP/AP/IN; optional for ZZZ\n"
+        "  --GI | --SR | --ZZZ | --WW | --NTE | --EF | --AK | --PP | --AP | --IN | --WWM  Choose exactly one game\n"
+        "  --game <exe>                          Required for GI/SR/WW/NTE/EF/AK/PP/AP/IN/WWM; optional for ZZZ\n"
         "  --extra <arguments>                   Append one raw argument string to the selected game\n"
         "  --WW                                  Launch with -CloudGame -CloudGamePlatform=Android\n"
+        "  --WWM                                 Where Winds Meet: zero-injection temporary ntunisdk.cfg cloud touch UI\n"
         "  --AP                                  Launch with -start=azurpromilia_launcher -clientPlatform=android\n"
         "                                        align DXT5 and select formation/sign-in scenes\n"
         "  --EF                                  Endfield: touch UI and independent native UI pointers\n"
@@ -112,6 +114,7 @@ void usage() {
         "  --help                                Show this help\n"
         "Game commands request Windows administrator approval automatically when needed.\n"
         "WW starts with cloud UI arguments after elevation, without injection.\n"
+        "WWM stages temporary ntunisdk.cfg beside NtUniSdkBase.dll without injection and cleans up on game exit.\n"
         "--help, --probe and --probe-auto run without requesting elevation.\n"
         "Launch only: exit the selected game first. No attaching to running games.\n"
         "No anti-cheat bypass, driver installation or game-file modification.\n";
@@ -187,6 +190,9 @@ int wmain(int argc,wchar_t** argv) {
         if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP||*selected==game::Kind::InfinityNikki)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
+        if(*selected==game::Kind::WWM) {
+            (void)touchui::wwm::target_directories(game);
+        }
         if(*selected==game::Kind::InfinityNikki) {
             in_plan=touchui::in::plan_for(in_launcher);
             touchui::in::game_root_from_shipping(game);
@@ -234,6 +240,30 @@ int wmain(int argc,wchar_t** argv) {
         if(*selected==game::Kind::InfinityNikki) {
             touchui::in::launch_mobile(game,*in_plan,payload,log_enabled,extra_arguments,
                 [&](std::string_view stage){diagnostics.stage(stage);});
+            return 0;
+        }
+        if(*selected==game::Kind::WWM) {
+            diagnostics.stage("WWM: stage temporary ntunisdk.cfg for Android cloud touch UI");
+            touchui::wwm::ConfigGuard config_guard(game);
+            if(log_enabled) {
+                for(const auto& entry:config_guard.staged()) {
+                    std::wcout<<L"WWM staged config: "<<entry.cfg_path<<L"\n";
+                }
+            }
+            diagnostics.stage("create new game process");
+            if(log_enabled&&!extra_arguments.empty())std::cout<<"Game launch arguments: "<<launcher_log::utf8(extra_arguments)<<std::endl;
+            game::Child child;
+            child.start(game,false,extra_arguments);
+            const DWORD pid=child.info.dwProcessId;
+            if(log_enabled)std::cout<<"Started game, PID "<<pid<<"\n";
+            child.release();
+            touchui::wwm::ActiveGuardScope active_guard(config_guard);
+            diagnostics.stage("WWM: game launched with temporary ntunisdk.cfg; waiting for exit to clean up");
+            if(WaitForSingleObject(child.info.hProcess,INFINITE)!=WAIT_OBJECT_0) {
+                throw std::runtime_error("WWM: cannot wait for owned game exit");
+            }
+            config_guard.restore();
+            diagnostics.stage("WWM: game exited and temporary ntunisdk.cfg cleaned up");
             return 0;
         }
         std::unique_ptr<touchui::gi::PreparedImage> gi_image;

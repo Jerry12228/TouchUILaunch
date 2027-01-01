@@ -22,7 +22,7 @@ before starting, resuming, or archiving work.
 
 - `launcher/` owns CLI selection, logging, elevation, and launch coordination.
 - `payload/` owns the shared DLL entry and exclusive ZZZ/NTE/EF/AK/PP/AP/IN worker dispatch.
-- `games/{gi,sr,ww,zzz,nte,ef,ak,pp,ap,in}/` owns game behavior; ZZZ includes discovery and the DLL
+- `games/{gi,sr,ww,wwm,zzz,nte,ef,ak,pp,ap,in}/` owns game behavior; ZZZ includes discovery and the DLL
   touch bridge. Keep game signatures out of the launcher.
 - `common/` contains Windows, binary, process, and test helpers. Keep new shared
   utilities independent of game modules; existing process-layer coupling is
@@ -55,6 +55,11 @@ before starting, resuming, or archiving work.
   per Lua 5.4 caller stack (`GameAdapter`/UI/HUD/Input/Settings -> `"Android"`,
   `PaperSDK`/HotUpdate/SysLogin/Display/Clothes -> `"Windows"`). See
   [IN internals](docs/IN_INTERNALS.md).
+- WWM starts a newly created `wwm.exe` or `yysls.exe` without DLL injection or
+  shipped-file edits by staging a temporary `ntunisdk.cfg` beside
+  `NtUniSdkBase.dll` (and any mirrored `BinPatch` directory), then restoring or
+  removing it on game exit or launcher termination. See
+  [WWM internals](docs/WWM_INTERNALS.md).
 
 ## Commands and generated files
 
