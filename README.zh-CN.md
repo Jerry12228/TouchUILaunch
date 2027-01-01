@@ -216,8 +216,6 @@
 .\TouchUILaunch.exe --WWM --game "path_to_root\Engine\Binaries\Win64r\wwm.exe" --log
 ```
 
-`--WWM` 无需 DLL 注入，也不修改任何原游戏文件：启动前在 `NtUniSdkBase.dll` 同目录写入临时 `ntunisdk.cfg` 触发内置云游移动触控 UI（登录后自动切换），游戏退出后自动清理临时文件。
-
 ### 注意：
 
 1. 请先退出目标游戏和目标游戏使用的官方启动器。

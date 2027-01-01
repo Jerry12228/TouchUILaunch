@@ -216,8 +216,6 @@ Example:
 .\TouchUILaunch.exe --WWM --game "path_to_root\Engine\Binaries\Win64r\wwm.exe" --log
 ```
 
-`--WWM` uses no DLL injection and does not modify shipped game files. It stages a temporary `ntunisdk.cfg` beside `NtUniSdkBase.dll` to activate the built-in cloud mobile touch UI after login, then waits for the game to exit and removes the temporary file automatically.
-
 ### Notes
 
 1. Exit the selected game and the official launcher it uses before launching.
