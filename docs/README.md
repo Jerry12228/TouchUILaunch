@@ -41,6 +41,7 @@ For branch isolation, concurrent sessions, or archival work, first read the
 | Change active GI UI discovery or joystick sizing | [GI touch](GI_TOUCH.md), [0.2.0 evidence](GI_TOUCH_71.md) | [Initializer](../games/gi/include/gi_touch.hpp), [discovery plan](../games/gi/include/gi_touch_plan.hpp), [joystick helper](../games/gi/include/gi_joystick_code.hpp) |
 | Independently inspect the supplied GI 7.1 metadata | [Offline metadata recovery](GI_METADATA_71.md) | [Recovery tool](../games/gi/tools/recover_metadata71.py), [read-only query tool](../games/gi/tools/query_metadata71.py) |
 | Change WW launch behavior | [Game support](GAME_SUPPORT.md#ww-launch) | [WW arguments](../games/ww/include/ww_launch.hpp) |
+| Change WWM cloud touch config or launch | [WWM internals](WWM_INTERNALS.md), [Game support](GAME_SUPPORT.md#wwm-launch) | [WWM config staging](../games/wwm/include/wwm_launch.hpp), [WWM tests](../games/wwm/tests/wwm_tests.cpp) |
 | Change AP launch, atlas or scene selection | [AP internals](AP_INTERNALS.md), [Game support](GAME_SUPPORT.md#ap-launch) | [AP arguments and signature](../games/ap/include/ap_launch.hpp), [atlas patch](../games/ap/include/ap_runtime.hpp), [scene worker](../games/ap/src/payload.cpp) |
 | Develop Infinity Nikki touch UI or launch relay | [IN internals](IN_INTERNALS.md), [Game support](GAME_SUPPORT.md#in-launch) | [IN launch/relay](../games/in/include/in_launch.hpp), [UE5.4 discovery](../games/in/include/in_discovery.hpp), [Lua 5.4 routing](../games/in/include/in_lua_probe.hpp), [payload](../games/in/src/payload.cpp) |
 | Develop experimental NTE UI/input switching | [NTE internals](NTE_INTERNALS.md), [Testing](TESTING.md) | [NTE discovery](../games/nte/include/nte_discovery.hpp), [payload](../games/nte/src/payload.cpp) |
@@ -71,6 +72,7 @@ For branch isolation, concurrent sessions, or archival work, first read the
   Endfield evidence/retest cases.
 - [PP internals](PP_INTERNALS.md): custom IL2CPP ABI, input/UI switching chain, hook lifetime, readiness and outstanding live acceptance.
 - [IN internals](IN_INTERNALS.md): official `xstarter -skiplauncher` relay, zero-RVA UE5.4 `UFunction::Func` slot hooks, Lua 5.4 selective platform routing, and Global 3.0.1.3017 live acceptance.
+- [WWM internals](WWM_INTERNALS.md): zero-injection temporary `ntunisdk.cfg` staging beside `NtUniSdkBase.dll` to activate `IS_CLOUD_GAME_X_MOBILE` touch UI with automatic cleanup on game exit.
 - [Testing](TESTING.md): checks, prerequisites, coverage, and acceptance evidence.
 - [Troubleshooting](TROUBLESHOOTING.md): symptoms, diagnostics, and known tooling
   limitations.
