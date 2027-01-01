@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "💬 Questions & General Discussion / 问答与交流讨论 (Discussions)"
+    url: https://github.com/Jerry12228/TouchUILaunch/discussions
+    about: Ask usage questions, share Moonlight/Sunshine tips, or discuss ideas before opening an issue. / 使用提问、串流经验分享或自由讨论请前往 Discussions。
+  - name: "📖 Usage & Known Issues / 使用说明与已知问题"
+    url: https://github.com/Jerry12228/TouchUILaunch/blob/master/README.md
+    about: English README (中文请见 README.zh-CN.md) — CLI usage, Standard vs NTE Login packages, and known issues.
+  - name: "🔧 Troubleshooting & Diagnostic Logs / 故障排查与日志指南"
+    url: https://github.com/Jerry12228/TouchUILaunch/blob/master/docs/TROUBLESHOOTING.md
+    about: Log file locations, common errors, and basic self-checks before reporting. / 查看日志路径、常见报错解释与排查方法。
+  - name: "⚠️ Risk Notice & Disclaimer / 风险提示与免责声明"
+    url: https://github.com/Jerry12228/TouchUILaunch/blob/master/DISCLAIMER.md
+    about: Read risks, public-issue privacy rules, and liability boundaries before use or posting. / 使用或提交前请阅读风险提示、脱敏要求与责任边界。

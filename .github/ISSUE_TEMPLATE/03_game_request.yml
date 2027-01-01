@@ -1,0 +1,76 @@
+name: "🎮 New Game Support Request / 新游戏适配请求"
+description: Request native touch UI support for a new PC game. / 提议为新的 PC 游戏增加触控 UI 适配。
+title: "[Game Request]: Game Name / 游戏名称"
+labels: ["game-request", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Language Policy / 语言要求**: Please write in **English** (preferred) or **Chinese**. If your original language is neither English nor Chinese, please provide an English or Chinese translation **along with the original text**.
+        请使用**英文（首选）**或**中文**填写；若原文非中英文，请翻译为英文或中文并**附上原文**。
+
+        **Project scope / 项目范围**:
+        - TouchUILaunch enables **built-in mobile/touch UI** already present in PC game clients (typically cross-platform games). / 本项目用于启用 PC 游戏**自身内置的移动/触控 UI**（通常为跨端游戏）。
+        - No timeline is guaranteed. **Do NOT upload game clients, DLLs, SDKs, or copyrighted material.** / 不承诺开发排期；请勿上传游戏客户端、DLL、SDK 或受版权保护文件。
+
+  - type: input
+    id: game_name
+    attributes:
+      label: Game Name (English & Local Title) / 游戏名称（中/英文）
+      placeholder: "e.g. Example Game / 示例游戏"
+    validations:
+      required: true
+
+  - type: input
+    id: region_channel
+    attributes:
+      label: Region & Distribution Channel / 区服与发行渠道
+      description: "e.g. CN Official, Global Standalone, Steam, Epic. / 例如：国服官服、国际服独立客户端、Steam、Epic。"
+      placeholder: "e.g. Global standalone + CN official"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Game Engine / 游戏引擎
+      options:
+        - Unity (IL2CPP)
+        - Unity (Mono)
+        - Unreal Engine 4
+        - Unreal Engine 5
+        - Other / Proprietary engine / 其他或自研引擎
+        - Unknown / 不确定
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mobile_ui_clue
+    attributes:
+      label: Does this game have a mobile version or built-in touch UI? / 是否有移动端版本或内置触控 UI 线索？
+      options:
+        - Yes — cross-platform Android/iOS version exists and PC likely shares UI / 是，有移动端版本且 PC 端疑似共用 UI 资源
+        - Yes — public launch flags or open-source references exist (link below) / 是，已有公开启动参数或开源参考（请在下方贴链接）
+        - "No — PC-only game (note: usually out of scope if no built-in touch UI exists) / 否，纯 PC 游戏（若无内置触控 UI 通常超出范围）"
+        - Unknown / 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Launch Flow & Public References (Optional) / 启动方式与公开线索（可选）
+      description: "Mention whether it launches directly or requires an official launcher, the main executable filename, and any public links. If translated from a non-EN/ZH language, append the original text. / 可补充是否必须经官方启动器启动、主程序名及公开参考链接；非中英文请附原文。"
+      placeholder: "Public links, launch behavior, or technical notes (do not upload protected files)"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist / 提交前确认
+      options:
+        - label: "I searched existing issues and README to confirm this game is not already supported or requested. / 已搜索现有 Issues 与 README，确认未重复提议。"
+          required: true
+        - label: "I understand the project scope and did NOT upload protected game binaries or SDKs. / 已知悉项目范围且未上传受保护的客户端或 SDK 文件。"
+          required: true

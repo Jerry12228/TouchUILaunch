@@ -1,0 +1,45 @@
+name: "💡 Feature Request / 功能建议或改进"
+description: Suggest CLI options, launcher improvements, streaming UX, or documentation updates. / 提出 CLI 参数、启动器体验、串流易用性或文档改进建议。
+title: "[Feature]: Short summary / 简述建议"
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Language Policy / 语言要求**: Please write in **English** (preferred) or **Chinese**. If your original language is neither English nor Chinese, please provide an English or Chinese translation **along with the original text**.
+        请使用**英文（首选）**或**中文**填写；若原文非中英文，请翻译为英文或中文并**附上原文**。
+
+        For new game support, please use **New Game Support Request / 新游戏适配请求** instead. This project does not include, and will never provide, cheat features.
+        请求支持新游戏请使用「新游戏适配请求」；本项目不包含且永不提供作弊功能。
+
+  - type: input
+    id: affected_scope
+    attributes:
+      label: Scope / 影响范围
+      description: "General launcher, documentation, or a specific game module? / 涉及通用启动器、文档，还是某一款特定游戏？"
+      placeholder: "e.g. Launcher CLI / Infinity Nikki (--IN) / README"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case & Problem / 使用场景与痛点
+      description: "Explain what you are trying to do and what is currently missing or inconvenient. / 描述你的使用场景与当前遇到的不便。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / 期望方案
+      description: "Describe the behavior, CLI flag, or improvement you would like to see. If translated from a non-EN/ZH language, append the original text. / 描述期望的行为或改动；非中英文请附原文。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives & Additional Context (Optional) / 备选方案或补充说明（可选）
+    validations:
+      required: false

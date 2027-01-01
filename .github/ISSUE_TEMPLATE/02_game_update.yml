@@ -1,0 +1,94 @@
+name: "🔄 Game Update Compatibility / 游戏更新适配"
+description: Report that an already-supported game stopped working after a client update. / 报告已支持的游戏在版本更新后失效或无法识别。
+title: "[Update][GAME]: Version X.Y compatibility / [Update][GAME]: 版本 X.Y 适配"
+labels: ["bug", "game-update", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Language Policy / 语言要求**: Please write in **English** (preferred) or **Chinese**. If your original language is neither English nor Chinese, please provide an English or Chinese translation **along with the original text**.
+        请使用**英文（首选）**或**中文**填写；若原文非中英文，请翻译为英文或中文并**附上原文**。
+
+        Use this form when an already-supported game updated and TouchUILaunch stopped working. For general bugs or touch glitches unrelated to a new game patch, use **Bug Report / 故障反馈**.
+        本表单用于已支持游戏更新后失效的反馈；常规故障或触控异常请使用 **Bug Report / 故障反馈**。
+        **Issues are public**: Do NOT upload game executables, DLLs, SDKs, credentials, or personal data. Sanitize logs first ([DISCLAIMER.md](https://github.com/Jerry12228/TouchUILaunch/blob/master/DISCLAIMER.md)). / 请勿上传游戏主程序、DLL、SDK、凭证或个人信息，日志请先脱敏。
+
+  - type: dropdown
+    id: game
+    attributes:
+      label: Target Game / 目标游戏
+      options:
+        - Genshin Impact (--GI) / 原神
+        - "Honkai: Star Rail (--SR) / 崩坏·星穹铁道"
+        - Zenless Zone Zero (--ZZZ) / 绝区零
+        - Wuthering Waves (--WW) / 鸣潮
+        - Neverness to Everness (--NTE) / 异环
+        - "Arknights: Endfield (--EF) / 明日方舟：终末地"
+        - Arknights (--AK) / 明日方舟
+        - Petit Planet (--PP) / 星布谷地
+        - Azur Promilia (--AP) / 蓝色星原
+        - Infinity Nikki (--IN) / 无限暖暖
+    validations:
+      required: true
+
+  - type: input
+    id: new_version
+    attributes:
+      label: New Game Version, Region & Edition / 更新后的游戏版本、区服与类型
+      description: "e.g. CN 7.4, Global 3.1.0, NTE CN UHD 1.7.0. / 例如：国服 7.4、国际服 3.1.0、异环国服 UHD。"
+      placeholder: "e.g. CN / 7.4"
+    validations:
+      required: true
+
+  - type: input
+    id: last_working
+    attributes:
+      label: Last Working Game Version & Tool Version / 上一个可用的游戏版本与工具版本
+      description: "Which game version and TouchUILaunch release worked before the update? / 更新前正常使用的游戏版本与 TouchUILaunch 版本。"
+      placeholder: "e.g. Game 7.3 + TouchUILaunch 0.8.0 (Standard)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: Symptom After Update / 更新后的表现
+      options:
+        - Launcher error / Signature or memory discovery failed / 启动器报错或特征定位失败
+        - Official launcher relay or NTE SDK login rejected / 官方启动器中转或异环 SDK 校验失败
+        - Game starts normally, but touch UI does not appear / 游戏正常启动但未出现触控 UI
+        - Touch UI appears, but specific controls or screens broke / 触控 UI 出现但部分按钮、摇杆或界面异常
+        - Crash or disconnect after update / 更新后崩溃、闪退或掉线
+    validations:
+      required: true
+
+  - type: textarea
+    id: launch_command
+    attributes:
+      label: Launch Command (Sanitized) / 启动命令（请脱敏个人路径）
+      description: "Include `--log`. For ZZZ, you may also run `--ZZZ --probe --game \"<path>\" --log` for a read-only check. / 请带 `--log`；绝区零还可额外提供 `--ZZZ --probe` 只读探测输出。"
+      placeholder: '.\TouchUILaunch.exe --GI --game "D:\Games\Genshin\YuanShen.exe" --log'
+      render: powershell
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs & Notes / 脱敏日志与补充说明
+      description: "Paste or attach sanitized `logs/launcher-<pid>.log` (including the elevated second PID log) and the game's payload log (`touch-*`, `nte-*`, `ef-*`, `ak-*`, `pp-*`, `ap-*`, `in-*`). If translated from a non-EN/ZH language, append the original text. / 请提供脱敏后的启动器双日志与对应游戏载荷日志；非中英文请附原文。"
+      placeholder: "Paste sanitized error lines / logs or drag-and-drop .log files here"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Checklist / 提交前检查
+      options:
+        - label: "I tested on the latest TouchUILaunch release after exiting the game and official launcher. / 已在退出游戏与官方启动器后使用最新 Release 复测。"
+          required: true
+        - label: "I searched open issues and confirmed no update report already exists for this game version & region. / 已搜索现有 Issues，确认尚无同版本同区服的适配反馈。"
+          required: true
+        - label: "I did NOT upload game binaries, DLLs, SDKs, credentials, or unredacted personal paths. / 已确认未上传游戏主程序、DLL、SDK、凭证或未脱敏的个人路径。"
+          required: true

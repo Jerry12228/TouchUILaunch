@@ -1,0 +1,146 @@
+name: "🐛 Bug Report / 故障反馈"
+description: Report launch failures, missing touch UI, touch/joystick/camera issues, crashes, etc. / 报告启动失败、未显示触控 UI、触控/摇杆/视角异常、崩溃等。
+title: "[Bug][GAME]: Short summary / 简述问题"
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Language Policy / 语言要求**: Please write in **English** (preferred) or **Chinese**. If your original language is neither English nor Chinese, please provide an English or Chinese translation **along with the original text**.
+        请使用**英文（首选）**或**中文**填写；若原文非中英文，请翻译为英文或中文并**附上原文**。
+
+        **Before submitting / 提交前注意**:
+        - If an already-supported game broke right after a client patch, please use **Game Update Compatibility / 游戏更新适配** instead. / 若是已支持游戏更新后失效，请改用「游戏更新适配」模板。
+        - Exit the target game and its official launcher completely, then reproduce with `--log`. / 请先完全退出目标游戏及其官方启动器，并携带 `--log` 复现。
+        - **Issues are public**: Do NOT submit passwords, tokens, account IDs, personal information, complete game clients, SDKs, or memory images. **Sanitize logs and local paths** first (see [DISCLAIMER.md](https://github.com/Jerry12228/TouchUILaunch/blob/master/DISCLAIMER.md)). / **Issues 为公开渠道**：请勿提交密码、Token、账号/个人信息、完整客户端、SDK 或内存映像；贴出日志与路径前请先脱敏。
+
+  - type: dropdown
+    id: game
+    attributes:
+      label: Target Game / 目标游戏
+      options:
+        - Genshin Impact (--GI) / 原神
+        - "Honkai: Star Rail (--SR) / 崩坏·星穹铁道"
+        - Zenless Zone Zero (--ZZZ) / 绝区零
+        - Wuthering Waves (--WW) / 鸣潮
+        - Neverness to Everness (--NTE) / 异环
+        - "Arknights: Endfield (--EF) / 明日方舟：终末地"
+        - Arknights (--AK) / 明日方舟
+        - Petit Planet (--PP) / 星布谷地
+        - Azur Promilia (--AP) / 蓝色星原
+        - Infinity Nikki (--IN) / 无限暖暖
+        - Launcher / Build / Docs (General) / 启动器通用、构建或文档
+    validations:
+      required: true
+
+  - type: input
+    id: game_version
+    attributes:
+      label: Game Region, Version & Edition / 游戏区服、版本与客户端类型
+      description: "e.g. Global 3.0.1.3017, CN 7.3, NTE CN UHD. / 例如：国服 CN 7.3、国际服 Global 3.0.1.3017、异环国服 UHD。"
+      placeholder: "e.g. Global / 3.0.1.3017"
+    validations:
+      required: true
+
+  - type: input
+    id: tool_version
+    attributes:
+      label: TouchUILaunch Version / 本工具版本
+      description: "Release tag (e.g. 0.8.0) or self-built commit hash. / Release 版本号（如 0.8.0）或自编译提交哈希。"
+      placeholder: "e.g. 0.8.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: package_edition
+    attributes:
+      label: Package Edition / 发布包类型
+      options:
+        - Standard (TouchUILaunch-v*-win-x64-standard.zip) / 标准包
+        - NTE Login (TouchUILaunch-v*-win-x64-nte-login.zip) / 异环独立登录包
+        - Self-built from source / 从源码自行构建
+    validations:
+      required: true
+
+  - type: dropdown
+    id: failure_stage
+    attributes:
+      label: Failure Stage / 问题类型与阶段
+      options:
+        - Launcher CLI / UAC elevation / Failed to start game / 启动器参数、UAC 提权或无法拉起游戏
+        - Official launcher relay or NTE independent login failure / 官方启动器中转或异环独立登录失败
+        - Game launched, but touch UI did not appear / 游戏进入后未显示触控 UI
+        - Touch input issue (joystick, camera, swipe, tap, multitouch) / 触控异常（摇杆、视角、滑动、点击、多点触控）
+        - Crash or disconnect / 崩溃、闪退或掉线
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input_env
+    attributes:
+      label: Input Environment / 输入与串流环境
+      options:
+        - Moonlight + Sunshine streaming (note client device below) / Moonlight + Sunshine 串流
+        - Native Windows touchscreen / 本机原生触控屏
+        - Mouse & keyboard only / 仅鼠标键盘测试
+        - Other streaming setup (e.g. Apollo, Parsec — note below) / 其他串流方案
+    validations:
+      required: true
+
+  - type: textarea
+    id: launch_command
+    attributes:
+      label: Exact Launch Command (Sanitized) / 完整启动命令（请脱敏个人路径）
+      description: "Paste the actual PowerShell/CMD command (preferably with `--log`). Redact personal usernames. / 粘贴实际执行的命令，建议带 `--log` 并隐去个人用户名。"
+      placeholder: '.\TouchUILaunch.exe --IN --game "D:\Games\InfinityNikki\X6Game\Binaries\Win64\X6Game-Win64-Shipping.exe" --log'
+      render: powershell
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description & Steps to Reproduce / 问题描述与复现步骤
+      description: "Describe actual vs expected behavior, frequency (always/intermittent), and the exact screen or action. If translated from a non-EN/ZH language, append the original text at the end. / 请说明实际表现、预期行为、触发频率与界面操作；若由非中英文翻译而来，请在末尾附上原文。"
+      placeholder: |
+        1. Run the command above
+        2. Navigate to ... and perform ...
+        3. Actual behavior: ...
+        4. Expected behavior: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Logs & Error Output / 脱敏日志与报错信息
+      description: |
+        Paste key lines or drag-and-drop sanitized `.log` files here. Log locations beside the EXE/DLL under `logs/`:
+        - Launcher: `logs/launcher-<pid>.log` (UAC elevation creates a **second** PID log — include both) / 启动器日志（UAC 提权会产生第二个 PID 日志，请一并提供）
+        - Payloads: `touch-<pid>.log` (ZZZ), `nte-<pid>.log` / `nte-relay-<pid>.log` / `nte-input-*.csv` (NTE), `ef-<pid>.log` (EF), `ak-<pid>.log` (AK), `pp-<pid>.log` (PP), `ap-<pid>-*.log` (AP), `in-<pid>.log` / `in-relay-<pid>.log` (IN)
+        - NTE independent login diagnostics: `%LocalAppData%\TouchUILaunch\NTE\Diagnostics\` (diagnostics only — never upload account files)
+      placeholder: "Paste sanitized logs or attach .log files here"
+    validations:
+      required: false
+
+  - type: input
+    id: system_env
+    attributes:
+      label: System & Streaming Details (Optional) / 系统与串流环境补充（可选）
+      description: "Windows version, resolution/DPI scaling, Moonlight/Sunshine version, client device. / Windows 版本、分辨率与缩放、串流版本及客户端设备。"
+      placeholder: "e.g. Windows 11 24H2, 2560x1600 150%, iPad Pro + Moonlight"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Checklist / 提交前检查
+      options:
+        - label: "I exited the game & its official launcher before testing and checked the latest release. / 已退出目标游戏与官方启动器，并确认使用最新正式版排查。"
+          required: true
+        - label: "I checked README known issues and existing issues to avoid duplicates. / 已查看 README 已知问题与历史 Issues，确认非已知搁置项或重复提交。"
+          required: true
+        - label: "I sanitized logs/paths and included NO credentials, tokens, personal data, game binaries, SDKs, or memory dumps. / 已脱敏日志与路径，确认不含账号凭证、Token、个人信息、游戏客户端、SDK 或内存映像。"
+          required: true

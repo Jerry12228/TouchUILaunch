@@ -1,0 +1,47 @@
+name: "⚖️ Rights Claim & License Inquiry / 权利主张与许可反馈"
+description: Report copyright, trademark, or open-source license attribution inquiries. / 提交版权、商标、第三方开源许可归属或合规相关反馈。
+title: "[Rights/License]: Affected file or release / 涉及的文件或版本"
+labels: ["legal-or-license"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Language Policy / 语言要求**: Please write in **English** (preferred) or **Chinese**. If your original language is neither English nor Chinese, please provide an English or Chinese translation **along with the original text**.
+        请使用**英文（首选）**或**中文**填写；若原文非中英文，请翻译为英文或中文并**附上原文**。
+
+        Please refer to [DISCLAIMER.md](https://github.com/Jerry12228/TouchUILaunch/blob/master/DISCLAIMER.md) and [THIRD-PARTY-NOTICES.txt](https://github.com/Jerry12228/TouchUILaunch/blob/master/docs/THIRD-PARTY-NOTICES.txt).
+        **Issues are public**: Do NOT post ID documents, private personal information, credentials, or material you are not entitled to disclose. Maintainers will assess the materials received; no fixed response time or unconditional removal is promised.
+        **Issues 为公开渠道**：请勿发布身份证件、个人隐私信息、凭证或无权公开的资料。维护者将依据所获材料评估处理，不承诺固定回复时限或无条件移除。
+
+  - type: textarea
+    id: target_material
+    attributes:
+      label: Specific Files, Commits, or Releases / 具体文件、提交或发布版本
+      description: "Identify exact file paths, commits, release tags, or archive names. / 请指出具体文件路径、提交、Release 标签或压缩包名称。"
+      placeholder: "e.g. docs/THIRD-PARTY-NOTICES.txt or v0.8.0 Standard archive"
+    validations:
+      required: true
+
+  - type: textarea
+    id: basis
+    attributes:
+      label: Rights or License Basis / 权利依据或许可条款
+      description: "State the relevant rights, license terms, or verifiable public source links. / 说明权利类型、开源许可条款或可核验的公开来源链接。"
+    validations:
+      required: true
+
+  - type: textarea
+    id: disputed_and_action
+    attributes:
+      label: Disputed Material & Requested Action / 争议内容与具体请求
+      description: "Specify the disputed content and the action requested (e.g. attribution update, license text correction, review/removal). If translated from a non-EN/ZH language, append the original text. / 说明具体争议点与期望处理方式；非中英文请附原文。"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Public Channel Check / 公开渠道确认
+      options:
+        - label: "I confirmed this submission contains NO ID documents, private personal data, credentials, or unauthorized material. / 已确认本表单不含身份证件、个人隐私信息、凭证或无权公开的资料。"
+          required: true
