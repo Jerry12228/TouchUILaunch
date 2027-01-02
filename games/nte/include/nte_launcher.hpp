@@ -13,7 +13,7 @@ inline std::filesystem::path launcher_for(const std::filesystem::path& game,cons
     if(launcher.empty()) {
         for(auto folder=game.parent_path();folder!=folder.root_path();folder=folder.parent_path()) {
             for(const auto name:{L"NTEGlobalLauncher.exe",L"NTELauncher.exe",L"NTEGlobalGame.exe",L"NTEGame.exe",
-                L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTELauncher.exe",L"NTELauncher/NTEGame.exe"}) {
+                L"NTEGlobal/NTEGlobalLauncher.exe",L"NTEGlobal/NTEGlobalGame.exe",L"NTELauncher/NTELauncher.exe",L"NTELauncher/NTEGame.exe"}) {
                 if(std::filesystem::is_regular_file(folder/name)){launcher=folder/name;break;}
             }
             if(!launcher.empty())break;
@@ -48,6 +48,29 @@ inline void require_launcher_stopped() {
     }while(Process32NextW(snapshot,&entry));
     loader::require(GetLastError()==ERROR_NO_MORE_FILES,"NTE launcher process enumeration failed");
 }
+inline bool has_argument_token(std::wstring_view args,std::wstring_view needle) {
+    if(args.size()<needle.size())return false;
+    for(size_t i=0;i+needle.size()<=args.size();++i) {
+        bool match=true;
+        for(size_t j=0;j<needle.size();++j) {
+            if(towlower(args[i+j])!=towlower(needle[j])){match=false;break;}
+        }
+        if(match)return true;
+    }
+    return false;
+}
+inline std::wstring with_low_level_mouse_filter(std::wstring_view arguments,bool official_launcher) {
+    if(has_argument_token(arguments,L"-FilterLowLevelMouse"))return std::wstring(arguments);
+    if(official_launcher) {
+        if(has_argument_token(arguments,L"gameCmd="))return std::wstring(arguments);
+        std::wstring out=L"\"gameCmd=-FilterLowLevelMouse\"";
+        if(!arguments.empty()){out+=L" ";out+=arguments;}
+        return out;
+    }
+    std::wstring out=L"-FilterLowLevelMouse";
+    if(!arguments.empty()){out+=L" ";out+=arguments;}
+    return out;
+}
 inline void launch_mobile(const std::filesystem::path& game_path,const std::filesystem::path& launcher,
     const std::filesystem::path& payload,bool logging,std::wstring_view arguments,const std::function<void(std::string_view)>& stage,
     bool direct=false,const LoginHostPlan* host=nullptr) {
@@ -75,8 +98,11 @@ inline void launch_mobile(const std::filesystem::path& game_path,const std::file
         environment=sdk_environment(sdk_for(game_path));
         stage("NTE: configured child-only ArcGameSDKSharePath for the installed client SDK");
     }
+    const bool inject_filter=host||!direct;
+    const std::wstring effective_arguments=inject_filter?with_low_level_mouse_filter(arguments,!host):std::wstring(arguments);
+    if(inject_filter)stage("NTE: enabled native -FilterLowLevelMouse touch-promoted mouse filter");
     game::Child child;child.start(host?host->executable:direct?game_path:launcher,true,
-        host?host->arguments(arguments):direct?direct_arguments(arguments):std::wstring(arguments),
+        host?host->arguments(effective_arguments):direct?direct_arguments(arguments):effective_arguments,
         direct&&!host?environment.data():nullptr);
     loader::require(AssignProcessToJobObject(job.handle,child.info.hProcess)!=FALSE,"Cannot track owned NTE launcher descendants");
     stage(host?"NTE: load CreateProcessW relay in owned SDK host":direct?"NTE: early-load mobile UI DLL in owned game":"NTE: load CreateProcessW relay in owned official launcher");

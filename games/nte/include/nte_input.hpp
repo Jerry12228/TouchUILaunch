@@ -4,7 +4,7 @@
 #include <string>
 
 namespace touchui::nte::input {
-struct Plan {uintptr_t singleton{},vtable{},duplicate_cvar{};int32_t fallback_offset{};};
+struct Plan {uintptr_t singleton{},vtable{},duplicate_cvar{},duplicate_cvar_object{};int32_t fallback_offset{};};
 inline uintptr_t one(const std::set<uintptr_t>& values,const char* reason) {
     require(values.size()==1,reason);return *values.begin();
 }
@@ -115,20 +115,32 @@ inline Plan discover(const ModuleImage& module) {
     const auto duplicate_name=string(module,L"Slate.PreventDuplicateMouseEventsForTouchForWindows7");
     const auto duplicate_refs=references(module,duplicate_name);
     require(duplicate_refs.size()==1,"duplicate-mouse CVar registration is ambiguous");
-    const auto registration=prefix(module,duplicate_refs.front());std::set<uintptr_t> storages;bool name_argument{},register_call{};
-    for(const auto& ins:registration) {
+    const auto registration=prefix(module,duplicate_refs.front(),96);std::set<uintptr_t> storages,cvar_objects;bool name_argument{},register_call{};
+    size_t register_index=registration.size();
+    for(size_t idx=0;idx<registration.size();++idx) {
+        const auto& ins=registration[idx];
         if(ins.h.opcode==0x8d&&ins.base()==dx::rip) {
             const auto at=ins.storage(image);
             if(ins.reg()==2&&at==duplicate_name)name_argument=true;
             if(ins.reg()==8&&at%4==0&&writable(module,at,4))storages.insert(at);
+            if(register_call&&idx>register_index&&idx<=register_index+4&&ins.reg()==1&&at%8==0&&writable(module,at,16))
+                cvar_objects.insert(at);
         }
-        if(ins.indirect_call()&&ins.memory(0,0x40))register_call=true;
+        if(!register_call&&ins.indirect_call()&&ins.memory(0,0x40)){register_call=true;register_index=idx;}
     }
     require(name_argument&&register_call,"duplicate-mouse CVar registration contract is invalid");
-    plan.duplicate_cvar=one(storages,"duplicate-mouse CVar storage is ambiguous");return plan;
+    plan.duplicate_cvar=one(storages,"duplicate-mouse CVar storage is ambiguous");
+    if(cvar_objects.size()==1)plan.duplicate_cvar_object=*cvar_objects.begin();
+    return plan;
 }
 enum class Mode {Observe,FilterPromotedMouse};
-struct Result {uint8_t fallback{};LONG duplicate_before{},duplicate_after{};DWORD thread{};};
+struct Result {
+    uint8_t fallback{};
+    LONG duplicate_before{},duplicate_after{};
+    uint32_t duplicate_flags_before{},duplicate_flags_after{};
+    bool duplicate_set_via_cvar{};
+    DWORD thread{};
+};
 inline bool writable_live(uintptr_t at,size_t size) {
     MEMORY_BASIC_INFORMATION page{};
     if(VirtualQuery(reinterpret_cast<void*>(at),&page,sizeof(page))!=sizeof(page)||page.State!=MEM_COMMIT||
@@ -139,17 +151,38 @@ inline bool writable_live(uintptr_t at,size_t size) {
         at-begin<=page.RegionSize&&size<=page.RegionSize-(at-begin);
 }
 inline Result configure(uintptr_t base,const Plan& plan,Mode mode=Mode::Observe) {
+    constexpr uint32_t ecvf_set_by_mask=0xFF000000u;
+    constexpr uint32_t ecvf_set_by_console=0x0A000000u;
     uintptr_t object{},vtable{};uint8_t fallback{};LONG duplicate{};
     require(read_value(base+plan.singleton,object)&&object&&read_value(object,vtable)&&vtable==base+plan.vtable,
         "live Slate singleton does not match the discovered vtable");
     require(read_value(object+plan.fallback_offset,fallback)&&fallback<=1&&
         read_value(base+plan.duplicate_cvar,duplicate)&&(duplicate==0||duplicate==1),"live touch configuration is invalid");
+    uint32_t flags_before{},flags_after{};bool via_cvar{};LONG duplicate_after=duplicate;
     if(mode==Mode::FilterPromotedMouse) {
-        require(writable_live(base+plan.duplicate_cvar,4),"live duplicate-mouse CVar is not writable; no protection changes attempted");
-        require(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(base+plan.duplicate_cvar),1,duplicate)==duplicate,
-            "duplicate-mouse CVar changed before configuration");
+        if(plan.duplicate_cvar_object) {
+            uintptr_t cvar{},cvar_vtable{},set_fn{},ref_ptr{};
+            if(read_value(base+plan.duplicate_cvar_object+8,cvar)&&cvar&&
+                read_value(cvar,cvar_vtable)&&cvar_vtable&&
+                read_value(cvar_vtable+0xa8,set_fn)&&set_fn&&
+                read_value(cvar+0x50,ref_ptr)&&ref_ptr==base+plan.duplicate_cvar&&
+                read_value(cvar+0x18,flags_before)) {
+                reinterpret_cast<void(*)(uintptr_t,const wchar_t*,uint32_t)>(set_fn)(cvar,L"1",ecvf_set_by_console);
+                require(read_value(base+plan.duplicate_cvar,duplicate_after)&&duplicate_after==1,
+                    "IConsoleVariable::Set did not apply duplicate-mouse CVar value");
+                require(read_value(cvar+0x18,flags_after)&&(flags_after&ecvf_set_by_mask)>=ecvf_set_by_console,
+                    "IConsoleVariable::Set did not elevate duplicate-mouse CVar priority");
+                via_cvar=true;
+            }
+        }
+        if(!via_cvar) {
+            require(writable_live(base+plan.duplicate_cvar,4),"live duplicate-mouse CVar is not writable; no protection changes attempted");
+            require(InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(base+plan.duplicate_cvar),1,duplicate)==duplicate,
+                "duplicate-mouse CVar changed before configuration");
+            duplicate_after=1;
+        }
     }
-    return {fallback,duplicate,mode==Mode::FilterPromotedMouse?1:duplicate,GetCurrentThreadId()};
+    return {fallback,duplicate,duplicate_after,flags_before,flags_after,via_cvar,GetCurrentThreadId()};
 }
 struct Configuration {
     uintptr_t base{};Plan plan;HWND window{};UINT message{};DWORD thread{};

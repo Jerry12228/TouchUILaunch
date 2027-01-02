@@ -1,8 +1,55 @@
 # NTE mobile UI and independent login
 
 NTE support enables the client's existing mobile UI and Touch navigation.
-The official relay and independent SDK host both load the shared payload before
-the newly created game's main thread runs. CN independent login/world/basic
+By default (`--NTE`), the official relay and independent SDK host load the
+shared payload (`TouchUILaunch.dll`) before the newly created game's main thread
+runs (preferred for complete touch navigation and desktop prompt handling).
+Passing `--nte-no-inject` selects the optional zero-injection cloud touch UI
+mode implemented in [nte_cloud.hpp](../games/nte/include/nte_cloud.hpp).
+
+## Optional zero-injection cloud touch UI (`--nte-no-inject`)
+
+Both CN and Global clients support enabling the built-in mobile UI without
+loading `TouchUILaunch.dll` or installing runtime hooks, via either the default
+independent SDK host (`Nte.LoginHost.exe`) or `--nte-official` / `--nte-launcher`:
+
+- **Region-specific cloud flags**:
+  - **CN**: `-osType=11 -cloudgame=1` (with `--saveddirsuffix=Hd` added for
+    nested `hd/Client/...` launches in independent login mode unless already
+    present in `--extra`).
+  - **Global**: `-cloudgame=1` only. Passing `-osType=11` to Global 1.6.4
+    triggers repeated login callbacks (`global login` / `onGlobalLoginFinished`)
+    and blocks world entry; omitting `-osType=11` preserves normal login while
+    enabling touch UI on both the official launcher and `Nte.LoginHost.exe`.
+- **Official launcher mode (`--nte-official` / `--nte-launcher`)**: passes
+  `"gameCmd=<flags>"` to the newly created official launcher after verifying no
+  existing NTE launcher or game process is running (an existing tray launcher
+  would ignore `gameCmd`), then waits for the matching `HTGame.exe` to start
+  and exit.
+- **Temporary read-only `Engine.ini` guard (`EngineIniGuard`)**:
+  - Resolves `%LOCALAPPDATA%\HT\<SavedDir>\Config\Windows\Engine.ini` from
+    region, edition (`Saved`, `Saved_Hd`, `Saved_Global`, `Saved_GlobalHd`), or
+    an explicit `--saveddirsuffix=<suffix>` in `--extra`.
+  - Performs a section-aware merge preserving existing sections/keys (including
+    UTF-8 and UTF-16 LE BOM inputs) while setting
+    `Slate.PreventDuplicateMouseEventsForTouchForWindows7=1` under
+    `[SystemSettings]`, then marks the file read-only so the game does not
+    overwrite it on startup/exit.
+  - Registers a console control handler (`ActiveEngineIniGuardScope`) and
+    restores exact original bytes and file attributes (or removes a newly
+    created file) on game exit, error, timeout, or launcher termination.
+- **Known limits and live acceptance (2027-01-02)**:
+  - All four combinations (CN HD 1.6.8 independent/official and Global UHD 1.6.4
+    independent/official) passed live acceptance for login, touch UI activation,
+    and temporary `Engine.ini` staging/restoration.
+  - Keyboard key prompts still remain visible and certain interactions remain
+    keyboard/mouse-only, so DLL injection remains the default mode.
+
+## Default DLL injection relay
+
+When `--nte-no-inject` is omitted, the official relay and independent SDK host
+both load the shared payload before the newly created game's main thread runs.
+CN independent login/world/basic
 touch and Global official-relay HUD/basic operation have user acceptance from
 2026-11-27. Global independent-host login was also confirmed, including the
 2026-12-25 standalone retest on international client 1.6.4. Detailed evidence
@@ -220,8 +267,15 @@ No client-version addresses or hashes are used.
 
 A transient WH_CALLWNDPROC handshake performs configuration on the owned Unreal
 window thread. It validates live singleton identity, boolean values and writable
-storage before enabling duplicate-mouse filtering by compare/exchange. It never
-writes `bTouchFallbackToMouse`; the tested value remains `1`. A previous combined
+storage before enabling duplicate-mouse filtering. When the registration's
+`FAutoConsoleObject` target (`IConsoleVariable*`) validates against the exact
+discovered `RefValue` pointer (`+0x50`), it invokes `IConsoleVariable::Set(L"1",
+ECVF_SetByConsole)` (`vtable +0xA8`, priority `0x0A000000`) to update both the
+backing `int32` and shadow value at console priority (preventing later INI or
+scalability reloads from resetting it), falling back to atomic compare/exchange
+on minimal fixtures. Injected launches also forward UE's native
+`-FilterLowLevelMouse` flag (`WH_MOUSE_LL` `0xFF515700` promoted-mouse filter in
+`FWindowsApplication`) without modifying `Engine.ini`. It never writes `bTouchFallbackToMouse`; the tested value remains `1`. A previous combined
 experiment that disabled fallback broke movement, skills and camera. The
 command-line ini override did not change the live flag and is not a workaround.
 The pinned handshake context survives a possible timeout. The worker keeps that

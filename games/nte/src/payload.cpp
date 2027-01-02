@@ -101,6 +101,8 @@ DWORD WINAPI initialize(void*) {
         const auto result=input::install_on_window_thread(module->base,input_plan,game_window(pid),input::Mode::FilterPromotedMouse);
         if(log.is_open())log<<"Window-thread native input: fallback preserved="<<unsigned(result.fallback)
             <<"; duplicate mouse filter "<<result.duplicate_before<<" -> "<<result.duplicate_after
+            <<(result.duplicate_set_via_cvar?" (IConsoleVariable::Set ECVF_SetByConsole)":" (atomic fallback)")
+            <<"; cvar_flags=0x"<<std::hex<<result.duplicate_flags_before<<"->0x"<<result.duplicate_flags_after
             <<"; thread="<<std::dec<<result.thread<<"\n"<<std::flush;
         if(log.is_open()) {
             try {
