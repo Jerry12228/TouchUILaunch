@@ -49,6 +49,7 @@ def main():
         assert b'--nte-launcher' in result.stdout
         assert b'--nte-direct' in result.stdout
         assert b'--nte-official' in result.stdout
+        assert b'--nte-no-inject' in result.stdout
         assert b'--nte-region' in result.stdout
         assert b'--ef-launcher' in result.stdout
         assert b'--in-launcher' in result.stdout
@@ -177,6 +178,8 @@ def main():
                 ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-direct', '--nte-direct'],
                 ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-direct', '--nte-launcher', 'a'],
                 ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-official', '--nte-official'],
+                ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-no-inject', '--nte-no-inject'],
+                ['--ZZZ', '--game', str(fixture / 'ZenlessZoneZero.exe'), '--nte-no-inject'],
                 ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-direct', '--nte-official'],
                 ['--NTE', '--game', str(fixture / 'HTGame.exe'), '--nte-official', '--nte-region', 'Global'],
                 ['--ZZZ', '--game', str(fixture / 'ZenlessZoneZero.exe'), '--nte-official'],
@@ -224,10 +227,15 @@ def main():
                 child.kill()
                 child.wait(timeout=10)
         payload.unlink()
-        # A separate launcher with no adjacent NTE DLL fails before UAC/creation.
+        # Default --NTE requires TouchUILaunch.dll before UAC/creation;
+        # optional --nte-no-inject skips the DLL requirement and proceeds to layout checks.
         result = subprocess.run([str(standalone), '--NTE', '--game', str(fixture / 'HTGame.exe'), '--elevation-relaunch', '--log'],
                                 capture_output=True, timeout=15)
         assert result.returncode == 2 and b'Selected payload DLL missing' in result.stderr, (result.returncode, result.stderr)
+        checks += 1
+        result = subprocess.run([str(standalone), '--NTE', '--nte-no-inject', '--game', str(fixture / 'HTGame.exe'), '--elevation-relaunch', '--log'],
+                                capture_output=True, timeout=15)
+        assert result.returncode == 2 and b'NTE direct login requires the installed Client directory layout' in result.stderr, (result.returncode, result.stderr)
         checks += 1
         result = subprocess.run([str(standalone), '--PP', '--game', str(fixture / 'PetitPlanet.exe'), '--elevation-relaunch', '--log'],
                                 capture_output=True, timeout=15)

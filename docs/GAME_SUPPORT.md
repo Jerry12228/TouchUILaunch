@@ -13,7 +13,7 @@ or future client build. Validation scope is defined in [Testing](TESTING.md).
 | `--SR` | `StarRail.exe` | Required | Suspended startup and periodic UI-state writer |
 | `--ZZZ` | `ZenlessZoneZero.exe` | Optional | Normal startup, injected DLL, memory discovery, Windows touch bridge |
 | `--WW` | `Client-Win64-Shipping.exe` | Required | Normal startup with Android cloud UI arguments |
-| `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host; early shared DLL load, UE mobile predicates and Touch navigation requests |
+| `--NTE` | `HTGame.exe` | Required | Official relay or independent CN/Global SDK login host with early shared DLL load by default; optional `--nte-no-inject` uses cloud touch UI (`-osType=11 -cloudgame=1` for CN, `-cloudgame=1` for Global) + temporary read-only `Engine.ini` restored on exit |
 | `--EF` | `Endfield.exe` | Required | Verified official parent, early shared DLL, runtime IL2CPP Touch selection and independent UI pointers |
 | `--AK` | `Arknights.exe` | Required | Early shared DLL, live IL2CPP UI predicate, unique `IsPCMode` signature cross-check, and Windows multitouch bridge |
 | `--PP` | `PetitPlanet.exe` | Required | Experimental: custom API table, zero-MinHook IL2CPP reflection for TouchScreen mode, `OldInput.multiTouchEnabled`, and `EventSystem.current` independent UI pointers; two-finger touch and 1-hour CN run confirmed, residual camera wobble deferred |
@@ -43,10 +43,11 @@ commands and distribution instructions.
 | --- | --- |
 | `--game <exe>` | Canonicalize the selected executable path; duplicate occurrences are rejected |
 | `--extra <arguments>` | Append one raw argument string to the selected game; duplicate occurrences are rejected |
-| `--nte-official` | NTE only: select the official launcher relay instead of the default independent SDK host |
-| `--nte-direct` | Compatibility alias for default independent NTE login; conflicts with official relay options |
+| `--nte-official` | NTE only: select the official launcher instead of the default independent SDK host |
+| `--nte-direct` | Compatibility alias for default independent NTE login; conflicts with official options |
 | `--nte-region <CN\|Global>` | NTE independent mode only: select installed SDK/login region; otherwise detect a unique region |
-| `--nte-launcher <exe>` | NTE only: select official relay with an explicit launcher path; --nte-official otherwise searches near the game |
+| `--nte-launcher <exe>` | NTE only: select official mode with an explicit launcher path; `--nte-official` otherwise searches near the game |
+| `--nte-no-inject` | NTE only: optional zero-injection cloud touch UI + temporary read-only `Engine.ini` (skips `TouchUILaunch.dll`; keeps some keyboard prompts and keyboard/mouse-only actions) |
 | `--ef-launcher <Games.exe>` | EF only: select the installed signed international/CN official launcher; otherwise detect under ProgramFiles |
 | `--in-launcher <exe>` | IN only: override the auto-detected official entry (`xstarter.exe`, `launcher.exe`, or `InfinityNikki.exe`); defaults to latest versioned `xstarter.exe -skiplauncher` |
 | `--log` | Enable console and launcher file diagnostics; also enable the ZZZ/NTE/EF/AK/PP/AP/IN payload log |

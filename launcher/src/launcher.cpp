@@ -8,6 +8,7 @@
 #include "ww_launch.hpp"
 #include "nte_launch.hpp"
 #include "nte_launcher.hpp"
+#include "nte_cloud.hpp"
 #include "ef_launch.hpp"
 #include "ef_parent.hpp"
 #include "ak_launch.hpp"
@@ -105,7 +106,8 @@ void usage() {
         "  --ef-launcher <Games.exe>              EF: installed official launcher, CN/global (otherwise auto-detect)\n"
         "  --NTE                                 NTE: independent SDK login host and touch UI by default\n"
         "  --nte-official                        NTE: use the official launcher relay instead\n"
-        "  --nte-launcher <exe>                   NTE: select official relay with this launcher path\n"
+        "  --nte-launcher <exe>                   NTE: select official mode with this launcher path\n"
+        "  --nte-no-inject                       NTE: optional zero-injection cloud touch UI + temporary read-only Engine.ini\n"
         "  --nte-direct                          Compatibility alias for default independent NTE login\n"
         "  --nte-region <CN|Global>               NTE independent login region (otherwise auto-detect)\n"
         "  --ZZZ --probe [--game <exe>]           Verify files only; never launch/inject\n"
@@ -115,6 +117,7 @@ void usage() {
         "Game commands request Windows administrator approval automatically when needed.\n"
         "WW starts with cloud UI arguments after elevation, without injection.\n"
         "WWM stages temporary ntunisdk.cfg beside NtUniSdkBase.dll without injection and cleans up on game exit.\n"
+        "NTE --nte-no-inject uses cloud UI arguments and temporary read-only Engine.ini restored on game exit without DLL injection.\n"
         "--help, --probe and --probe-auto run without requesting elevation.\n"
         "Launch only: exit the selected game first. No attaching to running games.\n"
         "No anti-cheat bypass, driver installation or game-file modification.\n";
@@ -140,7 +143,7 @@ int wmain(int argc,wchar_t** argv) {
         }
         fs::path payload=own_dir/touchui::payload::filename;
         std::wstring action,extra_arguments;bool explicit_game{},explicit_action{},explicit_extra{},explicit_nte_launcher{};
-        fs::path nte_launcher;bool nte_direct{},nte_official{};std::wstring nte_region;
+        fs::path nte_launcher;bool nte_direct{},nte_official{},nte_no_inject{};std::wstring nte_region;
         fs::path ef_launcher;bool explicit_ef_launcher{};
         fs::path in_launcher;bool explicit_in_launcher{};
         std::optional<touchui::in::LaunchPlan> in_plan;
@@ -160,6 +163,7 @@ int wmain(int argc,wchar_t** argv) {
             else if(arg==L"--in-launcher"&&i+1<argc){if(explicit_in_launcher)throw std::runtime_error("Duplicate --in-launcher");in_launcher=fs::weakly_canonical(fs::absolute(argv[++i]));explicit_in_launcher=true;forwarded_args.push_back(in_launcher.wstring());}
             else if(arg==L"--nte-direct"){if(nte_direct)throw std::runtime_error("Duplicate --nte-direct");nte_direct=true;}
             else if(arg==L"--nte-official"){if(nte_official)throw std::runtime_error("Duplicate --nte-official");nte_official=true;}
+            else if(arg==L"--nte-no-inject"){if(nte_no_inject)throw std::runtime_error("Duplicate --nte-no-inject");nte_no_inject=true;}
             else if(arg==L"--nte-region"&&i+1<argc){if(!nte_region.empty())throw std::runtime_error("Duplicate --nte-region");nte_region=argv[++i];forwarded_args.push_back(nte_region);if(nte_region!=L"CN"&&nte_region!=L"Global")throw std::runtime_error("--nte-region must be CN or Global");}
             else if(arg==L"--probe"||arg==L"--probe-auto") {
                 if(explicit_action)throw std::runtime_error("Choose only one action");action=arg.substr(2);explicit_action=true;
@@ -175,6 +179,7 @@ int wmain(int argc,wchar_t** argv) {
         if(explicit_nte_launcher&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-launcher requires --NTE");
         if(nte_direct&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-direct requires --NTE");
         if(nte_official&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-official requires --NTE");
+        if(nte_no_inject&&*selected!=game::Kind::NTE)throw std::runtime_error("--nte-no-inject requires --NTE");
         if(nte_direct&&explicit_nte_launcher)throw std::runtime_error("--nte-direct cannot be combined with --nte-launcher");
         if(nte_direct&&nte_official)throw std::runtime_error("--nte-direct cannot be combined with --nte-official");
         const bool nte_use_official=nte_official||explicit_nte_launcher;
@@ -187,7 +192,7 @@ int wmain(int argc,wchar_t** argv) {
             if(!fs::is_regular_file(payload))throw std::runtime_error("Payload DLL missing");
             if(log_enabled)std::wcout<<L"Payload: "<<payload<<L"\nProbe passed. No game process was launched or modified.\n";return 0;
         }
-        if((*selected==game::Kind::ZZZ||*selected==game::Kind::NTE||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP||*selected==game::Kind::InfinityNikki)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
+        if((*selected==game::Kind::ZZZ||(*selected==game::Kind::NTE&&!nte_no_inject)||*selected==game::Kind::EF||*selected==game::Kind::AK||*selected==game::Kind::PP||*selected==game::Kind::AP||*selected==game::Kind::InfinityNikki)&&!fs::is_regular_file(payload))throw std::runtime_error("Selected payload DLL missing");
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::EF)ef_launcher=touchui::ef::parent_for(ef_launcher);
         if(*selected==game::Kind::WWM) {
@@ -202,7 +207,8 @@ int wmain(int argc,wchar_t** argv) {
         }
         if(*selected==game::Kind::NTE&&nte_use_official) {
             nte_launcher=touchui::nte::launcher_for(game,nte_launcher);
-            touchui::nte::installation_root(game,nte_launcher);
+            const auto nte_root=touchui::nte::installation_root(game,nte_launcher);
+            if(nte_no_inject)(void)touchui::nte::region_from_launcher(nte_launcher,nte_root);
             if(log_enabled)std::wcout<<L"NTE official launcher: "<<nte_launcher<<L"\n";
             touchui::nte::require_launcher_stopped();
         }
@@ -233,8 +239,13 @@ int wmain(int argc,wchar_t** argv) {
         struct Unlock {HANDLE handle;~Unlock(){ReleaseMutex(handle);}} unlock{launch_lock};
         game::require_stopped(!find_games(*selected).empty());
         if(*selected==game::Kind::NTE) {
-            touchui::nte::launch_mobile(game,nte_launcher,payload,log_enabled,extra_arguments,
-                [&](std::string_view stage){diagnostics.stage(stage);},!nte_use_official,nte_host?&*nte_host:nullptr);
+            if(nte_no_inject) {
+                touchui::nte::launch_no_inject(game,nte_launcher,extra_arguments,
+                    [&](std::string_view stage){diagnostics.stage(stage);},nte_host?&*nte_host:nullptr);
+            } else {
+                touchui::nte::launch_mobile(game,nte_launcher,payload,log_enabled,extra_arguments,
+                    [&](std::string_view stage){diagnostics.stage(stage);},!nte_use_official,nte_host?&*nte_host:nullptr);
+            }
             return 0;
         }
         if(*selected==game::Kind::InfinityNikki) {

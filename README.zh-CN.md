@@ -106,13 +106,16 @@
 
 ### 异环
 
+`--NTE` 默认使用 **DLL 注入模式**（首选，可完整切换触控导航并处理 PC 键位提示）。如需使用无注入备选方案，可附加 `--nte-no-inject`（同时兼容默认独立登录与 `--nte-official` 官启）。
+
 | 参数名 | 必要性 | 功能 | 值 |
 |----------|---|---|---|
 | `--NTE` | 必要 | 指定目标游戏为异环 | 无 |
 | `--game '<异环可执行文件路径>'` | 必要 | 指定游戏路径（自行选择HD或UHD） | 字符串 |
 | `--nte-region <地区>` | 可选 | 指定所启动的《异环》客户端区域 | `CN`或`Global` |
-| `--nte-official` | 可选 | 携带此参数将需要官方启动器启动，具体操作为运行本启动器，启动器开始等待游戏启动时使用官方启动器启动游戏 | 无 |
-| `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于使用官方启动器模式且本启动器找不到官方启动器时 | 字符串 |
+| `--nte-official` | 可选 | 携带此参数将使用官方启动器启动：先运行本启动器，待官方启动器弹出后点击开始游戏 | 无 |
+| `--nte-launcher <exe路径>` | 可选 | 指定官方启动器路径，用于官方启动器模式且本启动器无法自动识别时 | 字符串 |
+| `--nte-no-inject` | 可选 | 启用无注入备选模式（不加载 `TouchUILaunch.dll`，使用云游戏触控参数与临时只读 `Engine.ini`） | 无 |
 | `--log` | 可选 | 携带此参数启用控制台日志输出，否则静默 | 无 |
 | `--extra '<额外参数>'` | 可选 | 启动时向游戏原样追加一段启动参数 | 字符串 |
 
@@ -121,6 +124,8 @@
 ```powershell
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+.\TouchUILaunch.exe --NTE --nte-no-inject --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+.\TouchUILaunch.exe --NTE --nte-no-inject --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
 

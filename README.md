@@ -108,13 +108,16 @@ Example:
 
 ### Neverness to Everness (NTE)
 
+By default, `--NTE` uses **DLL injection** (preferred for complete touch navigation and handling desktop key prompts). For an optional zero-injection alternative, add `--nte-no-inject` (compatible with both default independent login and `--nte-official`).
+
 | Option | Required | Description | Value |
 | --- | --- | --- | --- |
 | `--NTE` | Yes | Select Neverness to Everness | None |
 | `--game '<path-to-NTE-exe>'` | Yes | Specify the executable path for the HD or UHD edition you want to launch | String |
 | `--nte-region <region>` | No | Select the NTE client region to launch | `CN` or `Global` |
 | `--nte-official` | No | Use the official launcher to start the game. Run this launcher first, then start the game from the official launcher while this launcher is waiting. | None |
-| `--nte-launcher <path-to-exe>` | No | Specify the official launcher path when it cannot be found automatically in official relay mode | String |
+| `--nte-launcher <path-to-exe>` | No | Specify the official launcher path when it cannot be found automatically in official mode | String |
+| `--nte-no-inject` | No | Optional zero-injection mode (does not load `TouchUILaunch.dll`; uses cloud touch UI arguments and temporary read-only `Engine.ini`) | None |
 | `--log` | No | Enable console logging; otherwise, the launcher is silent | None |
 | `--extra '<arguments>'` | No | Append one raw string of launch arguments when starting the game | String |
 
@@ -123,6 +126,8 @@ Examples:
 ```powershell
 .\TouchUILaunch.exe --NTE --nte-region CN --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 .\TouchUILaunch.exe --NTE --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+.\TouchUILaunch.exe --NTE --nte-no-inject --game "path_to_cn_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
+.\TouchUILaunch.exe --NTE --nte-no-inject --nte-official --game "path_to_root\Client\WindowsNoEditor\HT\Binaries\Win64\HTGame.exe" --log
 ```
 
 ### Arknights: Endfield

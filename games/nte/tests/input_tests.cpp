@@ -411,6 +411,74 @@ void key_trace_tests() {
     input_trace::inspect(state,'D',nullptr,WM_LBUTTONDOWN,0,0);
     check(state.count==1&&state.records[0].kind=='M',"pointer diagnostics remain available");
 }
+void cvar_set_tests() {
+    struct FakeCVar {
+        uintptr_t vtable{};
+        uint64_t pad1{};
+        uint64_t pad2{};
+        uint32_t flags{};
+        uint32_t pad3{};
+        uint64_t pad4[6]{};
+        LONG* ref_ptr{};
+        int32_t main_value{};
+    };
+    static_assert(offsetof(FakeCVar, flags) == 0x18);
+    static_assert(offsetof(FakeCVar, ref_ptr) == 0x50);
+    static_assert(offsetof(FakeCVar, main_value) == 0x58);
+
+    struct SetTracker {
+        static void set_fn(uintptr_t self, const wchar_t* value, uint32_t set_by) {
+            auto* cvar = reinterpret_cast<FakeCVar*>(self);
+            if (value && std::wstring_view(value) == L"1") {
+                cvar->main_value = 1;
+                if (cvar->ref_ptr) *cvar->ref_ptr = 1;
+                cvar->flags = (cvar->flags & 0x00FFFFFFu) | (set_by & 0xFF000000u);
+            }
+        }
+    };
+
+    InputFixture f;
+    constexpr uintptr_t cvar_obj_rva = 0x9130;
+    // Extend registration function to mirror real UE FAutoConsoleObject construction:
+    // mov rdx, rax; lea rcx, [rip + cvar_obj_rva]; call ctor; ret
+    f.emit(InputFixture::registration, {
+        0x4c,0x8d,0x05,0,0,0,0,
+        0x48,0x8d,0x15,0,0,0,0,
+        0x4c,0x8d,0x0d,0,0,0,0,
+        0xff,0x50,0x40,
+        0x48,0x8b,0xd0,
+        0x48,0x8d,0x0d,0,0,0,0,
+        0xe8,0,0,0,0,
+        0xc3});
+    f.rel(InputFixture::registration+3,InputFixture::registration+7,InputFixture::duplicate);
+    f.rel(InputFixture::registration+10,InputFixture::registration+14,InputFixture::duplicate_key);
+    f.rel(InputFixture::registration+17,InputFixture::registration+21,0x7780);
+    f.rel(InputFixture::registration+30,InputFixture::registration+34,cvar_obj_rva);
+    f.rel(InputFixture::registration+35,InputFixture::registration+39,0x3c00);
+    for(auto& fn:f.functions)if(fn.first==InputFixture::registration)fn.second=InputFixture::registration+40;
+    f.finish();
+
+    const auto module = f.snapshot();
+    const auto plan = input::discover(module);
+    check(plan.duplicate_cvar_object == cvar_obj_rva, "FAutoConsoleObject storage RVA discovered from registration");
+
+    std::array<uintptr_t, 32> fake_vtable{};
+    fake_vtable[0xa8 / 8] = reinterpret_cast<uintptr_t>(&SetTracker::set_fn);
+    FakeCVar fake_cvar{};
+    fake_cvar.vtable = reinterpret_cast<uintptr_t>(fake_vtable.data());
+    fake_cvar.flags = 0x05000000u; // ECVF_SetBySystemSettingsIni before elevation
+    fake_cvar.ref_ptr = reinterpret_cast<LONG*>(f.base + InputFixture::duplicate);
+    f.put<uintptr_t>(cvar_obj_rva + 8, reinterpret_cast<uintptr_t>(&fake_cvar));
+    f.sync();
+
+    const auto result = input::configure(f.base, plan, input::Mode::FilterPromotedMouse);
+    check(result.duplicate_set_via_cvar, "duplicate-mouse CVar updated via IConsoleVariable::Set");
+    check(result.duplicate_before == 0 && result.duplicate_after == 1, "IConsoleVariable::Set sets duplicate-mouse value to 1");
+    check(result.duplicate_flags_before == 0x05000000u && result.duplicate_flags_after == 0x0A000000u,
+        "IConsoleVariable::Set elevates priority to ECVF_SetByConsole");
+    check(f.live<LONG>(InputFixture::duplicate) == 1 && fake_cvar.main_value == 1,
+        "both backing int32 and shadow MainValue updated");
+}
 void sample(const std::filesystem::path& path) {
     std::ifstream file(path,std::ios::binary|std::ios::ate);require(file.good(),"cannot open captured module");
     const auto length=file.tellg();require(length>=4096&&length<=0x40000000,"invalid captured module size");
@@ -418,7 +486,8 @@ void sample(const std::filesystem::path& path) {
     require(file.good(),"cannot read captured module");ModuleImage module(std::move(bytes),0x140000000);
     const auto plan=input::discover(module);
     std::cout<<"PASS: read-only input discovery; singleton=0x"<<std::hex<<plan.singleton<<"; vtable=0x"<<plan.vtable
-        <<"; fallback_offset=0x"<<plan.fallback_offset<<"; duplicate_cvar=0x"<<plan.duplicate_cvar<<"\n";
+        <<"; fallback_offset=0x"<<plan.fallback_offset<<"; duplicate_cvar=0x"<<plan.duplicate_cvar
+        <<"; duplicate_cvar_object=0x"<<plan.duplicate_cvar_object<<"\n";
     const auto pager_plan=pager::discover(module);
     std::cout<<"PASS: read-only pager discovery; vtable=0x"<<std::hex<<pager_plan.vtable<<"; enabled=0x"<<pager_plan.enabled
         <<"; active=0x"<<pager_plan.active<<"; pressed=0x"<<pager_plan.pressed<<"; touch=0x"<<pager_plan.touch<<"; pointer=0x"<<pager_plan.pointer<<"\n";
@@ -430,7 +499,7 @@ void sample(const std::filesystem::path& path) {
 int wmain(int argc,wchar_t** argv) {
     try {
         if(argc==3&&std::wstring_view(argv[1])==L"--sample"){sample(argv[2]);return 0;}
-        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();pager_tests();list_tests();key_trace_tests();window_thread_test();
+        require(argc==1,"usage: NteInputTests [--sample <captured module>]");discovery_tests();cvar_set_tests();pager_tests();list_tests();key_trace_tests();window_thread_test();
         std::cout<<"PASS: "<<checks<<" NTE input configuration checks\n";return 0;
     }catch(const std::exception& error){std::cerr<<"FAIL: "<<error.what()<<"\n";return 1;}
 }
